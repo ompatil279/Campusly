@@ -70,21 +70,12 @@ const input = (k, l, v = "", type = "text", required = false) =>
   "</label>";
 const brand = '<div class="brand">' + icon("layers-3") + "Campusly</div>";
 const art =
-  '<svg class="art" viewBox="0 0 540 380" aria-hidden="true">' +
-  Array.from(
-    { length: 18 },
-    (_, i) =>
-      '<rect x="' +
-      (15 + i * 12) +
-      '" y="' +
-      (35 + i * 3) +
-      '" width="300" height="255" rx="62" transform="rotate(' +
-      (i * 3 - 23) +
-      ' 270 190)" fill="none" stroke="' +
-      (i % 4 ? "#75c29e" : "#d1fa83") +
-      '" stroke-width="2"/>',
-  ).join("") +
-  "</svg>";
+  '<img class="art" src="/folder.svg" alt="" width="560" height="345">';
+const themeControl = () =>
+  '<button type="button" class="plain theme" aria-label="Toggle dark mode" data-act="theme">' +
+  icon("moon") +
+  icon("sun") +
+  "</button>";
 const icons = () => lucide.createIcons();
 const person = (id) =>
   S.people.find((x) => x.id === id) || {
@@ -177,20 +168,21 @@ function auth() {
     reset = mode === "reset",
     recovery = mode === "recover";
   root.innerHTML =
-    '<div class="auth"><div class="cover">' +
+    '<header><div class="bar">' +
     brand +
-    '<div class="stack"><h1>Find your people.<br><em>Build together.</em></h1><p>Meet collaborators, agree on a budget and take your next project from brief to delivery.</p></div>' +
+    themeControl() +
+    "</div></header>" +
+    '<main class="auth"><div class="cover">' +
+    "<h1>Find your people.<br><em>Build together.</em></h1><p>Post a project, agree on a budget and work together from the first idea to delivery.</p>" +
     art +
-    '</div><section class="stack"><div class="row between"><span class="eyebrow">Project exchange</span>' +
-    btn("theme", "", "moon") +
-    "</div><h1>" +
+    '</div><section class="stack"><h2>' +
     {
       login: "Welcome back",
       register: "Join Campusly",
       recover: "Recover access",
       reset: "Reset password",
     }[mode] +
-    '</h1><form id="auth">' +
+    '</h2><form id="auth">' +
     (reg ? input("name", "Full name", "", "text", true) : "") +
     (reset
       ? input("code", "Email code", "", "text", true)
@@ -226,7 +218,7 @@ function auth() {
         "active",
       ),
     ) +
-    "</section></div>";
+    "</section></main>";
 }
 actions.mode = (m) => {
   mode = m;
@@ -295,24 +287,42 @@ function render() {
   }
   const alerts = S.events.filter((x) => !x.seen).length;
   root.innerHTML =
-    '<div class="shell"><aside>' +
-    brand +
-    "<nav>" +
+    '<header><div class="bar">' +
+    '<button type="button" class="brand plain" data-act="go:Home" aria-label="Campusly home">' +
+    icon("layers-3") +
+    "Campusly</button>" +
+    '<nav class="wide" aria-label="Main">' +
+    [
+      "Home",
+      "Explore",
+      "My projects",
+      "Proposals",
+      "Messages",
+      "Workspace",
+      "Payments",
+    ]
+      .map((n) => btn("go:" + n, n, "", n === page ? "active" : "plain"))
+      .join("") +
+    "</nav>" +
+    '<div class="tools">' +
+    btn("go:Create", "Create", "plus", "primary quick") +
+    themeControl() +
+    '<button type="button" data-act="go:Notifications" aria-label="Notifications" class="plain alerts">' +
+    icon("bell") +
+    (alerts ? "<span>" + alerts + "</span>" : "") +
+    "</button>" +
+    '<button type="button" class="avatar" data-act="go:Profile" aria-label="Your profile">' +
+    esc(S.me.name.trim().slice(0, 1).toUpperCase()) +
+    "</button>" +
+    btn("menu", "", "menu", "plain") +
+    "</div></div></header>" +
+    '<nav class="dock" aria-label="Mobile">' +
     links() +
-    '</nav></aside><div><header class="row between"><div class="row">' +
-    btn("menu", "", "menu", "plain mobile") +
-    "<h3>" +
-    esc(page) +
-    "</h3></div>" +
-    row(
-      btn("theme", "", "sun"),
-      btn("go:Notifications", alerts ? String(alerts) : "", "bell"),
-      btn("go:Profile", S.me.name.slice(0, 15), "user", "active desktop"),
-    ) +
-    '</header><main class="stack">' +
+    "</nav>" +
+    '<main class="stack content">' +
     views[page]() +
-    assistant() +
-    "</main></div></div>";
+    (S.ai ? assistant() : "") +
+    "</main>";
   icons();
   if ($(".chat")) $(".chat").scrollTop = $(".chat").scrollHeight;
 }
@@ -655,7 +665,7 @@ actions.draft = () =>
 forms.listing = (d) => saveListing(d);
 function cards(items) {
   return items.length
-    ? '<div class="grid">' +
+    ? '<div class="grid listings">' +
         items
           .map((p) => {
             const t = p.t,
@@ -703,7 +713,11 @@ function cards(items) {
           .join("") +
         "</div>"
     : empty(
-        "No matching projects yet. Try a different filter or post a brief.",
+        page === "Home"
+          ? "New projects from other members will appear here."
+          : page === "My projects"
+            ? "Your drafts and published projects will appear here."
+            : "No matching projects. Try a different search or clear your filters.",
       );
 }
 const openProjects = () =>
@@ -756,7 +770,7 @@ views.Explore = () => {
   );
   return (
     title("Explore projects") +
-    '<form id="search"><div class="row"><input class="grow" name="search" aria-label="Search" placeholder="Search projects or skills" value="' +
+    '<form id="search"><div class="row"><input class="grow" name="search" aria-label="Search" placeholder="Search" title="Search projects or skills" value="' +
     esc(f.search) +
     '">' +
     submit("Search") +
@@ -1548,13 +1562,14 @@ views.Home = () => {
     ],
   ];
   return (
-    '<section class="hero stack"><span class="eyebrow">Your dashboard</span><h1>Hello, <em>' +
+    '<section class="hero"><div class="stack"><h1>Hello, <em>' +
     esc(S.me.name.split(" ")[0]) +
     "</em></h1><p>What would you like to work on?</p>" +
     row(
-      btn("go:Create", "Post a project", "plus", "lime"),
-      btn("go:Explore", "Explore projects", "arrow-up-right", "primary"),
+      btn("go:Create", "Post a project", "plus", "primary"),
+      btn("go:Explore", "Explore projects", "chevron-right", "link"),
     ) +
+    "</div>" +
     art +
     '</section><div class="grid stats">' +
     stats
@@ -1563,27 +1578,32 @@ views.Home = () => {
           '<button class="card between" data-act="go:' +
           n +
           '">' +
+          '<span class="metric">' +
           icon(i) +
+          "</span><span>" +
           l +
-          "<h2>" +
+          "</span><h2>" +
           v +
           "</h2></button>",
       )
       .join("") +
     "</div>" +
-    row(
-      tag(
-        done.length +
-          " completed" +
-          (work.length
-            ? " · " + Math.round((100 * done.length) / work.length) + "%"
-            : ""),
-      ),
-      tag(
-        pending.filter((x) => x.c !== S.me.id).length + " pending as creator",
-      ),
-      tag(reviews.length + " reviews"),
-    ) +
+    (done.length || pending.length || reviews.length
+      ? row(
+          tag(
+            done.length +
+              " completed" +
+              (work.length
+                ? " · " + Math.round((100 * done.length) / work.length) + "%"
+                : ""),
+          ),
+          tag(
+            pending.filter((x) => x.c !== S.me.id).length +
+              " pending as creator",
+          ),
+          tag(reviews.length + " reviews"),
+        )
+      : "") +
     (S.payments.length ? title("Demo finances") + totals() : "") +
     (work.length > done.length
       ? title("Upcoming deadlines") +
@@ -1595,7 +1615,7 @@ views.Home = () => {
       : "") +
     '<div class="row between">' +
     title("Projects for you") +
-    btn("go:Explore", "View all", "arrow-right") +
+    btn("go:Explore", "View all", "chevron-right", "link") +
     "</div>" +
     cards(
       openProjects()

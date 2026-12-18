@@ -85,6 +85,13 @@ with serve() as url, sync_playwright() as pw:
         a.goto(url)
         a.locator("#auth").wait_for()
         shot(a, "signin")
+        for width in (320, 390, 768, 1024):
+            a.set_viewport_size({"width": width, "height": 844})
+            assert a.evaluate("document.body.scrollWidth <= innerWidth")
+        click(a, "Toggle dark mode")
+        shot(a, "signin-dark")
+        click(a, "Toggle dark mode")
+        a.set_viewport_size({"width": 1380, "height": 940})
         register(a, "Aarav")
         click(a, "Post a project")
         fill(
@@ -106,6 +113,14 @@ with serve() as url, sync_playwright() as pw:
         a.locator("dialog[open]").wait_for()
         register(c, "Mira")
         shot(c, "mobile")
+        click(c, "menu")
+        click(c, "Payments")
+        c.get_by_text("Demo ledger").wait_for()
+        click(c, "Explore")
+        c.get_by_text("Explore projects", exact=True).wait_for()
+        shot(c, "explore")
+        click(c, "Home")
+        c.locator(".hero").wait_for()
         click(c, "View")
         click(c, "Negotiate")
         c.locator("dialog [name=budget]").fill("7500")
@@ -134,6 +149,12 @@ with serve() as url, sync_playwright() as pw:
         click(a, "Home")
         a.locator(".hero").wait_for()
         shot(a, "dashboard")
+        for width in (320, 390, 768, 1024, 1051, 1280):
+            a.set_viewport_size({"width": width, "height": 844})
+            assert a.evaluate("document.body.scrollWidth<=innerWidth"), width
+            assert a.locator("button[data-act='go:Create']:visible").count()
+        click(a, "Toggle dark mode")
+        shot(a, "dashboard-dark")
         assert not errors, errors
         print("Browser flow passed")
     except Exception:
