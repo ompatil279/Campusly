@@ -1,0 +1,10 @@
+*.db*
+__pycache__/
+.env*
+.venv/
+*.jks
+*.apk
+*.idsig
+build/
+*.pyc
+node_modules/
