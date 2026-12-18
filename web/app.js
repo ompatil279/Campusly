@@ -147,3 +147,34 @@ function negotiation(){
  return '<div class="card stack">'+row(tag(listing().state),tag(room().status))+'<h3>'+esc(t.title)+'</h3><b class="money">'+money(t)+' · '+esc(t.deadline)+'</b><details '+(pending?'open':'')+'><summary>'+(current?'Version #'+current.id:'Original brief')+'</summary>'+termsView(t,listing().t)+'</details>'+(!allowed?'':row(pending&&!approved?btn('decision:approve:'+v.id,'Approve #'+v.id,'check','primary'):'',pending?btn('decision:'+(v.author===S.me.id?'withdraw':'reject')+':'+v.id,v.author===S.me.id?'Withdraw':'Reject'):'',v||!owner()?btn('offer',pending?'Counteroffer':room().v?'Request change':'New proposal','file-pen','active'):'<small>Waiting for a contributor proposal</small>'))+historyView()+'</div>'
 }
 views.Conversation=()=>'<div class="row between">'+btn('go:Messages','Inbox','arrow-left')+btn('member:'+other(room()),person(other(room())).name,'user')+btn('chat:archive',room().archived?'Restore':'Archive','archive')+'</div><div class="two"><div class="stack">'+chat()+'</div>'+negotiation()+'</div>'+(room().v?workspace():'')
+function chat(){
+ const peer=other(room()),read=R.receipts.find(x=>x.u===peer)?.last||0,tail=R.messages.at(-1)
+ if(room().unread&&tail&&document.visibilityState==='visible')act('read',{r:rid,id:tail.id}).catch(e=>toast(e.message))
+ return '<div class="card stack"><div class="row between">'+title('Discussion')+tag(Date.now()/1000-person(peer).seen<55?'Online':'Offline')+'</div><input id="find" type="search" placeholder="Search messages" aria-label="Search messages"><div class="chat">'+(R.messages.map(m=>{
+ const mine=m.u===S.me.id
+ return '<div class="bubble '+(mine?'mine':'')+'">'+(m.pin?tag('Pinned'):'')+(m.reply?'<p>↳ '+esc(R.messages.find(y=>y.id===m.reply)?.body.slice(0,70))+'</p>':'')+'<div class="copy">'+esc(m.body||'Message deleted')+'</div><small>'+stamp(m.created)+(m.edited?' · edited':'')+(mine?(read>=m.id?' · Read':' · Sent'):'')+'</small>'+(m.body?row(...['reply','react','pin',...(mine?['edit','delete']:[])].map((n,i)=>btn('chat:'+n+':'+m.id,n==='react'?String(R.reactions.filter(x=>x.m===m.id).length):'',['reply','thumbs-up','pin','pencil','trash-2'][i]))):'')+'</div>'
+ }).join('')||empty('Discuss the scope and timeline here.'))+'</div><small id="typing"></small><form id="message">'+(reply?btn('chat:reply:0','Cancel reply #'+reply,'x'):'')+'<div class="row"><input class="grow" name="body" maxlength="4000" required placeholder="Write a message" aria-label="Message">'+submit('Send')+'</div></form><details><summary>Files & voice · '+R.files.length+'</summary>'+files(R.files)+uploader('room',rid)+(navigator.mediaDevices&&window.MediaRecorder?btn('voice','Record voice note','mic'):'')+'</details></div>'
+}
+let typed=0,rec
+document.addEventListener('input',e=>{
+ if(e.target.id==='find')document.querySelectorAll('.bubble').forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(e.target.value.toLowerCase()))
+ if(e.target.closest('#message')&&socket?.readyState===1&&Date.now()-typed>1800){socket.send(String(rid));typed=Date.now()}
+})
+actions.voice=async()=>{
+ if(rec?.state==='recording'){rec.stop();return}
+ const r=rid,stream=await navigator.mediaDevices.getUserMedia({audio:true}),chunks=[]
+ const stop=()=>stream.getTracks().forEach(t=>t.stop())
+ try{const recorder=rec=new MediaRecorder(stream)
+ recorder.ondataavailable=e=>chunks.push(e.data)
+ recorder.onstop=async()=>{stop();const d=new FormData();d.append('file',new Blob(chunks),'voice.'+(recorder.mimeType.includes('mp4')?'mp4':'webm'));sheet.close();if(confirm('Share this recording?'))try{await api('file/room/'+r,d);await sync()}catch(e){toast(e.message)}}
+ recorder.start();modal('Recording · up to 60 seconds',btn('voice','Stop recording','square','primary'));sheet.addEventListener('close',()=>{if(recorder.state==='recording')recorder.stop()},{once:true});setTimeout(()=>{if(recorder.state==='recording')recorder.stop()},60000)
+ }catch(e){stop();throw e}
+}
+actions.chat=async(n,id)=>{
+ if(n==='reply'){reply=+id;render();$('#message input').focus();return}
+ let body
+ if(n==='edit'){body=prompt('Edit message',R.messages.find(x=>x.id===+id).body);if(!body)return}
+ if(n==='delete'&&!confirm('Delete this message?'))return
+ await act(n,{r:rid,id:id?+id:undefined,body});await sync()
+}
+forms.message=async d=>{await act('message',{...d,r:rid,reply:reply||null});reply=0;await sync()}
