@@ -222,3 +222,10 @@ function reviewForm(){
  return '<details><summary>Review collaboration</summary><form id="review">'+['Communication','Technical quality','Professionalism','Deadline adherence','Requirement clarity','Payment reliability','Overall experience'].map((k,i)=>input('s'+i,k,'',['','1','2','3','4','5'])).join('')+input('body','Public feedback','','area',true)+submit('Post review')+'</form></details>'
 }
 forms.review=d=>mutate('review',{body:d.body,scores:Array.from({length:7},(_,i)=>d['s'+i])})
+views.Admin=()=>{
+ const a=S.admin
+ if(!a)return empty('Administrator access required.')
+ return title('Operations')+row(tag(a.users.length+' members'),tag(a.count+' projects'),tag(a.transactions.length+' ledger records'),tag('Database connected'))+'<form id="fee">'+input('fee','Demo commission % · 0–30',a.commission)+submit('Save commission')+'</form>'+title('Reports & disputes')+(a.reports.map(x=>'<div class="card stack">'+esc(x.body)+row(tag(x.status),tag('From #'+x.u+' about #'+x.target),x.status==='Open'?btn('admin:resolve:'+x.id,'Resolve'):'')+'</div>').join('')||empty('No reports'))+title('Members')+a.users.map(x=>row(esc(x.name)+' #'+x.id,btn('admin:badge:'+x.id,x.verified?'Remove badge':'Verify'),x.id!==S.me.id?btn('admin:suspend:'+x.id,x.suspended?'Restore':'Suspend'):'' )).join('')+'<details><summary>Demo ledger</summary>'+a.transactions.map(x=>'<p>#'+x.id+' · '+x.amount+' · '+esc(x.state)+'</p>').join('')+'</details><details><summary>Latest audit events</summary>'+a.audit.map(x=>'<p>'+stamp(x.created)+' · #'+x.u+' · '+esc(x.action)+' · '+esc(x.ref)+'</p>').join('')+'</details>'
+}
+actions.admin=async(n,id)=>{const body=n==='resolve'?prompt('Explain the resolution'):confirm('Confirm account change?');if(body){await act(n,{id:+id,body});await sync()}}
+forms.fee=async d=>{if(!d.fee.trim())return;await act('commission',{id:+d.fee});await sync();toast('Commission saved')}

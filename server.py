@@ -164,7 +164,7 @@ def state(req:Request):
         projects=rows("""SELECT projects.*,EXISTS(SELECT 1 FROM saved WHERE saved.u=? AND saved.p=projects.id) saved,(SELECT count(*) FROM rooms WHERE p=projects.id AND status!='Discussion') proposals FROM projects WHERE owner=? OR (state!='Draft' AND (invite=? OR invite IS NULL)) OR id IN (SELECT p FROM rooms WHERE c=?) ORDER BY id DESC""",u,u,u,u)
         out=dict(ai=bool(os.getenv("AI_ENDPOINT") and os.getenv("AI_KEY") and os.getenv("AI_MODEL")),me=me,projects=projects,rooms=rooms,people=rows('SELECT id,name,verified,profile,seen FROM users WHERE suspended=0'),reviews=rows('SELECT * FROM reviews'),blocks=rows('SELECT b FROM blocks WHERE u=?',u),events=rows('SELECT * FROM events WHERE u=? ORDER BY id DESC LIMIT 150',u),payments=rows('SELECT payments.* FROM payments JOIN rooms ON r=rooms.id JOIN projects ON projects.id=rooms.p WHERE owner=? OR c=?',u,u),mail=bool(os.getenv('SMTP_HOST')))
         if me['admin']:
-            out['admin']=dict(users=rows('SELECT id,name,suspended,verified FROM users'),reports=rows('SELECT * FROM reports'),audit=rows('SELECT * FROM audit ORDER BY id DESC LIMIT 100'),commission=rows('SELECT commission FROM config')[0]['commission'],transactions=rows('SELECT id,amount,state,fee FROM payments'))
+            out['admin']=dict(count=rows('SELECT count(*) n FROM projects')[0]['n'],users=rows('SELECT id,name,suspended,verified FROM users'),reports=rows('SELECT * FROM reports'),audit=rows('SELECT * FROM audit ORDER BY id DESC LIMIT 100'),commission=rows('SELECT commission FROM config')[0]['commission'],transactions=rows('SELECT id,amount,state,fee FROM payments'))
         return out
 @app.get('/room/{r}')
 def detail(r:int,req:Request):
