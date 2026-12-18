@@ -83,3 +83,45 @@ actions.verify=async()=>{await api('auth/confirm',{email:S.me.email});modal('Ver
 forms.verify=async d=>{await api('auth/verify',d);sheet.close();await sync()}
 views.Home=()=>'<section class="hero stack"><span class="eyebrow">Campusly / Home</span><h1>Hello, <em>'+esc(S.me.name)+'</em></h1>'+art+'</section>'
 window.addEventListener('load',()=>sync().then(connect).catch(e=>{render();if(!e.message.includes('Sign in'))toast(e.message)}))
+const fields={title:'Project title',category:'Category',description:'Description',scope:'Scope',deliverables:'Deliverables',budget:'Budget',currency:'Currency',pricing:'Pricing',deadline:'Deadline',skills:'Skills',stack:'Technology',difficulty:'Difficulty',location:'Location',team:'Team',subcategory:'Subcategory',functional:'Functional requirements',technical:'Technical requirements',milestones:'Payment milestones',revisions:'Revision limit',ip:'Intellectual property',cancellation:'Cancellation terms',reason:'Proposal & explanation'}
+const types={currency:['INR','USD','EUR','GBP'],pricing:['Negotiable','Fixed'],difficulty:['Beginner','Intermediate','Advanced'],team:['Individual','Team'],location:['Remote','On site','Hybrid'],deadline:'date',budget:'number',description:'area',scope:'area',reason:'area'}
+const money=t=>t.budget?new Intl.NumberFormat('en-IN',{style:'currency',currency:types.currency.includes(t.currency)?t.currency:'INR',maximumFractionDigits:0}).format(+t.budget):'Budget unset'
+const today=()=>new Date().toISOString().slice(0,10)
+const termsView=(t,base={})=>Object.entries(fields).filter(([k])=>t[k]||base[k]).map(([k,l])=>'<div class="line"><small>'+l+'</small>'+(k in base&&base[k]!==t[k]?'<p><del>'+esc(base[k])+'</del></p>':'')+'<div class="copy">'+esc(t[k]||'Removed')+'</div></div>').join('')
+let editing=0
+function editor(t={},offer=false){
+ return '<form id="'+(offer?'offer':'listing')+'"><div class="two">'+Object.entries(fields).filter(([k])=>offer||k!=='reason').map(([k,l])=>input(k,l,t[k],types[k])).join('')+'</div>'+(offer?submit('Send proposal'):'<label>Visibility<select name="invite"><option value="">Public</option>'+S.people.filter(x=>x.id!==S.me.id).map(x=>'<option value="'+x.id+'" '+(project(editing)?.invite===x.id?'selected':'')+'>Invite only · '+esc(x.name)+'</option>').join('')+'</select></label>'+row(btn('preview','Preview','eye'),btn('draft','Save draft','save'),submit('Publish project')))+'<small>Use whole currency units. Attach reference files from the draft before publishing.</small></form>'
+}
+views.Create=()=>title('Post a project')+'<div class="card">'+editor()+'</div>'
+actions.preview=()=>modal('Project preview',termsView(Object.fromEntries(new FormData($('#listing')))))
+actions.editListing=id=>{editing=+id;modal('Edit project',editor(project(+id).t))}
+async function saveListing({invite,...terms},draft=false){
+ const {p}=await act(draft?'draft':'publish',{p:sheet.open?editing:0,invite,terms});await go('My projects');await actions.details(p)
+}
+actions.draft=()=>saveListing(Object.fromEntries(new FormData($('#listing'))),true)
+forms.listing=d=>saveListing(d)
+function cards(items){return items.length?'<div class="grid">'+items.map(p=>{
+ const t=p.t,own=p.owner===S.me.id
+ return '<article class="card stack"><div class="row between">'+tag(p.state==='Published'&&t.deadline<today()?'Expired':own?p.state:t.category)+btn('save:'+p.id,'','bookmark',p.saved?'active':'plain')+'</div><div class="stack"><h3>'+esc(t.title)+'</h3><p>'+esc(t.description?.slice(0,140))+'</p>'+row(...(t.skills||'').split(',').filter(Boolean).slice(0,4).map(tag))+'<small>'+esc(person(p.owner).name)+' · '+p.proposals+' proposals · '+esc(t.deadline||'No deadline')+'</small></div><div class="row between line"><b class="money">'+money(t)+'</b>'+btn('details:'+p.id,'View','arrow-up-right','active')+'</div></article>'
+ }).join('')+'</div>':empty('No matching projects yet. Try a different filter or post a brief.')}
+const openProjects=()=>S.projects.filter(p=>p.state==='Published'&&p.t.deadline>=today())
+const match=p=>(JSON.parse(S.me.profile).skills||'').toLowerCase().split(',').filter(s=>s.trim()&&p.t.skills?.toLowerCase().includes(s.trim())).length
+views.Explore=()=>{
+ const f=filter,options=['Newest','For you','Trending','High budget','Urgent','Saved']
+ let list=openProjects().filter(p=>(f.sort!=='Saved'||p.saved)&&(!f.search||p.terms.toLowerCase().includes(f.search.toLowerCase()))&&['category','skills','stack','difficulty','pricing','location','currency'].every(k=>!f[k]||p.t[k]?.toLowerCase().includes(f[k].toLowerCase()))&&(!f.min||+p.t.budget>=+f.min)&&(!f.max||+p.t.budget<=+f.max)&&(!f.deadline||p.t.deadline<=f.deadline)&&(!f.after||p.created>=Date.parse(f.after)/1000))
+ list.sort((a,b)=>({'For you':match(b)-match(a),Trending:b.proposals-a.proposals,'High budget':a.t.currency.localeCompare(b.t.currency)||b.t.budget-a.t.budget,Urgent:a.t.deadline.localeCompare(b.t.deadline)})[f.sort]||0)
+ return title('Explore projects')+'<form id="search"><div class="row"><input class="grow" name="search" aria-label="Search" placeholder="Search projects or skills" value="'+esc(f.search)+'">'+submit('Search')+btn('clear','Reset')+'</div><details><summary>Filters</summary><div class="two">'+['category','skills','stack','min','max','currency','pricing','difficulty','location','deadline','after'].map(k=>input(k,fields[k]||({after:'Posted since',min:'Minimum budget',max:'Maximum budget'})[k],f[k],Array.isArray(types[k])?['',...types[k]]:['after','deadline'].includes(k)?'date':'text')).join('')+'</div>'+submit('Apply filters')+'</details></form><div class="row tabs">'+options.map(x=>btn('sort:'+x,x,'',(f.sort||'Newest')===x?'primary':'plain')).join('')+'</div>'+cards(list)
+}
+forms.search=d=>{filter={...filter,...d};render()}
+actions.sort=s=>{filter.sort=s;render()}
+actions.clear=()=>{filter={};render()}
+actions.save=async id=>{await act('save',{p:+id});await sync()}
+views['My projects']=()=>row(title('My projects'),btn('go:Create','Post project','plus','primary'))+cards(S.projects.filter(p=>p.owner===S.me.id))
+const files=arr=>arr.map(f=>'<a class="btn" href="/download/'+f.id+'" download>'+icon('download')+esc(f.name)+'</a>').join('')
+const uploader=(kind,id)=>'<form id="upload" data-url="file/'+kind+'/'+id+'"><label>Share file · up to 5 MB<input type="file" name="file" accept=".pdf,.png,.jpeg,.jpg,.txt,.webm,.mp4" required></label>'+submit('Upload')+'</form>'
+forms.upload=async(d,f)=>{await api(f.dataset.url,new FormData(f));if(sheet.open)await actions.details(+f.dataset.url.split('/').pop());else await sync()}
+actions.details=async id=>{
+ const p=project(+id),own=p.owner===S.me.id,refs=await api('refs/'+id),open=p.state==='Published'&&p.t.deadline>=today(),rooms=S.rooms.filter(x=>x.p===p.id)
+ modal(p.t.title,'<div class="stack">'+row(tag(p.state),tag(money(p.t)),own?'':btn('member:'+p.owner,person(p.owner).name,'user'))+(!own&&open?row(btn('discuss:'+id,'Discuss','message-circle','primary'),btn('discuss:'+id+':accept','Propose original terms','','active'),btn('discuss:'+id+':change','Negotiate','','active')):'')+rooms.map(x=>roomLink(x)).join('')+(own&&['Draft','Published'].includes(p.state)?row(!rooms.length?btn('editListing:'+id,'Edit','pencil'):'',btn('cancel:'+id,'Cancel listing','x'))+(!rooms.length?uploader('project',id):''):'')+files(refs)+termsView(p.t)+'</div>')
+}
+actions.cancel=async id=>{if(confirm('Cancel this project and all pending offers?')){await act('cancel',{p:+id});sheet.close();await sync()}}
