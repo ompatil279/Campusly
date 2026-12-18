@@ -54,7 +54,7 @@ async def headers(req,call):
         if req.headers.get('origin',origin)!=origin or req.headers.get('X-Pact')!='1':return Response(status_code=403)
         if int(req.headers.get('content-length','99999999'))>(5300000 if req.url.path.startswith('/file/') else 48000):return Response(status_code=413)
     res=await call(req)
-    res.headers.update({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'",'Referrer-Policy':'no-referrer'})
+    res.headers.update({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; base-uri 'none'",'Referrer-Policy':'no-referrer'})
     return res
 def password(s,salt=None):
     salt=salt or secrets.token_hex(16)

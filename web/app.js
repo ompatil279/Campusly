@@ -1,0 +1,85 @@
+const $=s=>document.querySelector(s),root=$('#app'),sheet=$('#sheet')
+let S,R,rid=0,page='Home',mode='login',socket,timer,epoch=0,reply=0,filter={},busy=false
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+const icon=n=>n?'<i data-lucide="'+n+'"></i>':''
+const btn=(a,t,i='',cl='plain')=>'<button type="button" class="'+cl+'" data-act="'+esc(a)+'" aria-label="'+esc(t||i)+'">'+icon(i)+(t?esc(t):'')+'</button>'
+const submit=t=>'<button class="primary">'+esc(t)+'</button>'
+const tag=t=>'<span class="tag">'+esc(t)+'</span>'
+const empty=t=>'<div class="empty">'+esc(t)+'</div>'
+const row=(...items)=>'<div class="row">'+items.join('')+'</div>'
+const input=(k,l,v='',type='text',required=false)=>'<label>'+esc(l)+(required?' *':'')+(Array.isArray(type)?'<select name="'+k+'">'+type.map(o=>'<option '+(o===v?'selected':'')+'>'+esc(o)+'</option>').join('')+'</select>':type==='area'?'<textarea name="'+k+'" '+(required?'required':'')+'>'+esc(v)+'</textarea>':'<input name="'+k+'" type="'+type+'" value="'+esc(v)+'" '+(type==='number'?'min="1" ':'')+(required?'required':'')+'>')+'</label>'
+const brand='<div class="brand">'+icon('layers-3')+'Campusly</div>'
+const art='<svg class="art" viewBox="0 0 540 380" aria-hidden="true">'+Array.from({length:18},(_,i)=>'<rect x="'+(15+i*12)+'" y="'+(35+i*3)+'" width="300" height="255" rx="62" transform="rotate('+(i*3-23)+' 270 190)" fill="none" stroke="'+(i%4?'#75c29e':'#d1fa83')+'" stroke-width="2"/>').join('')+'</svg>'
+const icons=()=>lucide.createIcons()
+const person=id=>S.people.find(x=>x.id===id)||{name:'Unavailable member',profile:'{}'}
+const project=id=>S.projects.find(x=>x.id===id)
+const stamp=t=>new Date(t*1000).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})
+const title=t=>'<h2>'+esc(t)+'</h2>'
+const actions={},forms={},views={}
+function toast(t){clearTimeout(timer);const el=sheet.open?$('#feedback'):$('#toast');el.textContent=t;timer=setTimeout(()=>el.textContent='',6000)}
+function modal(t,html){sheet.innerHTML='<div class="stack"><div class="row between">'+title(t)+btn('dismiss','','x')+'</div><div id="feedback" role="alert" class="error"></div>'+html+'</div>';if(!sheet.open)sheet.showModal();sheet.scrollTop=0;icons()}
+async function api(path,data){
+ const opt=data?{method:'POST',headers:{'X-Pact':'1',...data instanceof FormData?{}:{'Content-Type':'application/json'}},body:data instanceof FormData?data:JSON.stringify(data)}:{}
+ const res=await fetch('/'+path,opt),x=await res.json().catch(()=>({}))
+ if(!res.ok){if(res.status===401){S=null;sheet.close();render()}throw Error(typeof x.detail==='string'?x.detail:'Request failed ('+res.status+'). Please retry.')}
+ return x
+}
+const act=(name,d={})=>api('do/'+name,d)
+async function run(fn){if(busy)return;busy=true;try{await fn()}catch(e){toast(e.message)}finally{busy=false}}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const [name,...args]=el.dataset.act.split(':');run(()=>actions[name](...args))})
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;run(()=>forms[f.id](Object.fromEntries(new FormData(f)),f))})
+function auth(){
+ const login=mode==='login',reg=mode==='register',reset=mode==='reset',recovery=mode==='recover'
+ root.innerHTML='<div class="auth"><div class="cover">'+brand+'<div class="stack"><h1>Find your people.<br><em>Build together.</em></h1><p>Meet collaborators, agree on a budget and take your next project from brief to delivery.</p></div>'+art+'</div><section class="stack"><div class="row between"><span class="eyebrow">Project exchange</span>'+btn('theme','','moon')+'</div><h1>'+({login:'Welcome back',register:'Join Campusly',recover:'Recover access',reset:'Reset password'})[mode]+'</h1><form id="auth">'+(reg?input('name','Full name','','text',true):'')+(reset?input('code','Email code','','text',true):input('email','Email address','','email',true))+(recovery?'':input('password',login?'Password':'Password · 10+ characters','','password',true))+submit(login?'Sign in':reg?'Create account':reset?'Reset password':'Send recovery code')+'</form>'+row(login?btn('mode:recover','Forgot password?'):'',btn(login?'mode:register':'mode:login',login?'Create account':'Back to sign in','','active'))+'</section></div>'
+}
+actions.mode=m=>{mode=m;render()}
+forms.auth=async d=>{await api('auth/'+mode,d);if(['reset','recover'].includes(mode)){mode=mode==='reset'?'login':'reset';render();return}mode='login';await sync();connect()}
+actions.logout=async()=>{await api('auth/logout',{});location.reload()}
+actions.dismiss=()=>sheet.close()
+actions.theme=()=>{localStorage.theme=document.documentElement.classList.toggle('dark')?'dark':'light'}
+document.documentElement.classList.toggle('dark',localStorage.theme==='dark')
+const nav={Home:'house',Explore:'compass',Create:'circle-plus','My projects':'folders',Proposals:'file-text',Messages:'messages-square',Workspace:'columns-3',Payments:'wallet',Notifications:'bell',Profile:'user-round',Admin:'shield'}
+function links(all=false){return Object.keys(nav).filter(n=>n!=='Admin'||S.me.admin).map(n=>btn('go:'+n,n,nav[n],(page===n?'active':'plain')+(!all&&['Home','Explore','Create','Messages','Profile'].includes(n)?' mobile':''))).join('')}
+function render(){
+ if(!S){auth();icons();return}
+ const alerts=S.events.filter(x=>!x.seen).length
+ root.innerHTML='<div class="shell"><aside>'+brand+'<nav>'+links()+'</nav></aside><div><header class="row between"><div class="row">'+btn('menu','','menu','plain mobile')+'<h3>'+esc(page)+'</h3></div>'+row(btn('theme','','sun'),btn('go:Notifications',alerts?String(alerts):'','bell'),btn('go:Profile',S.me.name.slice(0,15),'user','active desktop'))+'</header><main class="stack">'+views[page]()+'</main></div></div>'
+ icons();if($('.chat'))$('.chat').scrollTop=$('.chat').scrollHeight
+}
+actions.menu=()=>modal('Navigate','<nav>'+links(true)+'</nav>')
+async function go(n,id=0){sheet.close();page=n;rid=Number(id);reply=0;await sync();scrollTo(0,0)}
+actions.go=go
+async function sync(live=false){
+ const token=++epoch
+ const data=await api('state')
+ data.projects.forEach(p=>p.t=JSON.parse(p.terms))
+ const detail=rid?await api('room/'+rid):null
+ if(token!==epoch)return
+ S=data;R=detail
+ if(live&&(sheet.open||$('main form')&&!rid))return
+ const draft=$('#message input')?.value,focused=document.activeElement===$('#message input')
+ render()
+ if(live&&draft&&$('#message input')){$('#message input').value=draft;if(focused)$('#message input').focus()}
+}
+function connect(){
+ if(!S||socket?.readyState<2)return
+ socket=new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/live')
+ socket.onmessage=e=>{if(e.data==='sync')sync(true).catch(e=>toast(e.message));else if(e.data==='typing:'+rid&&$('#typing')){$('#typing').textContent='Typing…';setTimeout(()=>{if($('#typing'))$('#typing').textContent=''},2500)}}
+ socket.onclose=()=>{if(S)setTimeout(connect,3000)}
+ socket.onopen=()=>sync(true).catch(e=>toast(e.message))
+}
+setInterval(()=>{if(socket?.readyState===1)socket.send('ping')},20000)
+function bio(id){
+ const u=person(id),p=JSON.parse(u.profile),reviews=S.reviews.filter(x=>x.target===id)
+ return '<section class="stack">'+row(/^https:\/\//.test(p.photo)?'<img referrerpolicy="no-referrer" class="avatar" alt="" src="'+esc(p.photo)+'">':'',title(u.name),u.verified?tag('Verified'):'',tag(p.availability||'Member'))+['bio','skills','education','experience','portfolio'].map(k=>p[k]?'<div><small>'+k.toUpperCase()+'</small><div>'+esc(p[k])+'</div></div>':'').join('')+reviews.map(x=>'<p>'+esc(person(x.u).name)+' · '+JSON.parse(x.scores)[6]+'/5 · '+esc(x.body)+'</p>').join('')+'</section>'
+}
+views.Profile=()=>'<div class="card stack">'+bio(S.me.id)+row(btn('editProfile','Edit profile','pencil','primary'),btn('verify','Verify email','mail'),btn('logout','Sign out','log-out'))+'<small>'+esc(S.me.email)+(S.mail?'':' · Email service offline')+'</small></div>'+title('Member directory')+row(...S.people.filter(x=>x.id!==S.me.id).map(x=>btn('member:'+x.id,x.name,'user','active')))
+actions.member=id=>modal('Member profile',bio(+id)+row(btn('block:'+id,S.blocks.some(b=>b.b===+id)?'Unblock':'Block'),btn('report:'+id,'Report')))
+actions.block=async id=>{await act('block',{id:+id});sheet.close();await sync()}
+actions.report=async id=>{const body=prompt('Describe the issue');if(body){await act('report',{id:+id,body});sheet.close();toast('Report submitted')}}
+actions.editProfile=()=>{let p=JSON.parse(S.me.profile);modal('Edit public profile','<form id="profile">'+input('name','Display name',S.me.name)+['bio','skills','education','experience','portfolio','photo'].map(k=>input(k,k==='photo'?'Profile photo · HTTPS URL':k,p[k],k==='photo'?'url':'text')).join('')+input('availability','Availability',p.availability,['Available','Busy','Away'])+submit('Save changes')+'</form>')}
+forms.profile=async({name,...profile})=>{await act('profile',{name,profile});sheet.close();await sync()}
+actions.verify=async()=>{await api('auth/confirm',{email:S.me.email});modal('Verify email','<form id="verify">'+input('code','Code sent to your email')+submit('Verify')+'</form>')}
+forms.verify=async d=>{await api('auth/verify',d);sheet.close();await sync()}
+views.Home=()=>'<section class="hero stack"><span class="eyebrow">Campusly / Home</span><h1>Hello, <em>'+esc(S.me.name)+'</em></h1>'+art+'</section>'
+window.addEventListener('load',()=>sync().then(connect).catch(e=>{render();if(!e.message.includes('Sign in'))toast(e.message)}))
