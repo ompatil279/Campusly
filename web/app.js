@@ -187,3 +187,23 @@ const mutate=async(n,d={})=>{await act(n,{...d,r:rid});await sync()}
 forms.task=d=>mutate('task',d)
 actions.move=(id,status)=>mutate('move',{id:+id,status})
 actions.stage=n=>{if(['submit','revise','dispute'].includes(n)){const body=prompt('Provide details and refer to any files shared in the discussion.');if(body)return mutate(n,{body})}else if(confirm('Confirm this project status change?'))return mutate(n)}
+const demo='<p>Simulation only · No money moves. Bank, UPI and card payments are offline.</p>'
+function payments(list){return list.map(x=>{
+ const a=S.rooms.find(y=>y.id===x.r),p=project(a.p),mine=p.owner===S.me.id
+ const next=mine?({Requested:'pay',Paid:'refund'})[x.state]:x.state==='Refund requested'?'return':null
+ return '<div class="card stack">'+row(tag(x.state),'<strong>'+esc(x.label)+' · '+money({...p.t,budget:x.amount})+'</strong>')+'<small>'+esc(p.t.title)+' · '+stamp(x.created)+' · Fee '+x.fee+'</small>'+row('<a download href="/pdf/invoice/'+x.id+'">Demo invoice</a>',next?btn('pay:'+x.r+':'+x.id+':'+next,({pay:'Simulate payment',refund:'Request refund',return:'Approve demo refund'})[next],'','active'):'')+'</div>'
+}).join('')||empty('No transactions yet.')}
+function ledger(){return title('Milestone payments')+demo+(!owner()&&!['Closed','Disputed'].includes(listing().state)?'<form id="request" class="two">'+input('label','Milestone')+input('amount','Amount','','number')+submit('Request demo payment')+'</form>':'')+payments(S.payments.filter(x=>x.r===rid))}
+forms.request=d=>mutate('request',d)
+actions.pay=async(r,id,n)=>{if(confirm('Confirm simulated transaction?')){await act(n,{r:+r,id:+id});await sync()}}
+function totals(){
+ const sums={}
+ for(const x of S.payments){
+ const p=project(S.rooms.find(y=>y.id===x.r).p),c=p.t.currency,mine=p.owner===S.me.id
+ sums[c]??={earned:0,spent:0,pending:0}
+ if(x.state==='Requested')sums[c].pending+=x.amount
+ if(['Paid','Refund requested'].includes(x.state))sums[c][mine?'spent':'earned']+=mine?x.amount:x.amount-x.fee
+ }
+ return Object.entries(sums).map(([c,x])=>row(tag(c+' earned '+x.earned),tag('Spent '+x.spent),tag('Pending '+x.pending))).join('')
+}
+views.Payments=()=>title('Demo ledger')+demo+totals()+payments(S.payments)
