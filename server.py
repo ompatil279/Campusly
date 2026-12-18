@@ -146,6 +146,14 @@ def terms(d):
     except ValueError:require(False)
     return json.dumps(d)
 
+@app.post('/suggest')
+def suggestions(req:Request,d:dict):
+    from assistant_api import suggest
+    with db() as q:
+        u=user(q,req)['id']
+    throttle('ai'+str(u),5)
+    return suggest(field(d,'context',10000))
+
 @app.get('/state')
 def state(req:Request):
     with db() as q:
@@ -154,7 +162,7 @@ def state(req:Request):
         def rows(sql,*args):return q(sql,args).fetchall()
         rooms=rows('''SELECT rooms.*,v,(SELECT count(*) FROM messages m WHERE m.r=rooms.id AND m.u!=? AND m.id>coalesce(receipts.last,0)) unread,receipts.archived FROM rooms JOIN projects ON projects.id=rooms.p LEFT JOIN spaces ON rooms.id=spaces.r LEFT JOIN receipts ON receipts.r=rooms.id AND receipts.u=? WHERE owner=? OR c=? ORDER BY rooms.id DESC''',u,u,u,u)
         projects=rows("""SELECT projects.*,EXISTS(SELECT 1 FROM saved WHERE saved.u=? AND saved.p=projects.id) saved,(SELECT count(*) FROM rooms WHERE p=projects.id AND status!='Discussion') proposals FROM projects WHERE owner=? OR (state!='Draft' AND (invite=? OR invite IS NULL)) OR id IN (SELECT p FROM rooms WHERE c=?) ORDER BY id DESC""",u,u,u,u)
-        out=dict(me=me,projects=projects,rooms=rooms,people=rows('SELECT id,name,verified,profile,seen FROM users WHERE suspended=0'),reviews=rows('SELECT * FROM reviews'),blocks=rows('SELECT b FROM blocks WHERE u=?',u),events=rows('SELECT * FROM events WHERE u=? ORDER BY id DESC LIMIT 150',u),payments=rows('SELECT payments.* FROM payments JOIN rooms ON r=rooms.id JOIN projects ON projects.id=rooms.p WHERE owner=? OR c=?',u,u),mail=bool(os.getenv('SMTP_HOST')))
+        out=dict(ai=bool(os.getenv("AI_ENDPOINT") and os.getenv("AI_KEY") and os.getenv("AI_MODEL")),me=me,projects=projects,rooms=rooms,people=rows('SELECT id,name,verified,profile,seen FROM users WHERE suspended=0'),reviews=rows('SELECT * FROM reviews'),blocks=rows('SELECT b FROM blocks WHERE u=?',u),events=rows('SELECT * FROM events WHERE u=? ORDER BY id DESC LIMIT 150',u),payments=rows('SELECT payments.* FROM payments JOIN rooms ON r=rooms.id JOIN projects ON projects.id=rooms.p WHERE owner=? OR c=?',u,u),mail=bool(os.getenv('SMTP_HOST')))
         if me['admin']:
             out['admin']=dict(users=rows('SELECT id,name,suspended,verified FROM users'),reports=rows('SELECT * FROM reports'),audit=rows('SELECT * FROM audit ORDER BY id DESC LIMIT 100'),commission=rows('SELECT commission FROM config')[0]['commission'],transactions=rows('SELECT id,amount,state,fee FROM payments'))
         return out

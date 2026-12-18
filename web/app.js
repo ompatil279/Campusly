@@ -43,7 +43,7 @@ function links(all=false){return Object.keys(nav).filter(n=>n!=='Admin'||S.me.ad
 function render(){
  if(!S){auth();icons();return}
  const alerts=S.events.filter(x=>!x.seen).length
- root.innerHTML='<div class="shell"><aside>'+brand+'<nav>'+links()+'</nav></aside><div><header class="row between"><div class="row">'+btn('menu','','menu','plain mobile')+'<h3>'+esc(page)+'</h3></div>'+row(btn('theme','','sun'),btn('go:Notifications',alerts?String(alerts):'','bell'),btn('go:Profile',S.me.name.slice(0,15),'user','active desktop'))+'</header><main class="stack">'+views[page]()+'</main></div></div>'
+ root.innerHTML='<div class="shell"><aside>'+brand+'<nav>'+links()+'</nav></aside><div><header class="row between"><div class="row">'+btn('menu','','menu','plain mobile')+'<h3>'+esc(page)+'</h3></div>'+row(btn('theme','','sun'),btn('go:Notifications',alerts?String(alerts):'','bell'),btn('go:Profile',S.me.name.slice(0,15),'user','active desktop'))+'</header><main class="stack">'+views[page]()+assistant()+'</main></div></div>'
  icons();if($('.chat'))$('.chat').scrollTop=$('.chat').scrollHeight
 }
 actions.menu=()=>modal('Navigate','<nav>'+links(true)+'</nav>')
@@ -207,3 +207,5 @@ function totals(){
  return Object.entries(sums).map(([c,x])=>row(tag(c+' earned '+x.earned),tag('Spent '+x.spent),tag('Pending '+x.pending))).join('')
 }
 views.Payments=()=>title('Demo ledger')+demo+totals()+payments(S.payments)
+function assistant(){return '<details><summary>Writing assistant · '+(S.ai?'Review before sending':'Provider offline')+'</summary><p>Paste only information you have permission to share. Your text goes to the configured AI provider. Suggestions never change project terms or payments.</p>'+(S.ai?'<form id="assist">'+input('goal','Draft or analyze','',['Improve description','Flag unclear requirements','Estimate budget and timeline','Recommend technology','Write proposal','Summarize conversation','Compare offers','Plan milestones and tasks','Prepare dispute notes','Flag suspicious activity'])+input('context','Context','','area',true)+'<label><input type="checkbox" required>I have consent to share this text.</label>'+submit('Generate suggestion')+'<div id="advice" class="copy"></div></form>':'')+'</details>'}
+forms.assist=async d=>{$('#advice').textContent='Drafting…';try{$('#advice').textContent=(await api('suggest',{context:d.goal+'\n'+d.context})).text}finally{if($('#advice')?.textContent==='Drafting…')$('#advice').textContent=''}}
