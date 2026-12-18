@@ -125,3 +125,25 @@ actions.details=async id=>{
  modal(p.t.title,'<div class="stack">'+row(tag(p.state),tag(money(p.t)),own?'':btn('member:'+p.owner,person(p.owner).name,'user'))+(!own&&open?row(btn('discuss:'+id,'Discuss','message-circle','primary'),btn('discuss:'+id+':accept','Propose original terms','','active'),btn('discuss:'+id+':change','Negotiate','','active')):'')+rooms.map(x=>roomLink(x)).join('')+(own&&['Draft','Published'].includes(p.state)?row(!rooms.length?btn('editListing:'+id,'Edit','pencil'):'',btn('cancel:'+id,'Cancel listing','x'))+(!rooms.length?uploader('project',id):''):'')+files(refs)+termsView(p.t)+'</div>')
 }
 actions.cancel=async id=>{if(confirm('Cancel this project and all pending offers?')){await act('cancel',{p:+id});sheet.close();await sync()}}
+const room=()=>S.rooms.find(x=>x.id===rid),listing=()=>project(room().p),owner=()=>listing().owner===S.me.id,other=x=>x.c===S.me.id?project(x.p).owner:x.c
+const last=()=>R.versions.at(-1),version=id=>R.versions.find(v=>v.id===id)
+const termsOf=v=>v?JSON.parse(v.terms):listing().t
+const roomLink=x=>btn('go:Conversation:'+x.id,project(x.p).t.title+' · '+person(other(x)).name+' · '+x.status+(x.unread?' ('+x.unread+' unread)':''),'messages-square','card')
+function roomList(list){return list.length?list.map(roomLink).join(''):empty('No conversations here yet. Open a project in Explore to start one.')}
+views.Proposals=()=>title('Proposals & negotiations')+roomList(S.rooms.filter(x=>x.status!=='Discussion'))
+views.Workspace=()=>title('Your workspaces')+roomList(S.rooms.filter(x=>x.v))
+views.Messages=()=>title('Inbox')+roomList(S.rooms.filter(x=>!x.archived))+'<details><summary>Archived</summary>'+roomList(S.rooms.filter(x=>x.archived))+'</details>'
+actions.discuss=async(p,type)=>{const {r}=await act('discuss',{p:+p});await go('Conversation',r);if(type&&!last())actions.offer(type)}
+actions.offer=type=>{
+ const v=last(),t=termsOf((v?.status==='Pending'?v:version(room().v)))
+ modal(type==='accept'?'Original terms':'Proposal',type==='accept'?'<form id="original">'+termsView(listing().t)+submit('Send original terms')+'</form>':editor({...t,reason:''},true))
+}
+forms.original=()=>forms.offer(listing().t)
+forms.offer=async terms=>{await act('offer',{r:rid,v:last()?.id,terms});sheet.close();await sync()}
+actions.decision=async(name,id)=>{if(name==='approve'&&!confirm('Confirm all terms of version #'+id+'? Both approvals lock the agreement.'))return;await act(name,{r:rid,v:+id});await sync()}
+function negotiation(){
+ const v=last(),pending=v?.status==='Pending',current=pending?v:version(room().v),t=termsOf(current),allowed=['Published','Revision requested','In progress'].includes(listing().state)
+ const approved=R.approvals.some(x=>x.u===S.me.id&&x.v===v?.id)
+ return '<div class="card stack">'+row(tag(listing().state),tag(room().status))+'<h3>'+esc(t.title)+'</h3><b class="money">'+money(t)+' · '+esc(t.deadline)+'</b><details '+(pending?'open':'')+'><summary>'+(current?'Version #'+current.id:'Original brief')+'</summary>'+termsView(t,listing().t)+'</details>'+(!allowed?'':row(pending&&!approved?btn('decision:approve:'+v.id,'Approve #'+v.id,'check','primary'):'',pending?btn('decision:'+(v.author===S.me.id?'withdraw':'reject')+':'+v.id,v.author===S.me.id?'Withdraw':'Reject'):'',v||!owner()?btn('offer',pending?'Counteroffer':room().v?'Request change':'New proposal','file-pen','active'):'<small>Waiting for a contributor proposal</small>'))+historyView()+'</div>'
+}
+views.Conversation=()=>'<div class="row between">'+btn('go:Messages','Inbox','arrow-left')+btn('member:'+other(room()),person(other(room())).name,'user')+btn('chat:archive',room().archived?'Restore':'Archive','archive')+'</div><div class="two"><div class="stack">'+chat()+'</div>'+negotiation()+'</div>'+(room().v?workspace():'')
