@@ -178,3 +178,4 @@ actions.chat=async(n,id)=>{
  await act(n,{r:rid,id:id?+id:undefined,body});await sync()
 }
 forms.message=async d=>{await act('message',{...d,r:rid,reply:reply||null});reply=0;await sync()}
+function historyView(){return '<details><summary>Agreement history · '+R.versions.length+'</summary>'+[...R.versions].reverse().map((v,i,arr)=>'<details><summary>#'+v.id+' · '+esc(v.status)+' · '+money(termsOf(v))+'</summary><p>'+esc(person(v.author).name)+' · '+stamp(v.created)+'</p>'+R.approvals.filter(x=>x.v===v.id).map(x=>'<p>Approved by '+esc(x.name)+' · '+stamp(x.stamp)+'</p>').join('')+(v.status==='Agreed'?'<a href="/pdf/agreement/'+v.id+'" download>Agreement PDF</a>':'')+termsView(termsOf(v),termsOf(arr[i+1]))+'</details>').join('')+'</details>'}
