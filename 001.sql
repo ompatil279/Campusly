@@ -32,3 +32,5 @@ CREATE TABLE IF NOT EXISTS oauth_states(state TEXT PRIMARY KEY,nonce TEXT,expire
 CREATE INDEX IF NOT EXISTS sessions_user ON sessions(u);
 CREATE INDEX IF NOT EXISTS private_files ON files(r,p);
 CREATE INDEX IF NOT EXISTS ledger_room ON payments(r,state);
+CREATE TABLE IF NOT EXISTS checkout_sessions(session TEXT PRIMARY KEY,payment INTEGER REFERENCES payments);
+CREATE TABLE IF NOT EXISTS provider_events(event TEXT PRIMARY KEY,stamp INTEGER);

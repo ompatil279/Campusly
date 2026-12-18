@@ -167,3 +167,57 @@ class Flow(unittest.TestCase):
                 ).status_code,
                 503,
             )
+
+    def test_stripe_sandbox(self):
+        import json, hmac, hashlib, time
+
+        a, b = self.a, self.b
+        p = self.post(a, "publish", terms=self.t)["p"]
+        r = self.post(b, "discuss", p=p)["r"]
+        self.post(b, "offer", r=r, terms={**self.t, "currency": "EUR"})
+        self.post(a, "approve", r=r, v=1)
+        self.post(b, "approve", r=r, v=1)
+        self.post(b, "request", r=r, amount=50, label="Design")
+        with patch.dict(
+            os.environ,
+            STRIPE_TEST_KEY="sk_test_fixture",
+            STRIPE_WEBHOOK_SECRET="whsec_fixture",
+        ), patch(
+            "sandbox.create",
+            return_value=("session", "https://checkout.stripe.com/test"),
+        ):
+            self.assertEqual(a.post("/checkout/1", json={}).status_code, 200)
+            self.assertEqual(b.post("/checkout/1", json={}).status_code, 403)
+            self.post(a, "pay", 403, r=r, id=1)
+            event = {
+                "id": "evt1",
+                "type": "checkout.session.completed",
+                "livemode": False,
+                "data": {
+                    "object": {
+                        "id": "session",
+                        "amount_total": 5000,
+                        "currency": "eur",
+                        "payment_status": "paid",
+                    }
+                },
+            }
+            raw = json.dumps(event).encode()
+            stamp = str(int(time.time()))
+            signature = hmac.new(
+                b"whsec_fixture", stamp.encode() + b"." + raw, hashlib.sha256
+            ).hexdigest()
+            headers = {"stripe-signature": "t=" + stamp + ",v1=" + signature}
+            self.assertEqual(
+                a.post(
+                    "/stripe/webhook", content=raw + b" ", headers=headers
+                ).status_code,
+                400,
+            )
+            for i in range(2):
+                self.assertEqual(
+                    a.post("/stripe/webhook", content=raw, headers=headers).status_code,
+                    200,
+                )
+            row = a.get("/state").json()["payments"][0]
+            self.assertEqual((row["state"], row["currency"]), ("Paid", "EUR"))

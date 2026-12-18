@@ -1388,7 +1388,7 @@ function payments(list) {
             "<strong>" +
               esc(x.label) +
               " · " +
-              money({ ...p.t, budget: x.amount }) +
+              money({ currency: x.currency, budget: x.amount }) +
               "</strong>",
           ) +
           "<small>" +
@@ -1404,7 +1404,9 @@ function payments(list) {
               ? btn(
                   "pay:" + x.r + ":" + x.id + ":" + next,
                   {
-                    pay: "Simulate payment",
+                    pay: S.stripe
+                      ? "Open Stripe test checkout"
+                      : "Simulate payment",
                     refund: "Request refund",
                     return: "Approve demo refund",
                   }[next],
@@ -1435,6 +1437,10 @@ function ledger() {
 }
 forms.request = (d) => mutate("request", d);
 actions.pay = async (r, id, n) => {
+  if (n === "pay" && S.stripe) {
+    location.assign((await api("checkout/" + id, {})).url);
+    return;
+  }
   if (confirm("Confirm simulated transaction?")) {
     await act(n, { r: +r, id: +id });
     await sync();
@@ -1444,7 +1450,7 @@ function totals() {
   const sums = {};
   for (const x of S.payments) {
     const p = project(S.rooms.find((y) => y.id === x.r).p),
-      c = p.t.currency,
+      c = x.currency,
       mine = p.owner === S.me.id;
     sums[c] ??= { earned: 0, spent: 0, pending: 0 };
     if (x.state === "Requested") sums[c].pending += x.amount;

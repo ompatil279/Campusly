@@ -91,7 +91,7 @@ def throttle(key, count):
 @app.middleware("http")
 async def headers(req, call):
     if req.method == "POST":
-        if (
+        if req.url.path != "/stripe/webhook" and (
             req.headers.get("origin", origin) != origin
             or req.headers.get("X-Pact") != "1"
         ):
@@ -356,11 +356,12 @@ def state(req: Request):
             blocks=rows("SELECT b FROM blocks WHERE u=?", u),
             events=rows("SELECT * FROM events WHERE u=? ORDER BY id DESC LIMIT 150", u),
             payments=rows(
-                "SELECT payments.* FROM payments JOIN rooms ON r=rooms.id JOIN projects ON projects.id=rooms.p WHERE owner=? OR c=?",
+                "SELECT payments.*,json_extract(versions.terms,'$.currency') currency FROM payments JOIN versions ON versions.id=payments.v JOIN rooms ON payments.r=rooms.id JOIN projects ON projects.id=rooms.p WHERE owner=? OR c=?",
                 u,
                 u,
             ),
             mail=bool(os.getenv("SMTP_HOST")),
+            stripe=sandbox.enabled(),
         )
         out["groups"] = rows(
             "SELECT spaces.r,json_extract(versions.terms,'$.title') title FROM spaces JOIN versions ON versions.id=spaces.v JOIN rooms ON rooms.id=spaces.r JOIN projects ON projects.id=spaces.p WHERE projects.owner=? OR rooms.c=? OR spaces.r IN (SELECT team.r FROM team WHERE team.u=?)",
@@ -880,6 +881,8 @@ async def execute(action: str, d: dict, req: Request):
                     )
                     event = "Demo payment requested"
                 elif action in ("pay", "refund", "return"):
+                    if action == "pay":
+                        check(not sandbox.enabled(), "Use the test checkout")
                     old, new, who = {
                         "pay": ("Requested", "Paid", True),
                         "refund": ("Paid", "Refund requested", True),
@@ -1062,6 +1065,65 @@ async def group_action(req: Request, r: int, action: str, d: dict):
                 (u, "team " + action, r, now()),
             )
     await signal(ids)
+    return {}
+
+
+import sandbox
+
+
+@app.post("/checkout/{i}")
+def checkout(req: Request, i: int):
+    check(sandbox.enabled(), "Stripe test checkout is disabled", 503)
+    with db() as q:
+        uid = user(q, req)["id"]
+        throttle("checkout" + str(uid), 8)
+        item = q(
+            "SELECT payments.*,json_extract(versions.terms,'$.currency') currency FROM payments JOIN versions ON versions.id=payments.v WHERE payments.id=? AND payments.state='Requested'",
+            (i,),
+        ).fetchone()
+        check(item)
+        a = room(q, uid, item["r"])
+        check(a["owner"] == uid and a["state"] != "Disputed")
+    sid, url = sandbox.create(item, origin)
+    with db() as q:
+        q("INSERT OR IGNORE INTO checkout_sessions VALUES(?,?)", (sid, i))
+    return dict(url=url)
+
+
+@app.post("/stripe/webhook")
+async def webhook(req: Request):
+    event = sandbox.verify(await req.body(), req.headers.get("stripe-signature", ""))
+    if event["type"] != "checkout.session.completed":
+        return {}
+    obj = event["data"]["object"]
+    if obj["payment_status"] != "paid":
+        return {}
+    with db() as q:
+        if not q(
+            "INSERT OR IGNORE INTO provider_events VALUES(?,?)", (event["id"], now())
+        ).rowcount:
+            return {}
+        item = q(
+            "SELECT payments.*,json_extract(versions.terms,'$.currency') currency FROM checkout_sessions JOIN payments ON payment=payments.id JOIN versions ON versions.id=payments.v WHERE session=?",
+            (obj["id"],),
+        ).fetchone()
+        check(
+            item
+            and obj["amount_total"] == 100 * item["amount"]
+            and obj["currency"].upper() == item["currency"]
+        )
+        a = q(
+            "SELECT owner,c,state FROM projects JOIN rooms ON projects.id=rooms.p WHERE rooms.id=?",
+            (item["r"],),
+        ).fetchone()
+        check(a["state"] != "Disputed")
+        if not q(
+            "UPDATE payments SET state='Paid' WHERE id=? AND state='Requested'",
+            (item["id"],),
+        ).rowcount:
+            return {}
+        notify(q, parties(a), item["r"], "Stripe test checkout confirmed")
+    await signal(parties(a))
     return {}
 
 
