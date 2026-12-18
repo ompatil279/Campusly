@@ -1,16 +1,37 @@
 # Campusly
 
-Source snapshot of the Pact project collaboration marketplace. The FastAPI backend includes project requests, negotiation, messaging and PDF exports. The web directory currently contains only the icon asset. No finished web or mobile interface is included.
+A collaborative marketplace for project briefs, offers, agreements and delivery. One account can post work or contribute. This is a development build for evaluation with synthetic data. The repository has no hosted instance or live payments.
 
-## Run locally
+## Run on Windows
 
-Use Python 3.12 and run these commands from the repository root in a virtual environment.
+Install Python 3.12 with the Windows launcher, extract the repository and double-click **start.cmd**. Keep the command window open. The first run installs dependencies. Visit http://localhost:8000 and use **Create account**. Use localhost throughout because the app checks the browser origin.
+
+## Run with Python
+
+From the repository root in a Python 3.12 virtual environment, run:
 
 ```sh
 python -m pip install -r requirements.txt
-python -m uvicorn server:app --host 127.0.0.1 --port 8000
+python -m uvicorn server:app --port 8000 --no-access-log
 ```
 
-Open http://localhost:8000/docs for the API. SQLite initializes pact.db from 001.sql at startup. Set DATABASE to override its path. For email delivery configure SMTP_HOST, SMTP_USER and SMTP_PASSWORD in the environment. Keep credentials and local data outside version control.
+For Docker Compose 2.24 or later, run `docker compose up --build`. The optional .env file is read by Compose. For direct Python execution set environment variables in your shell. SQLite data is stored in the campus-data volume or locally in pact.db. Do not commit databases, secrets, signing keys or uploads.
 
-This is development code. Payment records do not transfer funds.
+## Try a project
+
+1. Register in two independent browser profiles. Edit the second profile and add comma-separated skills.
+2. In the first profile use **Post a project**. Save a draft to attach references. Enter the scope, deliverables, budget, deadline, payment milestones, revisions, rights and cancellation terms. Select a member for a private invitation or publish publicly.
+3. In the second profile use **Explore → View → Negotiate**. Change a term and send the proposal. Use **Messages** to compare terms or counter. Each person must approve the same latest version. Messages alone never create an agreement.
+4. Open **Workspace** to download the agreement, add tasks, submit work and review delivery. **Team chat** shares group history with members. Only the two signers have private room, file, ledger and agreement access.
+5. Use **Payments** with demo amounts only. After approval of delivery, both parties can review each other. Use **Profile** to block or report a member.
+
+## Documentation
+
+- [Validation and remaining work by phase](docs/validation.md)
+- [Configuration, APIs, mobile builds and operations](docs/operations.md)
+- [Architecture and storage](docs/architecture.md)
+- [Bundled Lucide license](docs/lucide-license.txt)
+
+## Tests
+
+Install requirements-dev.txt in the virtual environment. Run `python -m unittest discover -s tests -v`. For the browser flow, install Chromium and set CHROME to the executable path or use `python -m playwright install chromium` without a system Chromium executable. Run `python tests/browser.py`. The test uses port 8342 and writes screenshots of synthetic records under build/.
