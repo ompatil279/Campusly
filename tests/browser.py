@@ -1,0 +1,145 @@
+"""Run from project root. Temporary server, private browser profiles and synthetic records."""
+
+from playwright.sync_api import sync_playwright
+import tempfile, os, subprocess, sys, time, shutil, urllib.request
+from pathlib import Path
+from contextlib import contextmanager
+
+
+@contextmanager
+def serve():
+    with tempfile.TemporaryDirectory() as tmp:
+        url = "http://127.0.0.1:8342"
+        proc = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "server:app",
+                "--port",
+                "8342",
+                "--log-level",
+                "warning",
+            ],
+            env={
+                **os.environ,
+                "DATABASE": tmp + "/test.db",
+                "ORIGIN": url,
+                "AI_KEY": "",
+                "SMTP_HOST": "",
+            },
+        )
+        try:
+            for i in range(80):
+                if proc.poll() != None:
+                    raise RuntimeError("server stopped")
+                try:
+                    urllib.request.urlopen(url).close()
+                    break
+                except OSError:
+                    time.sleep(0.1)
+            yield url
+        finally:
+            proc.terminate()
+            proc.wait()
+
+
+def click(p, label):
+    p.get_by_role("button", name=label, exact=True).first.click()
+
+
+def fill(p, **kw):
+    for k, v in kw.items():
+        p.locator('[name="' + k + '"]').last.fill(v)
+
+
+def shot(p, name):
+    assert p.evaluate("document.body.scrollWidth<=innerWidth"), name
+    p.screenshot(
+        path="build/" + name + ".png", animations="disabled", full_page=name != "mobile"
+    )
+
+
+def register(p, name):
+    p.on("pageerror", lambda e: errors.append(str(e)))
+    p.set_default_timeout(4500)
+    p.goto(url)
+    click(p, "Create account")
+    fill(p, name=name, email=name.lower() + "@example.test", password="LongTest1234!")
+    p.locator("#auth button").click()
+    p.get_by_text("What would you like to work on?").wait_for()
+
+
+Path("build").mkdir(exist_ok=True)
+errors = []
+with serve() as url, sync_playwright() as pw:
+    b = pw.chromium.launch(
+        executable_path=os.getenv("CHROME") or shutil.which("chromium"),
+        args=["--no-sandbox"],
+    )
+    a = b.new_page(viewport={"width": 1380, "height": 940})
+    c = b.new_page(
+        viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True
+    )
+    try:
+        a.goto(url)
+        a.locator("#auth").wait_for()
+        shot(a, "signin")
+        register(a, "Aarav")
+        click(a, "Post a project")
+        fill(
+            a,
+            title="Campus wayfinding app",
+            category="Design",
+            description="Design an accessible walking map for students joining the campus.",
+            scope="Navigation and search",
+            deliverables="Interactive prototype",
+            skills="Figma, UX, Maps",
+            budget="5000",
+            deadline="2099-04-08",
+            milestones="Prototype and delivery",
+            ip="Creator on delivery",
+            cancellation="Mutual approval",
+            revisions="2",
+        )
+        click(a, "Publish project")
+        a.locator("dialog[open]").wait_for()
+        register(c, "Mira")
+        shot(c, "mobile")
+        click(c, "View")
+        click(c, "Negotiate")
+        c.locator("dialog [name=budget]").fill("7500")
+        click(c, "Send proposal")
+        c.get_by_text("Version #1", exact=True).wait_for()
+        click(a, "x")
+        click(a, "Messages")
+        a.locator("main button.card").first.click()
+        fill(c, body="Can we include the library entrance?")
+        click(c, "Send")
+        a.locator(".bubble").first.wait_for()
+        shot(a, "negotiation")
+        click(a, "Counteroffer")
+        a.locator("dialog [name=budget]").fill("6800")
+        click(a, "Send proposal")
+        c.get_by_text("Version #2", exact=True).wait_for()
+        for p in [a, c]:
+            p.on("dialog", lambda d: d.accept())
+            click(p, "Approve #2")
+            p.get_by_role("button", name="Approve #2").wait_for(state="hidden")
+        a.get_by_text("Workspace · In progress").wait_for()
+        a.locator("#task [name=body]").fill("Map the entrance")
+        click(a, "Add task")
+        c.get_by_text("Map the entrance").wait_for()
+        shot(a, "workspace")
+        click(a, "Home")
+        a.locator(".hero").wait_for()
+        shot(a, "dashboard")
+        assert not errors, errors
+        print("Browser flow passed")
+    except Exception:
+        for p in (a, c):
+            print(p.locator("body").inner_text()[-450:])
+        print(errors)
+        raise
+    finally:
+        b.close()

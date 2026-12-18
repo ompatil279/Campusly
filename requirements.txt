@@ -3,3 +3,4 @@ python-multipart==0.0.32
 reportlab==4.4.10
 uvicorn==0.52.1
 websockets==16.0
+PyJWT[crypto]==2.13.0

@@ -1,231 +1,1774 @@
-const $=s=>document.querySelector(s),root=$('#app'),sheet=$('#sheet')
-let S,R,rid=0,page='Home',mode='login',socket,timer,epoch=0,reply=0,filter={},busy=false
-const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
-const icon=n=>n?'<i data-lucide="'+n+'"></i>':''
-const btn=(a,t,i='',cl='plain')=>'<button type="button" class="'+cl+'" data-act="'+esc(a)+'" aria-label="'+esc(t||i)+'">'+icon(i)+(t?esc(t):'')+'</button>'
-const submit=t=>'<button class="primary">'+esc(t)+'</button>'
-const tag=t=>'<span class="tag">'+esc(t)+'</span>'
-const empty=t=>'<div class="empty">'+esc(t)+'</div>'
-const row=(...items)=>'<div class="row">'+items.join('')+'</div>'
-const input=(k,l,v='',type='text',required=false)=>'<label>'+esc(l)+(required?' *':'')+(Array.isArray(type)?'<select name="'+k+'">'+type.map(o=>'<option '+(o===v?'selected':'')+'>'+esc(o)+'</option>').join('')+'</select>':type==='area'?'<textarea name="'+k+'" '+(required?'required':'')+'>'+esc(v)+'</textarea>':'<input name="'+k+'" type="'+type+'" value="'+esc(v)+'" '+(type==='number'?'min="1" ':'')+(required?'required':'')+'>')+'</label>'
-const brand='<div class="brand">'+icon('layers-3')+'Campusly</div>'
-const art='<svg class="art" viewBox="0 0 540 380" aria-hidden="true">'+Array.from({length:18},(_,i)=>'<rect x="'+(15+i*12)+'" y="'+(35+i*3)+'" width="300" height="255" rx="62" transform="rotate('+(i*3-23)+' 270 190)" fill="none" stroke="'+(i%4?'#75c29e':'#d1fa83')+'" stroke-width="2"/>').join('')+'</svg>'
-const icons=()=>lucide.createIcons()
-const person=id=>S.people.find(x=>x.id===id)||{name:'Unavailable member',profile:'{}'}
-const project=id=>S.projects.find(x=>x.id===id)
-const stamp=t=>new Date(t*1000).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})
-const title=t=>'<h2>'+esc(t)+'</h2>'
-const actions={},forms={},views={}
-function toast(t){clearTimeout(timer);const el=sheet.open?$('#feedback'):$('#toast');el.textContent=t;timer=setTimeout(()=>el.textContent='',6000)}
-function modal(t,html){sheet.innerHTML='<div class="stack"><div class="row between">'+title(t)+btn('dismiss','','x')+'</div><div id="feedback" role="alert" class="error"></div>'+html+'</div>';if(!sheet.open)sheet.showModal();sheet.scrollTop=0;icons()}
-async function api(path,data){
- const opt=data?{method:'POST',headers:{'X-Pact':'1',...data instanceof FormData?{}:{'Content-Type':'application/json'}},body:data instanceof FormData?data:JSON.stringify(data)}:{}
- const res=await fetch('/'+path,opt),x=await res.json().catch(()=>({}))
- if(!res.ok){if(res.status===401){S=null;sheet.close();render()}throw Error(typeof x.detail==='string'?x.detail:'Request failed ('+res.status+'). Please retry.')}
- return x
+const $ = (s) => document.querySelector(s),
+  root = $("#app"),
+  sheet = $("#sheet");
+let S,
+  R,
+  rid = 0,
+  page = "Home",
+  mode = "login",
+  socket,
+  timer,
+  epoch = 0,
+  reply = 0,
+  filter = {},
+  busy = false;
+const esc = (x) =>
+  String(x ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+const icon = (n) => (n ? '<i data-lucide="' + n + '"></i>' : "");
+const btn = (a, t, i = "", cl = "plain") =>
+  '<button type="button" class="' +
+  cl +
+  '" data-act="' +
+  esc(a) +
+  '" aria-label="' +
+  esc(t || i) +
+  '">' +
+  icon(i) +
+  (t ? esc(t) : "") +
+  "</button>";
+const submit = (t) => '<button class="primary">' + esc(t) + "</button>";
+const tag = (t) => '<span class="tag">' + esc(t) + "</span>";
+const empty = (t) => '<div class="empty">' + esc(t) + "</div>";
+const row = (...items) => '<div class="row">' + items.join("") + "</div>";
+const input = (k, l, v = "", type = "text", required = false) =>
+  "<label>" +
+  esc(l) +
+  (required ? " *" : "") +
+  (Array.isArray(type)
+    ? '<select name="' +
+      k +
+      '">' +
+      type
+        .map(
+          (o) =>
+            "<option " +
+            (o === v ? "selected" : "") +
+            ">" +
+            esc(o) +
+            "</option>",
+        )
+        .join("") +
+      "</select>"
+    : type === "area"
+      ? '<textarea name="' +
+        k +
+        '" ' +
+        (required ? "required" : "") +
+        ">" +
+        esc(v) +
+        "</textarea>"
+      : '<input name="' +
+        k +
+        '" type="' +
+        type +
+        '" value="' +
+        esc(v) +
+        '" ' +
+        (type === "number" ? 'min="1" ' : "") +
+        (required ? "required" : "") +
+        ">") +
+  "</label>";
+const brand = '<div class="brand">' + icon("layers-3") + "Campusly</div>";
+const art =
+  '<svg class="art" viewBox="0 0 540 380" aria-hidden="true">' +
+  Array.from(
+    { length: 18 },
+    (_, i) =>
+      '<rect x="' +
+      (15 + i * 12) +
+      '" y="' +
+      (35 + i * 3) +
+      '" width="300" height="255" rx="62" transform="rotate(' +
+      (i * 3 - 23) +
+      ' 270 190)" fill="none" stroke="' +
+      (i % 4 ? "#75c29e" : "#d1fa83") +
+      '" stroke-width="2"/>',
+  ).join("") +
+  "</svg>";
+const icons = () => lucide.createIcons();
+const person = (id) =>
+  S.people.find((x) => x.id === id) || {
+    name: "Unavailable member",
+    profile: "{}",
+  };
+const project = (id) => S.projects.find((x) => x.id === id);
+const stamp = (t) =>
+  new Date(t * 1000).toLocaleString([], {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+const title = (t) => "<h2>" + esc(t) + "</h2>";
+const actions = {},
+  forms = {},
+  views = {};
+function toast(t) {
+  clearTimeout(timer);
+  const el = sheet.open ? $("#feedback") : $("#toast");
+  el.textContent = t;
+  timer = setTimeout(() => (el.textContent = ""), 6000);
 }
-const act=(name,d={})=>api('do/'+name,d)
-async function run(fn){if(busy)return;busy=true;try{await fn()}catch(e){toast(e.message)}finally{busy=false}}
-document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const [name,...args]=el.dataset.act.split(':');run(()=>actions[name](...args))})
-document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;run(()=>forms[f.id](Object.fromEntries(new FormData(f)),f))})
-function auth(){
- const login=mode==='login',reg=mode==='register',reset=mode==='reset',recovery=mode==='recover'
- root.innerHTML='<div class="auth"><div class="cover">'+brand+'<div class="stack"><h1>Find your people.<br><em>Build together.</em></h1><p>Meet collaborators, agree on a budget and take your next project from brief to delivery.</p></div>'+art+'</div><section class="stack"><div class="row between"><span class="eyebrow">Project exchange</span>'+btn('theme','','moon')+'</div><h1>'+({login:'Welcome back',register:'Join Campusly',recover:'Recover access',reset:'Reset password'})[mode]+'</h1><form id="auth">'+(reg?input('name','Full name','','text',true):'')+(reset?input('code','Email code','','text',true):input('email','Email address','','email',true))+(recovery?'':input('password',login?'Password':'Password · 10+ characters','','password',true))+submit(login?'Sign in':reg?'Create account':reset?'Reset password':'Send recovery code')+'</form>'+row(login?btn('mode:recover','Forgot password?'):'',btn(login?'mode:register':'mode:login',login?'Create account':'Back to sign in','','active'))+'</section></div>'
+function modal(t, html) {
+  sheet.innerHTML =
+    '<div class="stack"><div class="row between">' +
+    title(t) +
+    btn("dismiss", "", "x") +
+    '</div><div id="feedback" role="alert" class="error"></div>' +
+    html +
+    "</div>";
+  if (!sheet.open) sheet.showModal();
+  sheet.scrollTop = 0;
+  icons();
 }
-actions.mode=m=>{mode=m;render()}
-forms.auth=async d=>{await api('auth/'+mode,d);if(['reset','recover'].includes(mode)){mode=mode==='reset'?'login':'reset';render();return}mode='login';await sync();connect()}
-actions.logout=async()=>{await api('auth/logout',{});location.reload()}
-actions.dismiss=()=>sheet.close()
-actions.theme=()=>{localStorage.theme=document.documentElement.classList.toggle('dark')?'dark':'light'}
-document.documentElement.classList.toggle('dark',localStorage.theme==='dark')
-const nav={Home:'house',Explore:'compass',Create:'circle-plus','My projects':'folders',Proposals:'file-text',Messages:'messages-square',Workspace:'columns-3',Payments:'wallet',Notifications:'bell',Profile:'user-round',Admin:'shield'}
-function links(all=false){return Object.keys(nav).filter(n=>n!=='Admin'||S.me.admin).map(n=>btn('go:'+n,n,nav[n],(page===n?'active':'plain')+(!all&&['Home','Explore','Create','Messages','Profile'].includes(n)?' mobile':''))).join('')}
-function render(){
- if(!S){auth();icons();return}
- const alerts=S.events.filter(x=>!x.seen).length
- root.innerHTML='<div class="shell"><aside>'+brand+'<nav>'+links()+'</nav></aside><div><header class="row between"><div class="row">'+btn('menu','','menu','plain mobile')+'<h3>'+esc(page)+'</h3></div>'+row(btn('theme','','sun'),btn('go:Notifications',alerts?String(alerts):'','bell'),btn('go:Profile',S.me.name.slice(0,15),'user','active desktop'))+'</header><main class="stack">'+views[page]()+assistant()+'</main></div></div>'
- icons();if($('.chat'))$('.chat').scrollTop=$('.chat').scrollHeight
+async function api(path, data) {
+  const opt = data
+    ? {
+        method: "POST",
+        headers: {
+          "X-Pact": "1",
+          ...(data instanceof FormData
+            ? {}
+            : { "Content-Type": "application/json" }),
+        },
+        body: data instanceof FormData ? data : JSON.stringify(data),
+      }
+    : {};
+  const res = await fetch("/" + path, opt),
+    x = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401) {
+      S = null;
+      sheet.close();
+      render();
+    }
+    throw Error(
+      typeof x.detail === "string"
+        ? x.detail
+        : "Request failed (" + res.status + "). Please retry.",
+    );
+  }
+  return x;
 }
-actions.menu=()=>modal('Navigate','<nav>'+links(true)+'</nav>')
-async function go(n,id=0){sheet.close();page=n;rid=Number(id);reply=0;await sync();scrollTo(0,0)}
-actions.go=go
-async function sync(live=false){
- const token=++epoch
- const data=await api('state')
- data.projects.forEach(p=>p.t=JSON.parse(p.terms))
- const detail=rid?await api('room/'+rid):null
- if(token!==epoch)return
- S=data;R=detail
- if(live&&(sheet.open||$('main form')&&!rid))return
- const draft=$('#message input')?.value,focused=document.activeElement===$('#message input')
- render()
- if(live&&draft&&$('#message input')){$('#message input').value=draft;if(focused)$('#message input').focus()}
+const act = (name, d = {}) => api("do/" + name, d);
+async function run(fn) {
+  if (busy) return;
+  busy = true;
+  try {
+    await fn();
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    busy = false;
+  }
 }
-function connect(){
- if(!S||socket?.readyState<2)return
- socket=new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/live')
- socket.onmessage=e=>{if(e.data==='sync')sync(true).catch(e=>toast(e.message));else if(e.data==='typing:'+rid&&$('#typing')){$('#typing').textContent='Typing…';setTimeout(()=>{if($('#typing'))$('#typing').textContent=''},2500)}}
- socket.onclose=()=>{if(S)setTimeout(connect,3000)}
- socket.onopen=()=>sync(true).catch(e=>toast(e.message))
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-act]");
+  if (!el) return;
+  const [name, ...args] = el.dataset.act.split(":");
+  run(() => actions[name](...args));
+});
+document.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const f = e.target;
+  run(() => forms[f.id](Object.fromEntries(new FormData(f)), f));
+});
+function auth() {
+  const login = mode === "login",
+    reg = mode === "register",
+    reset = mode === "reset",
+    recovery = mode === "recover";
+  root.innerHTML =
+    '<div class="auth"><div class="cover">' +
+    brand +
+    '<div class="stack"><h1>Find your people.<br><em>Build together.</em></h1><p>Meet collaborators, agree on a budget and take your next project from brief to delivery.</p></div>' +
+    art +
+    '</div><section class="stack"><div class="row between"><span class="eyebrow">Project exchange</span>' +
+    btn("theme", "", "moon") +
+    "</div><h1>" +
+    {
+      login: "Welcome back",
+      register: "Join Campusly",
+      recover: "Recover access",
+      reset: "Reset password",
+    }[mode] +
+    '</h1><form id="auth">' +
+    (reg ? input("name", "Full name", "", "text", true) : "") +
+    (reset
+      ? input("code", "Email code", "", "text", true)
+      : input("email", "Email address", "", "email", true)) +
+    (recovery
+      ? ""
+      : input(
+          "password",
+          login ? "Password" : "Password · 10+ characters",
+          "",
+          "password",
+          true,
+        )) +
+    submit(
+      login
+        ? "Sign in"
+        : reg
+          ? "Create account"
+          : reset
+            ? "Reset password"
+            : "Send recovery code",
+    ) +
+    "</form>" +
+    (google && (login || reg)
+      ? '<a class="btn" href="/google">Continue with Google</a>'
+      : "") +
+    row(
+      login ? btn("mode:recover", "Forgot password?") : "",
+      btn(
+        login ? "mode:register" : "mode:login",
+        login ? "Create account" : "Back to sign in",
+        "",
+        "active",
+      ),
+    ) +
+    "</section></div>";
 }
-setInterval(()=>{if(socket?.readyState===1)socket.send('ping')},20000)
-function bio(id){
- const u=person(id),p=JSON.parse(u.profile),reviews=S.reviews.filter(x=>x.target===id)
- return '<section class="stack">'+row(/^https:\/\//.test(p.photo)?'<img referrerpolicy="no-referrer" class="avatar" alt="" src="'+esc(p.photo)+'">':'',title(u.name),u.verified?tag('Verified'):'',tag(p.availability||'Member'))+['bio','skills','education','experience','portfolio'].map(k=>p[k]?'<div><small>'+k.toUpperCase()+'</small><div>'+esc(p[k])+'</div></div>':'').join('')+reviews.map(x=>'<p>'+esc(person(x.u).name)+' · '+JSON.parse(x.scores)[6]+'/5 · '+esc(x.body)+'</p>').join('')+'</section>'
+actions.mode = (m) => {
+  mode = m;
+  render();
+};
+forms.auth = async (d) => {
+  await api("auth/" + mode, d);
+  if (["reset", "recover"].includes(mode)) {
+    mode = mode === "reset" ? "login" : "reset";
+    render();
+    return;
+  }
+  mode = "login";
+  await sync();
+  connect();
+};
+actions.logout = async () => {
+  await api("auth/logout", {});
+  location.reload();
+};
+actions.dismiss = () => sheet.close();
+actions.theme = () => {
+  localStorage.theme = document.documentElement.classList.toggle("dark")
+    ? "dark"
+    : "light";
+};
+document.documentElement.classList.toggle(
+  "dark",
+  localStorage.theme === "dark",
+);
+const nav = {
+  Home: "house",
+  Explore: "compass",
+  Create: "circle-plus",
+  "My projects": "folders",
+  Proposals: "file-text",
+  Messages: "messages-square",
+  Workspace: "columns-3",
+  Payments: "wallet",
+  Notifications: "bell",
+  Profile: "user-round",
+  Admin: "shield",
+};
+function links(all = false) {
+  return Object.keys(nav)
+    .filter((n) => n !== "Admin" || S.me.admin)
+    .map((n) =>
+      btn(
+        "go:" + n,
+        n,
+        nav[n],
+        (page === n ? "active" : "plain") +
+          (!all &&
+          ["Home", "Explore", "Create", "Messages", "Profile"].includes(n)
+            ? " mobile"
+            : ""),
+      ),
+    )
+    .join("");
 }
-views.Profile=()=>'<div class="card stack">'+bio(S.me.id)+row(btn('editProfile','Edit profile','pencil','primary'),btn('verify','Verify email','mail'),btn('logout','Sign out','log-out'))+'<small>'+esc(S.me.email)+(S.mail?'':' · Email service offline')+'</small></div>'+title('Member directory')+row(...S.people.filter(x=>x.id!==S.me.id).map(x=>btn('member:'+x.id,x.name,'user','active')))
-actions.member=id=>modal('Member profile',bio(+id)+row(btn('block:'+id,S.blocks.some(b=>b.b===+id)?'Unblock':'Block'),btn('report:'+id,'Report')))
-actions.block=async id=>{await act('block',{id:+id});sheet.close();await sync()}
-actions.report=async id=>{const body=prompt('Describe the issue');if(body){await act('report',{id:+id,body});sheet.close();toast('Report submitted')}}
-actions.editProfile=()=>{let p=JSON.parse(S.me.profile);modal('Edit public profile','<form id="profile">'+input('name','Display name',S.me.name)+['bio','skills','education','experience','portfolio','photo'].map(k=>input(k,k==='photo'?'Profile photo · HTTPS URL':k,p[k],k==='photo'?'url':'text')).join('')+input('availability','Availability',p.availability,['Available','Busy','Away'])+submit('Save changes')+'</form>')}
-forms.profile=async({name,...profile})=>{await act('profile',{name,profile});sheet.close();await sync()}
-actions.verify=async()=>{await api('auth/confirm',{email:S.me.email});modal('Verify email','<form id="verify">'+input('code','Code sent to your email')+submit('Verify')+'</form>')}
-forms.verify=async d=>{await api('auth/verify',d);sheet.close();await sync()}
-views.Home=()=>'<section class="hero stack"><span class="eyebrow">Campusly / Home</span><h1>Hello, <em>'+esc(S.me.name)+'</em></h1>'+art+'</section>'
-window.addEventListener('load',()=>sync().then(connect).catch(e=>{render();if(!e.message.includes('Sign in'))toast(e.message)}))
-const fields={title:'Project title',category:'Category',description:'Description',scope:'Scope',deliverables:'Deliverables',budget:'Budget',currency:'Currency',pricing:'Pricing',deadline:'Deadline',skills:'Skills',stack:'Technology',difficulty:'Difficulty',location:'Location',team:'Team',subcategory:'Subcategory',functional:'Functional requirements',technical:'Technical requirements',milestones:'Payment milestones',revisions:'Revision limit',ip:'Intellectual property',cancellation:'Cancellation terms',reason:'Proposal & explanation'}
-const types={currency:['INR','USD','EUR','GBP'],pricing:['Negotiable','Fixed'],difficulty:['Beginner','Intermediate','Advanced'],team:['Individual','Team'],location:['Remote','On site','Hybrid'],deadline:'date',budget:'number',description:'area',scope:'area',reason:'area'}
-const money=t=>t.budget?new Intl.NumberFormat('en-IN',{style:'currency',currency:types.currency.includes(t.currency)?t.currency:'INR',maximumFractionDigits:0}).format(+t.budget):'Budget unset'
-const today=()=>new Date().toISOString().slice(0,10)
-const termsView=(t,base={})=>Object.entries(fields).filter(([k])=>t[k]||base[k]).map(([k,l])=>'<div class="line"><small>'+l+'</small>'+(k in base&&base[k]!==t[k]?'<p><del>'+esc(base[k])+'</del></p>':'')+'<div class="copy">'+esc(t[k]||'Removed')+'</div></div>').join('')
-let editing=0
-function editor(t={},offer=false){
- return '<form id="'+(offer?'offer':'listing')+'"><div class="two">'+Object.entries(fields).filter(([k])=>offer||k!=='reason').map(([k,l])=>input(k,l,t[k],types[k])).join('')+'</div>'+(offer?submit('Send proposal'):'<label>Visibility<select name="invite"><option value="">Public</option>'+S.people.filter(x=>x.id!==S.me.id).map(x=>'<option value="'+x.id+'" '+(project(editing)?.invite===x.id?'selected':'')+'>Invite only · '+esc(x.name)+'</option>').join('')+'</select></label>'+row(btn('preview','Preview','eye'),btn('draft','Save draft','save'),submit('Publish project')))+'<small>Use whole currency units. Attach reference files from the draft before publishing.</small></form>'
+function render() {
+  if (!S) {
+    auth();
+    icons();
+    return;
+  }
+  const alerts = S.events.filter((x) => !x.seen).length;
+  root.innerHTML =
+    '<div class="shell"><aside>' +
+    brand +
+    "<nav>" +
+    links() +
+    '</nav></aside><div><header class="row between"><div class="row">' +
+    btn("menu", "", "menu", "plain mobile") +
+    "<h3>" +
+    esc(page) +
+    "</h3></div>" +
+    row(
+      btn("theme", "", "sun"),
+      btn("go:Notifications", alerts ? String(alerts) : "", "bell"),
+      btn("go:Profile", S.me.name.slice(0, 15), "user", "active desktop"),
+    ) +
+    '</header><main class="stack">' +
+    views[page]() +
+    assistant() +
+    "</main></div></div>";
+  icons();
+  if ($(".chat")) $(".chat").scrollTop = $(".chat").scrollHeight;
 }
-views.Create=()=>title('Post a project')+'<div class="card">'+editor()+'</div>'
-actions.preview=()=>modal('Project preview',termsView(Object.fromEntries(new FormData($('#listing')))))
-actions.editListing=id=>{editing=+id;modal('Edit project',editor(project(+id).t))}
-async function saveListing({invite,...terms},draft=false){
- const {p}=await act(draft?'draft':'publish',{p:sheet.open?editing:0,invite,terms});await go('My projects');await actions.details(p)
+actions.menu = () => modal("Navigate", "<nav>" + links(true) + "</nav>");
+async function go(n, id = 0) {
+  sheet.close();
+  page = n;
+  rid = Number(id);
+  reply = 0;
+  await sync();
+  scrollTo(0, 0);
 }
-actions.draft=()=>saveListing(Object.fromEntries(new FormData($('#listing'))),true)
-forms.listing=d=>saveListing(d)
-function cards(items){return items.length?'<div class="grid">'+items.map(p=>{
- const t=p.t,own=p.owner===S.me.id
- return '<article class="card stack"><div class="row between">'+tag(p.state==='Published'&&t.deadline<today()?'Expired':own?p.state:t.category)+btn('save:'+p.id,'','bookmark',p.saved?'active':'plain')+'</div><div class="stack"><h3>'+esc(t.title)+'</h3><p>'+esc(t.description?.slice(0,140))+'</p>'+row(...(t.skills||'').split(',').filter(Boolean).slice(0,4).map(tag))+'<small>'+esc(person(p.owner).name)+' · '+p.proposals+' proposals · '+esc(t.deadline||'No deadline')+'</small></div><div class="row between line"><b class="money">'+money(t)+'</b>'+btn('details:'+p.id,'View','arrow-up-right','active')+'</div></article>'
- }).join('')+'</div>':empty('No matching projects yet. Try a different filter or post a brief.')}
-const openProjects=()=>S.projects.filter(p=>p.state==='Published'&&p.t.deadline>=today())
-const match=p=>(JSON.parse(S.me.profile).skills||'').toLowerCase().split(',').filter(s=>s.trim()&&p.t.skills?.toLowerCase().includes(s.trim())).length
-views.Explore=()=>{
- const f=filter,options=['Newest','For you','Trending','High budget','Urgent','Saved']
- let list=openProjects().filter(p=>(f.sort!=='Saved'||p.saved)&&(!f.search||p.terms.toLowerCase().includes(f.search.toLowerCase()))&&['category','skills','stack','difficulty','pricing','location','currency'].every(k=>!f[k]||p.t[k]?.toLowerCase().includes(f[k].toLowerCase()))&&(!f.min||+p.t.budget>=+f.min)&&(!f.max||+p.t.budget<=+f.max)&&(!f.deadline||p.t.deadline<=f.deadline)&&(!f.after||p.created>=Date.parse(f.after)/1000))
- list.sort((a,b)=>({'For you':match(b)-match(a),Trending:b.proposals-a.proposals,'High budget':a.t.currency.localeCompare(b.t.currency)||b.t.budget-a.t.budget,Urgent:a.t.deadline.localeCompare(b.t.deadline)})[f.sort]||0)
- return title('Explore projects')+'<form id="search"><div class="row"><input class="grow" name="search" aria-label="Search" placeholder="Search projects or skills" value="'+esc(f.search)+'">'+submit('Search')+btn('clear','Reset')+'</div><details><summary>Filters</summary><div class="two">'+['category','skills','stack','min','max','currency','pricing','difficulty','location','deadline','after'].map(k=>input(k,fields[k]||({after:'Posted since',min:'Minimum budget',max:'Maximum budget'})[k],f[k],Array.isArray(types[k])?['',...types[k]]:['after','deadline'].includes(k)?'date':'text')).join('')+'</div>'+submit('Apply filters')+'</details></form><div class="row tabs">'+options.map(x=>btn('sort:'+x,x,'',(f.sort||'Newest')===x?'primary':'plain')).join('')+'</div>'+cards(list)
+actions.go = go;
+async function sync(live = false) {
+  const token = ++epoch;
+  const data = await api("state");
+  data.projects.forEach((p) => (p.t = JSON.parse(p.terms)));
+  const detail = rid
+    ? await api((page === "Team" ? "team/" : "room/") + rid)
+    : null;
+  if (token !== epoch) return;
+  S = data;
+  R = detail;
+  if (
+    live &&
+    (sheet.open ||
+      busy ||
+      page === "Create" ||
+      document.activeElement?.matches(
+        "input:not(#message input),textarea,select",
+      ) ||
+      $("main details[open] form") ||
+      [
+        ...document.querySelectorAll(
+          "main form:not(#message) input,main textarea",
+        ),
+      ].some((el) => el.value && el.value !== el.defaultValue))
+  )
+    return;
+  const draft = $("#message input")?.value,
+    focused = document.activeElement === $("#message input");
+  render();
+  if (live && $("#message input")) {
+    $("#message input").value = draft || "";
+    if (focused) $("#message input").focus();
+  }
 }
-forms.search=d=>{filter={...filter,...d};render()}
-actions.sort=s=>{filter.sort=s;render()}
-actions.clear=()=>{filter={};render()}
-actions.save=async id=>{await act('save',{p:+id});await sync()}
-views['My projects']=()=>row(title('My projects'),btn('go:Create','Post project','plus','primary'))+cards(S.projects.filter(p=>p.owner===S.me.id))
-const files=arr=>arr.map(f=>'<a class="btn" href="/download/'+f.id+'" download>'+icon('download')+esc(f.name)+'</a>').join('')
-const uploader=(kind,id)=>'<form id="upload" data-url="file/'+kind+'/'+id+'"><label>Share file · up to 5 MB<input type="file" name="file" accept=".pdf,.png,.jpeg,.jpg,.txt,.webm,.mp4" required></label>'+submit('Upload')+'</form>'
-forms.upload=async(d,f)=>{await api(f.dataset.url,new FormData(f));if(sheet.open)await actions.details(+f.dataset.url.split('/').pop());else await sync()}
-actions.details=async id=>{
- const p=project(+id),own=p.owner===S.me.id,refs=await api('refs/'+id),open=p.state==='Published'&&p.t.deadline>=today(),rooms=S.rooms.filter(x=>x.p===p.id)
- modal(p.t.title,'<div class="stack">'+row(tag(p.state),tag(money(p.t)),own?'':btn('member:'+p.owner,person(p.owner).name,'user'))+(!own&&open?row(btn('discuss:'+id,'Discuss','message-circle','primary'),btn('discuss:'+id+':accept','Propose original terms','','active'),btn('discuss:'+id+':change','Negotiate','','active')):'')+rooms.map(x=>roomLink(x)).join('')+(own&&['Draft','Published'].includes(p.state)?row(!rooms.length?btn('editListing:'+id,'Edit','pencil'):'',btn('cancel:'+id,'Cancel listing','x'))+(!rooms.length?uploader('project',id):''):'')+files(refs)+termsView(p.t)+'</div>')
+function connect() {
+  if (!S || socket?.readyState < 2) return;
+  socket = new WebSocket(
+    (location.protocol === "https:" ? "wss" : "ws") +
+      "://" +
+      location.host +
+      "/live",
+  );
+  socket.onmessage = (e) => {
+    if (e.data === "sync") {
+      if (!busy && !sheet.open) sync(true).catch((e) => toast(e.message));
+    } else if (e.data === "typing:" + rid && $("#typing")) {
+      $("#typing").textContent = "Typing…";
+      setTimeout(() => {
+        if ($("#typing")) $("#typing").textContent = "";
+      }, 2500);
+    }
+  };
+  socket.onclose = () => {
+    if (S) setTimeout(connect, 3000);
+  };
+  socket.onopen = () => {
+    socket.send("ping");
+    if (!busy) sync(true).catch((e) => toast(e.message));
+  };
 }
-actions.cancel=async id=>{if(confirm('Cancel this project and all pending offers?')){await act('cancel',{p:+id});sheet.close();await sync()}}
-const room=()=>S.rooms.find(x=>x.id===rid),listing=()=>project(room().p),owner=()=>listing().owner===S.me.id,other=x=>x.c===S.me.id?project(x.p).owner:x.c
-const last=()=>R.versions.at(-1),version=id=>R.versions.find(v=>v.id===id)
-const termsOf=v=>v?JSON.parse(v.terms):listing().t
-const roomLink=x=>btn('go:Conversation:'+x.id,project(x.p).t.title+' · '+person(other(x)).name+' · '+x.status+(x.unread?' ('+x.unread+' unread)':''),'messages-square','card')
-function roomList(list){return list.length?list.map(roomLink).join(''):empty('No conversations here yet. Open a project in Explore to start one.')}
-views.Proposals=()=>title('Proposals & negotiations')+roomList(S.rooms.filter(x=>x.status!=='Discussion'))
-views.Workspace=()=>title('Your workspaces')+roomList(S.rooms.filter(x=>x.v))
-views.Messages=()=>title('Inbox')+roomList(S.rooms.filter(x=>!x.archived))+'<details><summary>Archived</summary>'+roomList(S.rooms.filter(x=>x.archived))+'</details>'
-actions.discuss=async(p,type)=>{const {r}=await act('discuss',{p:+p});await go('Conversation',r);if(type&&!last())actions.offer(type)}
-actions.offer=type=>{
- const v=last(),t=termsOf((v?.status==='Pending'?v:version(room().v)))
- modal(type==='accept'?'Original terms':'Proposal',type==='accept'?'<form id="original">'+termsView(listing().t)+submit('Send original terms')+'</form>':editor({...t,reason:''},true))
+setInterval(() => {
+  if (socket?.readyState === 1) socket.send("ping");
+}, 20000);
+function bio(id) {
+  const u = person(id),
+    p = JSON.parse(u.profile),
+    reviews = S.reviews.filter((x) => x.target === id);
+  return (
+    '<section class="stack">' +
+    row(
+      /^https:\/\//.test(p.photo)
+        ? '<img referrerpolicy="no-referrer" class="avatar" alt="" src="' +
+            esc(p.photo) +
+            '">'
+        : "",
+      title(u.name),
+      u.verified ? tag("Verified") : "",
+      tag(p.availability || "Member"),
+    ) +
+    ["bio", "skills", "education", "experience", "portfolio"]
+      .map((k) =>
+        p[k]
+          ? "<div><small>" +
+            k.toUpperCase() +
+            "</small><div>" +
+            esc(p[k]) +
+            "</div></div>"
+          : "",
+      )
+      .join("") +
+    reviews
+      .map(
+        (x) =>
+          "<p>" +
+          esc(person(x.u).name) +
+          " · " +
+          JSON.parse(x.scores)[6] +
+          "/5 · " +
+          esc(x.body) +
+          "</p>",
+      )
+      .join("") +
+    "</section>"
+  );
 }
-forms.original=()=>forms.offer(listing().t)
-forms.offer=async terms=>{await act('offer',{r:rid,v:last()?.id,terms});sheet.close();await sync()}
-actions.decision=async(name,id)=>{if(name==='approve'&&!confirm('Confirm all terms of version #'+id+'? Both approvals lock the agreement.'))return;await act(name,{r:rid,v:+id});await sync()}
-function negotiation(){
- const v=last(),pending=v?.status==='Pending',current=pending?v:version(room().v),t=termsOf(current),allowed=['Published','Revision requested','In progress'].includes(listing().state)
- const approved=R.approvals.some(x=>x.u===S.me.id&&x.v===v?.id)
- return '<div class="card stack">'+row(tag(listing().state),tag(room().status))+'<h3>'+esc(t.title)+'</h3><b class="money">'+money(t)+' · '+esc(t.deadline)+'</b><details '+(pending?'open':'')+'><summary>'+(current?'Version #'+current.id:'Original brief')+'</summary>'+termsView(t,listing().t)+'</details>'+(!allowed?'':row(pending&&!approved?btn('decision:approve:'+v.id,'Approve #'+v.id,'check','primary'):'',pending?btn('decision:'+(v.author===S.me.id?'withdraw':'reject')+':'+v.id,v.author===S.me.id?'Withdraw':'Reject'):'',v||!owner()?btn('offer',pending?'Counteroffer':room().v?'Request change':'New proposal','file-pen','active'):'<small>Waiting for a contributor proposal</small>'))+historyView()+'</div>'
+views.Profile = () =>
+  '<div class="card stack">' +
+  bio(S.me.id) +
+  row(
+    btn("editProfile", "Edit profile", "pencil", "primary"),
+    btn("verify", "Verify email", "mail"),
+    btn("logout", "Sign out", "log-out"),
+  ) +
+  "<small>" +
+  esc(S.me.email) +
+  (S.mail ? "" : " · Email service offline") +
+  "</small></div>" +
+  title("Member directory") +
+  row(
+    ...S.people
+      .filter((x) => x.id !== S.me.id)
+      .map((x) => btn("member:" + x.id, x.name, "user", "active")),
+  );
+actions.member = (id) =>
+  modal(
+    "Member profile",
+    bio(+id) +
+      row(
+        btn(
+          "block:" + id,
+          S.blocks.some((b) => b.b === +id) ? "Unblock" : "Block",
+        ),
+        btn("report:" + id, "Report"),
+      ),
+  );
+actions.block = async (id) => {
+  await act("block", { id: +id });
+  sheet.close();
+  await sync();
+};
+actions.report = async (id) => {
+  const body = prompt("Describe the issue");
+  if (body) {
+    await act("report", { id: +id, body });
+    sheet.close();
+    toast("Report submitted");
+  }
+};
+actions.editProfile = () => {
+  let p = JSON.parse(S.me.profile);
+  modal(
+    "Edit public profile",
+    '<form id="profile">' +
+      input("name", "Display name", S.me.name) +
+      ["bio", "skills", "education", "experience", "portfolio", "photo"]
+        .map((k) =>
+          input(
+            k,
+            k === "photo" ? "Profile photo · HTTPS URL" : k,
+            p[k],
+            k === "photo" ? "url" : "text",
+          ),
+        )
+        .join("") +
+      input("availability", "Availability", p.availability, [
+        "Available",
+        "Busy",
+        "Away",
+      ]) +
+      submit("Save changes") +
+      "</form>",
+  );
+};
+forms.profile = async ({ name, ...profile }) => {
+  await act("profile", { name, profile });
+  sheet.close();
+  await sync();
+};
+actions.verify = async () => {
+  await api("auth/confirm", { email: S.me.email });
+  modal(
+    "Verify email",
+    '<form id="verify">' +
+      input("code", "Code sent to your email") +
+      submit("Verify") +
+      "</form>",
+  );
+};
+forms.verify = async (d) => {
+  await api("auth/verify", d);
+  sheet.close();
+  await sync();
+};
+
+let google = false;
+window.addEventListener("load", () =>
+  api("options")
+    .then((o) => {
+      google = o.google;
+      return sync();
+    })
+    .then(connect)
+    .catch((e) => {
+      render();
+      if (!e.message.includes("sign in")) toast(e.message);
+    }),
+);
+const fields = {
+  title: "Project title",
+  category: "Category",
+  description: "Description",
+  scope: "Scope",
+  deliverables: "Deliverables",
+  budget: "Budget",
+  currency: "Currency",
+  pricing: "Pricing",
+  deadline: "Deadline",
+  skills: "Skills",
+  stack: "Technology",
+  difficulty: "Difficulty",
+  location: "Location",
+  team: "Team",
+  subcategory: "Subcategory",
+  functional: "Functional requirements",
+  technical: "Technical requirements",
+  milestones: "Payment milestones",
+  revisions: "Revision limit",
+  ip: "Intellectual property",
+  cancellation: "Cancellation terms",
+  reason: "Proposal & explanation",
+};
+const types = {
+  currency: ["INR", "USD", "EUR", "GBP"],
+  pricing: ["Negotiable", "Fixed"],
+  difficulty: ["Beginner", "Intermediate", "Advanced"],
+  team: ["Individual", "Team"],
+  location: ["Remote", "On site", "Hybrid"],
+  deadline: "date",
+  budget: "number",
+  description: "area",
+  scope: "area",
+  reason: "area",
+};
+const money = (t) =>
+  t.budget
+    ? new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: types.currency.includes(t.currency) ? t.currency : "INR",
+        maximumFractionDigits: 0,
+      }).format(+t.budget)
+    : "Budget unset";
+const today = () => new Date().toISOString().slice(0, 10);
+const termsView = (t, base = {}) =>
+  Object.entries(fields)
+    .filter(([k]) => t[k] || base[k])
+    .map(
+      ([k, l]) =>
+        '<div class="line"><small>' +
+        l +
+        "</small>" +
+        (k in base && base[k] !== t[k]
+          ? "<p><del>" + esc(base[k]) + "</del></p>"
+          : "") +
+        '<div class="copy">' +
+        esc(t[k] || "Removed") +
+        "</div></div>",
+    )
+    .join("");
+let editing = 0;
+function editor(t = {}, offer = false) {
+  return (
+    '<form id="' +
+    (offer ? "offer" : "listing") +
+    '"><div class="two">' +
+    Object.entries(fields)
+      .filter(([k]) => offer || k !== "reason")
+      .map(([k, l]) => input(k, l, t[k], types[k]))
+      .join("") +
+    "</div>" +
+    (offer
+      ? submit("Send proposal")
+      : '<label>Visibility<select name="invite"><option value="">Public</option>' +
+        S.people
+          .filter((x) => x.id !== S.me.id)
+          .map(
+            (x) =>
+              '<option value="' +
+              x.id +
+              '" ' +
+              (project(editing)?.invite === x.id ? "selected" : "") +
+              ">Invite only · " +
+              esc(x.name) +
+              "</option>",
+          )
+          .join("") +
+        "</select></label>" +
+        row(
+          btn("preview", "Preview", "eye"),
+          btn("draft", "Save draft", "save"),
+          submit("Publish project"),
+        )) +
+    "<small>Use whole currency units. Attach reference files from the draft before publishing.</small></form>"
+  );
 }
-views.Conversation=()=>'<div class="row between">'+btn('go:Messages','Inbox','arrow-left')+btn('member:'+other(room()),person(other(room())).name,'user')+btn('chat:archive',room().archived?'Restore':'Archive','archive')+'</div><div class="two"><div class="stack">'+chat()+'</div>'+negotiation()+'</div>'+(room().v?workspace():'')
-function chat(){
- const peer=other(room()),read=R.receipts.find(x=>x.u===peer)?.last||0,tail=R.messages.at(-1)
- if(room().unread&&tail&&document.visibilityState==='visible')act('read',{r:rid,id:tail.id}).catch(e=>toast(e.message))
- return '<div class="card stack"><div class="row between">'+title('Discussion')+tag(Date.now()/1000-person(peer).seen<55?'Online':'Offline')+'</div><input id="find" type="search" placeholder="Search messages" aria-label="Search messages"><div class="chat">'+(R.messages.map(m=>{
- const mine=m.u===S.me.id
- return '<div class="bubble '+(mine?'mine':'')+'">'+(m.pin?tag('Pinned'):'')+(m.reply?'<p>↳ '+esc(R.messages.find(y=>y.id===m.reply)?.body.slice(0,70))+'</p>':'')+'<div class="copy">'+esc(m.body||'Message deleted')+'</div><small>'+stamp(m.created)+(m.edited?' · edited':'')+(mine?(read>=m.id?' · Read':' · Sent'):'')+'</small>'+(m.body?row(...['reply','react','pin',...(mine?['edit','delete']:[])].map((n,i)=>btn('chat:'+n+':'+m.id,n==='react'?String(R.reactions.filter(x=>x.m===m.id).length):'',['reply','thumbs-up','pin','pencil','trash-2'][i]))):'')+'</div>'
- }).join('')||empty('Discuss the scope and timeline here.'))+'</div><small id="typing"></small><form id="message">'+(reply?btn('chat:reply:0','Cancel reply #'+reply,'x'):'')+'<div class="row"><input class="grow" name="body" maxlength="4000" required placeholder="Write a message" aria-label="Message">'+submit('Send')+'</div></form><details><summary>Files & voice · '+R.files.length+'</summary>'+files(R.files)+uploader('room',rid)+(navigator.mediaDevices&&window.MediaRecorder?btn('voice','Record voice note','mic'):'')+'</details></div>'
+views.Create = () =>
+  title("Post a project") + '<div class="card">' + editor() + "</div>";
+actions.preview = () =>
+  modal(
+    "Project preview",
+    termsView(Object.fromEntries(new FormData($("#listing")))),
+  );
+actions.editListing = (id) => {
+  editing = +id;
+  modal("Edit project", editor(project(+id).t));
+};
+async function saveListing({ invite, ...terms }, draft = false) {
+  const { p } = await act(draft ? "draft" : "publish", {
+    p: sheet.open ? editing : 0,
+    invite,
+    terms,
+  });
+  await go("My projects");
+  await actions.details(p);
 }
-let typed=0,rec
-document.addEventListener('input',e=>{
- if(e.target.id==='find')document.querySelectorAll('.bubble').forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(e.target.value.toLowerCase()))
- if(e.target.closest('#message')&&socket?.readyState===1&&Date.now()-typed>1800){socket.send(String(rid));typed=Date.now()}
-})
-actions.voice=async()=>{
- if(rec?.state==='recording'){rec.stop();return}
- const r=rid,stream=await navigator.mediaDevices.getUserMedia({audio:true}),chunks=[]
- const stop=()=>stream.getTracks().forEach(t=>t.stop())
- try{const recorder=rec=new MediaRecorder(stream)
- recorder.ondataavailable=e=>chunks.push(e.data)
- recorder.onstop=async()=>{stop();const d=new FormData();d.append('file',new Blob(chunks),'voice.'+(recorder.mimeType.includes('mp4')?'mp4':'webm'));sheet.close();if(confirm('Share this recording?'))try{await api('file/room/'+r,d);await sync()}catch(e){toast(e.message)}}
- recorder.start();modal('Recording · up to 60 seconds',btn('voice','Stop recording','square','primary'));sheet.addEventListener('close',()=>{if(recorder.state==='recording')recorder.stop()},{once:true});setTimeout(()=>{if(recorder.state==='recording')recorder.stop()},60000)
- }catch(e){stop();throw e}
+actions.draft = () =>
+  saveListing(Object.fromEntries(new FormData($("#listing"))), true);
+forms.listing = (d) => saveListing(d);
+function cards(items) {
+  return items.length
+    ? '<div class="grid">' +
+        items
+          .map((p) => {
+            const t = p.t,
+              own = p.owner === S.me.id;
+            return (
+              '<article class="card stack"><div class="row between">' +
+              tag(
+                p.state === "Published" && t.deadline < today()
+                  ? "Expired"
+                  : own
+                    ? p.state
+                    : t.category,
+              ) +
+              btn(
+                "save:" + p.id,
+                "",
+                "bookmark",
+                p.saved ? "active" : "plain",
+              ) +
+              '</div><div class="stack"><h3>' +
+              esc(t.title) +
+              "</h3><p>" +
+              esc(t.description?.slice(0, 140)) +
+              "</p>" +
+              row(
+                ...(t.skills || "")
+                  .split(",")
+                  .filter(Boolean)
+                  .slice(0, 4)
+                  .map(tag),
+              ) +
+              "<small>" +
+              esc(person(p.owner).name) +
+              " · " +
+              p.proposals +
+              " proposals · " +
+              esc(t.deadline || "No deadline") +
+              '</small></div><div class="row between line"><b class="money">' +
+              money(t) +
+              "</b>" +
+              btn("details:" + p.id, "View", "arrow-up-right", "active") +
+              "</div></article>"
+            );
+          })
+          .join("") +
+        "</div>"
+    : empty(
+        "No matching projects yet. Try a different filter or post a brief.",
+      );
 }
-actions.chat=async(n,id)=>{
- if(n==='reply'){reply=+id;render();$('#message input').focus();return}
- let body
- if(n==='edit'){body=prompt('Edit message',R.messages.find(x=>x.id===+id).body);if(!body)return}
- if(n==='delete'&&!confirm('Delete this message?'))return
- await act(n,{r:rid,id:id?+id:undefined,body});await sync()
+const openProjects = () =>
+  S.projects.filter((p) => p.state === "Published" && p.t.deadline >= today());
+const match = (p) =>
+  (JSON.parse(S.me.profile).skills || "")
+    .toLowerCase()
+    .split(",")
+    .filter((s) => s.trim() && p.t.skills?.toLowerCase().includes(s.trim()))
+    .length;
+views.Explore = () => {
+  const f = filter,
+    options = [
+      "Newest",
+      "For you",
+      "Trending",
+      "High budget",
+      "Urgent",
+      "Saved",
+    ];
+  let list = openProjects().filter(
+    (p) =>
+      (f.sort !== "Saved" || p.saved) &&
+      (!f.search || p.terms.toLowerCase().includes(f.search.toLowerCase())) &&
+      [
+        "category",
+        "skills",
+        "stack",
+        "difficulty",
+        "pricing",
+        "location",
+        "currency",
+      ].every(
+        (k) => !f[k] || p.t[k]?.toLowerCase().includes(f[k].toLowerCase()),
+      ) &&
+      (!f.min || +p.t.budget >= +f.min) &&
+      (!f.max || +p.t.budget <= +f.max) &&
+      (!f.deadline || p.t.deadline <= f.deadline) &&
+      (!f.after || p.created >= Date.parse(f.after) / 1000),
+  );
+  list.sort(
+    (a, b) =>
+      ({
+        "For you": match(b) - match(a),
+        Trending: b.proposals - a.proposals,
+        "High budget":
+          a.t.currency.localeCompare(b.t.currency) || b.t.budget - a.t.budget,
+        Urgent: a.t.deadline.localeCompare(b.t.deadline),
+      })[f.sort] || 0,
+  );
+  return (
+    title("Explore projects") +
+    '<form id="search"><div class="row"><input class="grow" name="search" aria-label="Search" placeholder="Search projects or skills" value="' +
+    esc(f.search) +
+    '">' +
+    submit("Search") +
+    btn("clear", "Reset") +
+    '</div><details><summary>Filters</summary><div class="two">' +
+    [
+      "category",
+      "skills",
+      "stack",
+      "min",
+      "max",
+      "currency",
+      "pricing",
+      "difficulty",
+      "location",
+      "deadline",
+      "after",
+    ]
+      .map((k) =>
+        input(
+          k,
+          fields[k] ||
+            {
+              after: "Posted since",
+              min: "Minimum budget",
+              max: "Maximum budget",
+            }[k],
+          f[k],
+          Array.isArray(types[k])
+            ? ["", ...types[k]]
+            : ["after", "deadline"].includes(k)
+              ? "date"
+              : "text",
+        ),
+      )
+      .join("") +
+    "</div>" +
+    submit("Apply filters") +
+    '</details></form><div class="row tabs">' +
+    options
+      .map((x) =>
+        btn(
+          "sort:" + x,
+          x,
+          "",
+          (f.sort || "Newest") === x ? "primary" : "plain",
+        ),
+      )
+      .join("") +
+    "</div>" +
+    cards(list)
+  );
+};
+forms.search = (d) => {
+  filter = { ...filter, ...d };
+  render();
+};
+actions.sort = (s) => {
+  filter.sort = s;
+  render();
+};
+actions.clear = () => {
+  filter = {};
+  render();
+};
+actions.save = async (id) => {
+  await act("save", { p: +id });
+  await sync();
+};
+views["My projects"] = () =>
+  row(
+    title("My projects"),
+    btn("go:Create", "Post project", "plus", "primary"),
+  ) + cards(S.projects.filter((p) => p.owner === S.me.id));
+const files = (arr) =>
+  arr
+    .map(
+      (f) =>
+        '<a class="btn" href="/download/' +
+        f.id +
+        '" download>' +
+        icon("download") +
+        esc(f.name) +
+        "</a>",
+    )
+    .join("");
+const uploader = (kind, id) =>
+  '<form id="upload" data-url="file/' +
+  kind +
+  "/" +
+  id +
+  '"><label>Share file · up to 5 MB<input type="file" name="file" accept=".pdf,.png,.jpeg,.jpg,.txt,.webm,.mp4" required></label>' +
+  submit("Upload") +
+  "</form>";
+forms.upload = async (d, f) => {
+  await api(f.dataset.url, new FormData(f));
+  if (sheet.open) await actions.details(+f.dataset.url.split("/").pop());
+  else await sync();
+};
+actions.details = async (id) => {
+  const p = project(+id),
+    own = p.owner === S.me.id,
+    refs = await api("refs/" + id),
+    open = p.state === "Published" && p.t.deadline >= today(),
+    rooms = S.rooms.filter((x) => x.p === p.id);
+  modal(
+    p.t.title,
+    '<div class="stack">' +
+      row(
+        tag(p.state),
+        tag(money(p.t)),
+        own ? "" : btn("member:" + p.owner, person(p.owner).name, "user"),
+      ) +
+      (!own && open
+        ? row(
+            btn("discuss:" + id, "Discuss", "message-circle", "primary"),
+            btn(
+              "discuss:" + id + ":accept",
+              "Propose original terms",
+              "",
+              "active",
+            ),
+            btn("discuss:" + id + ":change", "Negotiate", "", "active"),
+          )
+        : "") +
+      rooms.map((x) => roomLink(x)).join("") +
+      (own && ["Draft", "Published"].includes(p.state)
+        ? row(
+            !rooms.length ? btn("editListing:" + id, "Edit", "pencil") : "",
+            btn("cancel:" + id, "Cancel listing", "x"),
+          ) + (!rooms.length ? uploader("project", id) : "")
+        : "") +
+      files(refs) +
+      termsView(p.t) +
+      "</div>",
+  );
+};
+actions.cancel = async (id) => {
+  if (confirm("Cancel this project and all pending offers?")) {
+    await act("cancel", { p: +id });
+    sheet.close();
+    await sync();
+  }
+};
+const room = () => S.rooms.find((x) => x.id === rid),
+  listing = () => project(room().p),
+  owner = () => listing().owner === S.me.id,
+  other = (x) => (x.c === S.me.id ? project(x.p).owner : x.c);
+const last = () => R.versions.at(-1),
+  version = (id) => R.versions.find((v) => v.id === id);
+const termsOf = (v) => (v ? JSON.parse(v.terms) : listing().t);
+const roomLink = (x) =>
+  btn(
+    "go:Conversation:" + x.id,
+    project(x.p).t.title +
+      " · " +
+      person(other(x)).name +
+      " · " +
+      x.status +
+      (x.unread ? " (" + x.unread + " unread)" : ""),
+    "messages-square",
+    "card",
+  );
+function roomList(list) {
+  return list.length
+    ? list.map(roomLink).join("")
+    : empty(
+        "No conversations here yet. Open a project in Explore to start one.",
+      );
 }
-forms.message=async d=>{await act('message',{...d,r:rid,reply:reply||null});reply=0;await sync()}
-function historyView(){return '<details><summary>Agreement history · '+R.versions.length+'</summary>'+[...R.versions].reverse().map((v,i,arr)=>'<details><summary>#'+v.id+' · '+esc(v.status)+' · '+money(termsOf(v))+'</summary><p>'+esc(person(v.author).name)+' · '+stamp(v.created)+'</p>'+R.approvals.filter(x=>x.v===v.id).map(x=>'<p>Approved by '+esc(x.name)+' · '+stamp(x.stamp)+'</p>').join('')+(v.status==='Agreed'?'<a href="/pdf/agreement/'+v.id+'" download>Agreement PDF</a>':'')+termsView(termsOf(v),termsOf(arr[i+1]))+'</details>').join('')+'</details>'}
-function workspace(){
- const state=listing().state,active=['In progress','Revision requested'].includes(state),t=termsOf(version(room().v)),done=R.tasks.filter(x=>x.status==='Done').length
- return '<section class="card stack"><div class="row between">'+title('Workspace · '+state)+'<a class="btn" download href="/pdf/agreement/'+room().v+'">Agreement #'+room().v+' ↓</a></div><p>'+esc(t.deliverables)+' · Due '+esc(t.deadline)+'</p><p>Milestones · '+esc(t.milestones)+'</p>'+row(tag(done+' of '+R.tasks.length+' tasks complete'),...((active?owner()?[]:['submit']:state==='Submitted'&&owner()?['revise','complete']:state==='Completed'&&owner()?['close']:[]).concat(active||state==='Submitted'?['dispute']:[])).map(n=>btn('stage:'+n,({submit:'Submit delivery',revise:'Request revision',complete:'Approve delivery',close:'Close project',dispute:'Open dispute'})[n],'','primary')))+(active?'<form id="task"><div class="row"><input class="grow" name="body" placeholder="New task" required aria-label="Task">'+input('due','Due date','','date')+submit('Add task')+'</div></form>':'')+'<div class="board">'+['To do','Doing','Done'].map(status=>'<div class="card stack"><b>'+status+'</b>'+R.tasks.filter(x=>x.status===status).sort((a,b)=>a.due.localeCompare(b.due)).map(x=>'<div class="line">'+esc(x.body)+'<p>'+esc(x.due)+'</p>'+(active?row(...['To do','Doing','Done'].filter(n=>n!==status).map(n=>btn('move:'+x.id+':'+n,n,'arrow-right','active'))):'')+'</div>').join('')+'</div>').join('')+'</div>'+ledger()+reviewForm()+'<details><summary>Activity & submissions</summary>'+R.timeline.map(x=>'<p>'+stamp(x.created)+' · '+esc(x.body)+'</p>').join('')+'</details></section>'
+views.Proposals = () =>
+  title("Proposals & negotiations") +
+  roomList(S.rooms.filter((x) => x.status !== "Discussion"));
+views.Workspace = () =>
+  title("Your workspaces") +
+  roomList(S.rooms.filter((x) => x.v)) +
+  title("Team chats") +
+  S.groups.map((g) => btn("go:Team:" + g.r, g.title, "users", "card")).join("");
+views.Messages = () =>
+  title("Inbox") +
+  roomList(S.rooms.filter((x) => !x.archived)) +
+  "<details><summary>Archived</summary>" +
+  roomList(S.rooms.filter((x) => x.archived)) +
+  "</details>";
+actions.discuss = async (p, type) => {
+  const { r } = await act("discuss", { p: +p });
+  await go("Conversation", r);
+  if (type && !last()) actions.offer(type);
+};
+actions.offer = (type) => {
+  const v = last(),
+    t = termsOf(v?.status === "Pending" ? v : version(room().v));
+  modal(
+    type === "accept" ? "Original terms" : "Proposal",
+    type === "accept"
+      ? '<form id="original">' +
+          termsView(listing().t) +
+          submit("Send original terms") +
+          "</form>"
+      : editor({ ...t, reason: "" }, true),
+  );
+};
+forms.original = () => forms.offer(listing().t);
+forms.offer = async (terms) => {
+  await act("offer", { r: rid, v: last()?.id, terms });
+  sheet.close();
+  await sync();
+};
+actions.decision = async (name, id) => {
+  if (
+    name === "approve" &&
+    !confirm(
+      "Confirm all terms of version #" +
+        id +
+        "? Both approvals lock the agreement.",
+    )
+  )
+    return;
+  await act(name, { r: rid, v: +id });
+  await sync();
+};
+function negotiation() {
+  const v = last(),
+    pending = v?.status === "Pending",
+    current = pending ? v : version(room().v),
+    t = termsOf(current),
+    allowed = ["Published", "Revision requested", "In progress"].includes(
+      listing().state,
+    );
+  const approved = R.approvals.some((x) => x.u === S.me.id && x.v === v?.id);
+  return (
+    '<div class="card stack">' +
+    row(tag(listing().state), tag(room().status)) +
+    "<h3>" +
+    esc(t.title) +
+    '</h3><b class="money">' +
+    money(t) +
+    " · " +
+    esc(t.deadline) +
+    "</b><details " +
+    (pending ? "open" : "") +
+    "><summary>" +
+    (current ? "Version #" + current.id : "Original brief") +
+    "</summary>" +
+    termsView(t, listing().t) +
+    "</details>" +
+    (!allowed
+      ? ""
+      : row(
+          pending && !approved
+            ? btn(
+                "decision:approve:" + v.id,
+                "Approve #" + v.id,
+                "check",
+                "primary",
+              )
+            : "",
+          pending
+            ? btn(
+                "decision:" +
+                  (v.author === S.me.id ? "withdraw" : "reject") +
+                  ":" +
+                  v.id,
+                v.author === S.me.id ? "Withdraw" : "Reject",
+              )
+            : "",
+          v || !owner()
+            ? btn(
+                "offer",
+                pending
+                  ? "Counteroffer"
+                  : room().v
+                    ? "Request change"
+                    : "New proposal",
+                "file-pen",
+                "active",
+              )
+            : "<small>Waiting for a contributor proposal</small>",
+        )) +
+    historyView() +
+    "</div>"
+  );
 }
-const mutate=async(n,d={})=>{await act(n,{...d,r:rid});await sync()}
-forms.task=d=>mutate('task',d)
-actions.move=(id,status)=>mutate('move',{id:+id,status})
-actions.stage=n=>{if(['submit','revise','dispute'].includes(n)){const body=prompt('Provide details and refer to any files shared in the discussion.');if(body)return mutate(n,{body})}else if(confirm('Confirm this project status change?'))return mutate(n)}
-const demo='<p>Simulation only · No money moves. Bank, UPI and card payments are offline.</p>'
-function payments(list){return list.map(x=>{
- const a=S.rooms.find(y=>y.id===x.r),p=project(a.p),mine=p.owner===S.me.id
- const next=mine?({Requested:'pay',Paid:'refund'})[x.state]:x.state==='Refund requested'?'return':null
- return '<div class="card stack">'+row(tag(x.state),'<strong>'+esc(x.label)+' · '+money({...p.t,budget:x.amount})+'</strong>')+'<small>'+esc(p.t.title)+' · '+stamp(x.created)+' · Fee '+x.fee+'</small>'+row('<a download href="/pdf/invoice/'+x.id+'">Demo invoice</a>',next?btn('pay:'+x.r+':'+x.id+':'+next,({pay:'Simulate payment',refund:'Request refund',return:'Approve demo refund'})[next],'','active'):'')+'</div>'
-}).join('')||empty('No transactions yet.')}
-function ledger(){return title('Milestone payments')+demo+(!owner()&&!['Closed','Disputed'].includes(listing().state)?'<form id="request" class="two">'+input('label','Milestone')+input('amount','Amount','','number')+submit('Request demo payment')+'</form>':'')+payments(S.payments.filter(x=>x.r===rid))}
-forms.request=d=>mutate('request',d)
-actions.pay=async(r,id,n)=>{if(confirm('Confirm simulated transaction?')){await act(n,{r:+r,id:+id});await sync()}}
-function totals(){
- const sums={}
- for(const x of S.payments){
- const p=project(S.rooms.find(y=>y.id===x.r).p),c=p.t.currency,mine=p.owner===S.me.id
- sums[c]??={earned:0,spent:0,pending:0}
- if(x.state==='Requested')sums[c].pending+=x.amount
- if(['Paid','Refund requested'].includes(x.state))sums[c][mine?'spent':'earned']+=mine?x.amount:x.amount-x.fee
- }
- return Object.entries(sums).map(([c,x])=>row(tag(c+' earned '+x.earned),tag('Spent '+x.spent),tag('Pending '+x.pending))).join('')
+views.Conversation = () =>
+  '<div class="row between">' +
+  btn("go:Messages", "Inbox", "arrow-left") +
+  btn("member:" + other(room()), person(other(room())).name, "user") +
+  btn("chat:archive", room().archived ? "Restore" : "Archive", "archive") +
+  '</div><div class="two"><div class="stack">' +
+  chat() +
+  "</div>" +
+  negotiation() +
+  "</div>" +
+  (room().v ? workspace() : "");
+function chat() {
+  const peer = other(room()),
+    read = R.receipts.find((x) => x.u === peer)?.last || 0,
+    tail = R.messages.at(-1);
+  if (room().unread && tail && document.visibilityState === "visible")
+    act("read", { r: rid, id: tail.id }).catch((e) => toast(e.message));
+  return (
+    '<div class="card stack"><div class="row between">' +
+    title("Discussion") +
+    tag(Date.now() / 1000 - person(peer).seen < 55 ? "Online" : "Offline") +
+    '</div><input id="find" type="search" placeholder="Search messages" aria-label="Search messages"><div class="chat">' +
+    (R.messages
+      .map((m) => {
+        const mine = m.u === S.me.id;
+        return (
+          '<div class="bubble ' +
+          (mine ? "mine" : "") +
+          '">' +
+          (m.pin ? tag("Pinned") : "") +
+          (m.reply
+            ? "<p>↳ " +
+              esc(R.messages.find((y) => y.id === m.reply)?.body.slice(0, 70)) +
+              "</p>"
+            : "") +
+          '<div class="copy">' +
+          esc(m.body || "Message deleted") +
+          "</div><small>" +
+          stamp(m.created) +
+          (m.edited ? " · edited" : "") +
+          (mine ? (read >= m.id ? " · Read" : " · Sent") : "") +
+          "</small>" +
+          (m.body
+            ? row(
+                ...[
+                  "reply",
+                  "react",
+                  "pin",
+                  ...(mine ? ["edit", "delete"] : []),
+                ].map((n, i) =>
+                  btn(
+                    "chat:" + n + ":" + m.id,
+                    n === "react"
+                      ? String(R.reactions.filter((x) => x.m === m.id).length)
+                      : "",
+                    ["reply", "thumbs-up", "pin", "pencil", "trash-2"][i],
+                  ),
+                ),
+              )
+            : "") +
+          "</div>"
+        );
+      })
+      .join("") || empty("Discuss the scope and timeline here.")) +
+    '</div><small id="typing"></small><form id="message">' +
+    (reply ? btn("chat:reply:0", "Cancel reply #" + reply, "x") : "") +
+    '<div class="row"><input class="grow" name="body" maxlength="4000" required placeholder="Write a message" aria-label="Message">' +
+    submit("Send") +
+    "</div></form><details><summary>Files & voice · " +
+    R.files.length +
+    "</summary>" +
+    files(R.files) +
+    uploader("room", rid) +
+    (navigator.mediaDevices && window.MediaRecorder
+      ? btn("voice", "Record voice note", "mic")
+      : "") +
+    "</details></div>"
+  );
 }
-views.Payments=()=>title('Demo ledger')+demo+totals()+payments(S.payments)
-function assistant(){return '<details><summary>Writing assistant · '+(S.ai?'Review before sending':'Provider offline')+'</summary><p>Paste only information you have permission to share. Your text goes to the configured AI provider. Suggestions never change project terms or payments.</p>'+(S.ai?'<form id="assist">'+input('goal','Draft or analyze','',['Improve description','Flag unclear requirements','Estimate budget and timeline','Recommend technology','Write proposal','Summarize conversation','Compare offers','Plan milestones and tasks','Prepare dispute notes','Flag suspicious activity'])+input('context','Context','','area',true)+'<label><input type="checkbox" required>I have consent to share this text.</label>'+submit('Generate suggestion')+'<div id="advice" class="copy"></div></form>':'')+'</details>'}
-forms.assist=async d=>{$('#advice').textContent='Drafting…';try{$('#advice').textContent=(await api('suggest',{context:d.goal+'\n'+d.context})).text}finally{if($('#advice')?.textContent==='Drafting…')$('#advice').textContent=''}}
-views.Notifications=()=>row(title('Notifications'),btn('seen','Mark all read','check-check'))+(S.events.map(x=>btn(x.r?'go:Conversation:'+x.r:'go:Explore',x.body+' · '+stamp(x.created),x.seen?'check':'bell',x.seen?'card':'active')).join('')||empty('You’re up to date.'))
-actions.seen=async()=>{await act('seen');await sync()}
-views.Home=()=>{
- const mine=S.projects.filter(p=>p.owner===S.me.id),work=S.rooms.filter(x=>x.v),done=work.filter(x=>['Closed','Completed'].includes(project(x.p).state)),pending=S.rooms.filter(x=>x.status==='Pending'),reviews=S.reviews.filter(x=>x.target===S.me.id)
- const stats=[['My projects',mine.filter(x=>x.state!=='Draft').length,'Projects posted','folder'],['Proposals',pending.length,'Pending offers','file-text'],['Workspace',work.length-done.length,'Active projects','layers'],['Messages',S.rooms.reduce((n,x)=>n+x.unread,0),'Unread messages','messages-square']]
- return '<section class="hero stack"><span class="eyebrow">Your dashboard</span><h1>Hello, <em>'+esc(S.me.name.split(' ')[0])+'</em></h1><p>What would you like to work on?</p>'+row(btn('go:Create','Post a project','plus','lime'),btn('go:Explore','Explore projects','arrow-up-right','primary'))+art+'</section><div class="grid">'+stats.map(([n,v,l,i])=>'<button class="card between" data-act="go:'+n+'">'+icon(i)+l+'<h2>'+v+'</h2></button>').join('')+'</div>'+row(tag(done.length+' completed'+(work.length?' · '+Math.round(100*done.length/work.length)+'%':'')),tag(pending.filter(x=>x.c!==S.me.id).length+' pending as creator'),tag(reviews.length+' reviews'))+(S.payments.length?title('Demo finances')+totals():'')+(work.length>done.length?title('Upcoming deadlines')+S.rooms.filter(x=>x.v&&!done.includes(x)).sort((a,b)=>a.due.localeCompare(b.due)).map(x=>row(tag(x.due),roomLink(x))).join(''):'')+'<div class="row between">'+title('Projects for you')+btn('go:Explore','View all','arrow-right')+'</div>'+cards(openProjects().filter(p=>p.owner!==S.me.id).sort((a,b)=>match(b)-match(a)).slice(0,6))
+let typed = 0,
+  rec;
+document.addEventListener("input", (e) => {
+  if (e.target.id === "find")
+    document
+      .querySelectorAll(".bubble")
+      .forEach(
+        (b) =>
+          (b.hidden = !b.textContent
+            .toLowerCase()
+            .includes(e.target.value.toLowerCase())),
+      );
+  if (
+    page !== "Team" &&
+    e.target.closest("#message") &&
+    socket?.readyState === 1 &&
+    Date.now() - typed > 1800
+  ) {
+    socket.send(String(rid));
+    typed = Date.now();
+  }
+});
+actions.voice = async () => {
+  if (rec?.state === "recording") {
+    rec.stop();
+    return;
+  }
+  const r = rid,
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true }),
+    chunks = [];
+  const stop = () => stream.getTracks().forEach((t) => t.stop());
+  try {
+    const recorder = (rec = new MediaRecorder(stream));
+    recorder.ondataavailable = (e) => chunks.push(e.data);
+    recorder.onstop = async () => {
+      stop();
+      const d = new FormData();
+      d.append(
+        "file",
+        new Blob(chunks),
+        "voice." + (recorder.mimeType.includes("mp4") ? "mp4" : "webm"),
+      );
+      sheet.close();
+      if (confirm("Share this recording?"))
+        try {
+          await api("file/room/" + r, d);
+          await sync();
+        } catch (e) {
+          toast(e.message);
+        }
+    };
+    recorder.start();
+    modal(
+      "Recording · up to 60 seconds",
+      btn("voice", "Stop recording", "square", "primary"),
+    );
+    sheet.addEventListener(
+      "close",
+      () => {
+        if (recorder.state === "recording") recorder.stop();
+      },
+      { once: true },
+    );
+    setTimeout(() => {
+      if (recorder.state === "recording") recorder.stop();
+    }, 60000);
+  } catch (e) {
+    stop();
+    throw e;
+  }
+};
+actions.chat = async (n, id) => {
+  if (n === "reply") {
+    reply = +id;
+    render();
+    $("#message input").focus();
+    return;
+  }
+  let body;
+  if (n === "edit") {
+    body = prompt("Edit message", R.messages.find((x) => x.id === +id).body);
+    if (!body) return;
+  }
+  if (n === "delete" && !confirm("Delete this message?")) return;
+  await act(n, { r: rid, id: id ? +id : undefined, body });
+  await sync();
+};
+forms.message = async (d) => {
+  await act("message", { ...d, r: rid, reply: reply || null });
+  reply = 0;
+  await sync();
+};
+function historyView() {
+  return (
+    "<details><summary>Agreement history · " +
+    R.versions.length +
+    "</summary>" +
+    [...R.versions]
+      .reverse()
+      .map(
+        (v, i, arr) =>
+          "<details><summary>#" +
+          v.id +
+          " · " +
+          esc(v.status) +
+          " · " +
+          money(termsOf(v)) +
+          "</summary><p>" +
+          esc(person(v.author).name) +
+          " · " +
+          stamp(v.created) +
+          "</p>" +
+          R.approvals
+            .filter((x) => x.v === v.id)
+            .map(
+              (x) =>
+                "<p>Approved by " +
+                esc(x.name) +
+                " · " +
+                stamp(x.stamp) +
+                "</p>",
+            )
+            .join("") +
+          (v.status === "Agreed"
+            ? '<a href="/pdf/agreement/' + v.id + '" download>Agreement PDF</a>'
+            : "") +
+          termsView(termsOf(v), termsOf(arr[i + 1])) +
+          "</details>",
+      )
+      .join("") +
+    "</details>"
+  );
 }
-function reviewForm(){
- if(!['Completed','Closed'].includes(listing().state))return ''
- if(S.reviews.some(x=>x.r===rid&&x.u===S.me.id))return tag('Review posted')
- return '<details><summary>Review collaboration</summary><form id="review">'+['Communication','Technical quality','Professionalism','Deadline adherence','Requirement clarity','Payment reliability','Overall experience'].map((k,i)=>input('s'+i,k,'',['','1','2','3','4','5'])).join('')+input('body','Public feedback','','area',true)+submit('Post review')+'</form></details>'
+function workspace() {
+  const state = listing().state,
+    active = ["In progress", "Revision requested"].includes(state),
+    t = termsOf(version(room().v)),
+    done = R.tasks.filter((x) => x.status === "Done").length;
+  return (
+    '<section class="card stack"><div class="row between">' +
+    title("Workspace · " + state) +
+    '<a class="btn" download href="/pdf/agreement/' +
+    room().v +
+    '">Agreement #' +
+    room().v +
+    " ↓</a></div><p>" +
+    esc(t.deliverables) +
+    " · Due " +
+    esc(t.deadline) +
+    "</p><p>Milestones · " +
+    esc(t.milestones) +
+    "</p>" +
+    row(
+      tag(done + " of " + R.tasks.length + " tasks complete"),
+      ...(active
+        ? owner()
+          ? []
+          : ["submit"]
+        : state === "Submitted" && owner()
+          ? ["revise", "complete"]
+          : state === "Completed" && owner()
+            ? ["close"]
+            : []
+      )
+        .concat(active || state === "Submitted" ? ["dispute"] : [])
+        .map((n) =>
+          btn(
+            "stage:" + n,
+            {
+              submit: "Submit delivery",
+              revise: "Request revision",
+              complete: "Approve delivery",
+              close: "Close project",
+              dispute: "Open dispute",
+            }[n],
+            "",
+            "primary",
+          ),
+        ),
+    ) +
+    (active
+      ? '<form id="task"><div class="row"><input class="grow" name="body" placeholder="New task" required aria-label="Task">' +
+        input("due", "Due date", "", "date") +
+        submit("Add task") +
+        "</div></form>"
+      : "") +
+    '<div class="board">' +
+    ["To do", "Doing", "Done"]
+      .map(
+        (status) =>
+          '<div class="card stack"><b>' +
+          status +
+          "</b>" +
+          R.tasks
+            .filter((x) => x.status === status)
+            .sort((a, b) => a.due.localeCompare(b.due))
+            .map(
+              (x) =>
+                '<div class="line">' +
+                esc(x.body) +
+                "<p>" +
+                esc(x.due) +
+                "</p>" +
+                (active
+                  ? row(
+                      ...["To do", "Doing", "Done"]
+                        .filter((n) => n !== status)
+                        .map((n) =>
+                          btn(
+                            "move:" + x.id + ":" + n,
+                            n,
+                            "arrow-right",
+                            "active",
+                          ),
+                        ),
+                    )
+                  : "") +
+                "</div>",
+            )
+            .join("") +
+          "</div>",
+      )
+      .join("") +
+    "</div>" +
+    btn("go:Team:" + rid, "Team chat & members", "users", "active") +
+    ledger() +
+    reviewForm() +
+    "<details><summary>Activity & submissions</summary>" +
+    R.timeline
+      .map((x) => "<p>" + stamp(x.created) + " · " + esc(x.body) + "</p>")
+      .join("") +
+    "</details></section>"
+  );
 }
-forms.review=d=>mutate('review',{body:d.body,scores:Array.from({length:7},(_,i)=>d['s'+i])})
-views.Admin=()=>{
- const a=S.admin
- if(!a)return empty('Administrator access required.')
- return title('Operations')+row(tag(a.users.length+' members'),tag(a.count+' projects'),tag(a.transactions.length+' ledger records'),tag('Database connected'))+'<form id="fee">'+input('fee','Demo commission % · 0–30',a.commission)+submit('Save commission')+'</form>'+title('Reports & disputes')+(a.reports.map(x=>'<div class="card stack">'+esc(x.body)+row(tag(x.status),tag('From #'+x.u+' about #'+x.target),x.status==='Open'?btn('admin:resolve:'+x.id,'Resolve'):'')+'</div>').join('')||empty('No reports'))+title('Members')+a.users.map(x=>row(esc(x.name)+' #'+x.id,btn('admin:badge:'+x.id,x.verified?'Remove badge':'Verify'),x.id!==S.me.id?btn('admin:suspend:'+x.id,x.suspended?'Restore':'Suspend'):'' )).join('')+'<details><summary>Demo ledger</summary>'+a.transactions.map(x=>'<p>#'+x.id+' · '+x.amount+' · '+esc(x.state)+'</p>').join('')+'</details><details><summary>Latest audit events</summary>'+a.audit.map(x=>'<p>'+stamp(x.created)+' · #'+x.u+' · '+esc(x.action)+' · '+esc(x.ref)+'</p>').join('')+'</details>'
+const mutate = async (n, d = {}) => {
+  await act(n, { ...d, r: rid });
+  await sync();
+};
+forms.task = (d) => mutate("task", d);
+actions.move = (id, status) => mutate("move", { id: +id, status });
+actions.stage = (n) => {
+  if (["submit", "revise", "dispute"].includes(n)) {
+    const body = prompt(
+      "Provide details and refer to any files shared in the discussion.",
+    );
+    if (body) return mutate(n, { body });
+  } else if (confirm("Confirm this project status change?")) return mutate(n);
+};
+const demo =
+  "<p>Simulation only · No money moves. Bank, UPI and card payments are offline.</p>";
+function payments(list) {
+  return (
+    list
+      .map((x) => {
+        const a = S.rooms.find((y) => y.id === x.r),
+          p = project(a.p),
+          mine = p.owner === S.me.id;
+        const next = mine
+          ? { Requested: "pay", Paid: "refund" }[x.state]
+          : x.state === "Refund requested"
+            ? "return"
+            : null;
+        return (
+          '<div class="card stack">' +
+          row(
+            tag(x.state),
+            "<strong>" +
+              esc(x.label) +
+              " · " +
+              money({ ...p.t, budget: x.amount }) +
+              "</strong>",
+          ) +
+          "<small>" +
+          esc(p.t.title) +
+          " · " +
+          stamp(x.created) +
+          " · Fee " +
+          x.fee +
+          "</small>" +
+          row(
+            '<a download href="/pdf/invoice/' + x.id + '">Demo invoice</a>',
+            next
+              ? btn(
+                  "pay:" + x.r + ":" + x.id + ":" + next,
+                  {
+                    pay: "Simulate payment",
+                    refund: "Request refund",
+                    return: "Approve demo refund",
+                  }[next],
+                  "",
+                  "active",
+                )
+              : "",
+          ) +
+          "</div>"
+        );
+      })
+      .join("") || empty("No transactions yet.")
+  );
 }
-actions.admin=async(n,id)=>{const body=n==='resolve'?prompt('Explain the resolution'):confirm('Confirm account change?');if(body){await act(n,{id:+id,body});await sync()}}
-forms.fee=async d=>{if(!d.fee.trim())return;await act('commission',{id:+d.fee});await sync();toast('Commission saved')}
+function ledger() {
+  return (
+    title("Milestone payments") +
+    demo +
+    (!owner() && !["Closed", "Disputed"].includes(listing().state)
+      ? '<form id="request" class="two">' +
+        input("label", "Milestone") +
+        input("amount", "Amount", "", "number") +
+        submit("Request demo payment") +
+        "</form>"
+      : "") +
+    payments(S.payments.filter((x) => x.r === rid))
+  );
+}
+forms.request = (d) => mutate("request", d);
+actions.pay = async (r, id, n) => {
+  if (confirm("Confirm simulated transaction?")) {
+    await act(n, { r: +r, id: +id });
+    await sync();
+  }
+};
+function totals() {
+  const sums = {};
+  for (const x of S.payments) {
+    const p = project(S.rooms.find((y) => y.id === x.r).p),
+      c = p.t.currency,
+      mine = p.owner === S.me.id;
+    sums[c] ??= { earned: 0, spent: 0, pending: 0 };
+    if (x.state === "Requested") sums[c].pending += x.amount;
+    if (["Paid", "Refund requested"].includes(x.state))
+      sums[c][mine ? "spent" : "earned"] += mine ? x.amount : x.amount - x.fee;
+  }
+  return Object.entries(sums)
+    .map(([c, x]) =>
+      row(
+        tag(c + " earned " + x.earned),
+        tag("Spent " + x.spent),
+        tag("Pending " + x.pending),
+      ),
+    )
+    .join("");
+}
+views.Payments = () =>
+  title("Demo ledger") + demo + totals() + payments(S.payments);
+function assistant() {
+  return (
+    "<details><summary>Writing assistant · " +
+    (S.ai ? "Review before sending" : "Provider offline") +
+    "</summary><p>Paste only information you have permission to share. Your text goes to the configured AI provider. Suggestions never change project terms or payments.</p>" +
+    (S.ai
+      ? '<form id="assist">' +
+        input("goal", "Draft or analyze", "", [
+          "Improve description",
+          "Flag unclear requirements",
+          "Estimate budget and timeline",
+          "Recommend technology",
+          "Write proposal",
+          "Summarize conversation",
+          "Compare offers",
+          "Plan milestones and tasks",
+          "Prepare dispute notes",
+          "Flag suspicious activity",
+        ]) +
+        input("context", "Context", "", "area", true) +
+        '<label><input type="checkbox" required>I have consent to share this text.</label>' +
+        submit("Generate suggestion") +
+        '<div id="advice" class="copy"></div></form>'
+      : "") +
+    "</details>"
+  );
+}
+forms.assist = async (d) => {
+  $("#advice").textContent = "Drafting…";
+  try {
+    $("#advice").textContent = (
+      await api("suggest", { context: d.goal + "\n" + d.context })
+    ).text;
+  } finally {
+    if ($("#advice")?.textContent === "Drafting…")
+      $("#advice").textContent = "";
+  }
+};
+views.Notifications = () =>
+  row(title("Notifications"), btn("seen", "Mark all read", "check-check")) +
+  (S.events
+    .map((x) =>
+      btn(
+        x.r ? "go:Conversation:" + x.r : "go:Explore",
+        x.body + " · " + stamp(x.created),
+        x.seen ? "check" : "bell",
+        x.seen ? "card" : "active",
+      ),
+    )
+    .join("") || empty("You’re up to date."));
+actions.seen = async () => {
+  await act("seen");
+  await sync();
+};
+views.Home = () => {
+  const mine = S.projects.filter((p) => p.owner === S.me.id),
+    work = S.rooms.filter((x) => x.v),
+    done = work.filter((x) =>
+      ["Closed", "Completed"].includes(project(x.p).state),
+    ),
+    pending = S.rooms.filter((x) => x.status === "Pending"),
+    reviews = S.reviews.filter((x) => x.target === S.me.id);
+  const stats = [
+    [
+      "My projects",
+      mine.filter((x) => x.state !== "Draft").length,
+      "Projects posted",
+      "folder",
+    ],
+    ["Proposals", pending.length, "Pending offers", "file-text"],
+    ["Workspace", work.length - done.length, "Active projects", "layers"],
+    [
+      "Messages",
+      S.rooms.reduce((n, x) => n + x.unread, 0),
+      "Unread messages",
+      "messages-square",
+    ],
+  ];
+  return (
+    '<section class="hero stack"><span class="eyebrow">Your dashboard</span><h1>Hello, <em>' +
+    esc(S.me.name.split(" ")[0]) +
+    "</em></h1><p>What would you like to work on?</p>" +
+    row(
+      btn("go:Create", "Post a project", "plus", "lime"),
+      btn("go:Explore", "Explore projects", "arrow-up-right", "primary"),
+    ) +
+    art +
+    '</section><div class="grid stats">' +
+    stats
+      .map(
+        ([n, v, l, i]) =>
+          '<button class="card between" data-act="go:' +
+          n +
+          '">' +
+          icon(i) +
+          l +
+          "<h2>" +
+          v +
+          "</h2></button>",
+      )
+      .join("") +
+    "</div>" +
+    row(
+      tag(
+        done.length +
+          " completed" +
+          (work.length
+            ? " · " + Math.round((100 * done.length) / work.length) + "%"
+            : ""),
+      ),
+      tag(
+        pending.filter((x) => x.c !== S.me.id).length + " pending as creator",
+      ),
+      tag(reviews.length + " reviews"),
+    ) +
+    (S.payments.length ? title("Demo finances") + totals() : "") +
+    (work.length > done.length
+      ? title("Upcoming deadlines") +
+        S.rooms
+          .filter((x) => x.v && !done.includes(x))
+          .sort((a, b) => a.due.localeCompare(b.due))
+          .map((x) => row(tag(x.due), roomLink(x)))
+          .join("")
+      : "") +
+    '<div class="row between">' +
+    title("Projects for you") +
+    btn("go:Explore", "View all", "arrow-right") +
+    "</div>" +
+    cards(
+      openProjects()
+        .filter((p) => p.owner !== S.me.id)
+        .sort((a, b) => match(b) - match(a))
+        .slice(0, 6),
+    )
+  );
+};
+function reviewForm() {
+  if (!["Completed", "Closed"].includes(listing().state)) return "";
+  if (S.reviews.some((x) => x.r === rid && x.u === S.me.id))
+    return tag("Review posted");
+  return (
+    '<details><summary>Review collaboration</summary><form id="review">' +
+    [
+      "Communication",
+      "Technical quality",
+      "Professionalism",
+      "Deadline adherence",
+      "Requirement clarity",
+      "Payment reliability",
+      "Overall experience",
+    ]
+      .map((k, i) => input("s" + i, k, "", ["", "1", "2", "3", "4", "5"]))
+      .join("") +
+    input("body", "Public feedback", "", "area", true) +
+    submit("Post review") +
+    "</form></details>"
+  );
+}
+forms.review = (d) =>
+  mutate("review", {
+    body: d.body,
+    scores: Array.from({ length: 7 }, (_, i) => d["s" + i]),
+  });
+views.Admin = () => {
+  const a = S.admin;
+  if (!a) return empty("Administrator access required.");
+  return (
+    title("Operations") +
+    row(
+      tag(a.users.length + " members"),
+      tag(a.count + " projects"),
+      tag(a.transactions.length + " ledger records"),
+      tag("Database connected"),
+    ) +
+    '<form id="fee">' +
+    input("fee", "Demo commission % · 0–30", a.commission) +
+    submit("Save commission") +
+    "</form>" +
+    title("Reports & disputes") +
+    (a.reports
+      .map(
+        (x) =>
+          '<div class="card stack">' +
+          esc(x.body) +
+          row(
+            tag(x.status),
+            tag("From #" + x.u + " about #" + x.target),
+            x.status === "Open" ? btn("admin:resolve:" + x.id, "Resolve") : "",
+          ) +
+          "</div>",
+      )
+      .join("") || empty("No reports")) +
+    title("Members") +
+    a.users
+      .map((x) =>
+        row(
+          esc(x.name) + " #" + x.id,
+          btn("admin:badge:" + x.id, x.verified ? "Remove badge" : "Verify"),
+          x.id !== S.me.id
+            ? btn("admin:suspend:" + x.id, x.suspended ? "Restore" : "Suspend")
+            : "",
+        ),
+      )
+      .join("") +
+    "<details><summary>Demo ledger</summary>" +
+    a.transactions
+      .map(
+        (x) => "<p>#" + x.id + " · " + x.amount + " · " + esc(x.state) + "</p>",
+      )
+      .join("") +
+    "</details><details><summary>Latest audit events</summary>" +
+    a.audit
+      .map(
+        (x) =>
+          "<p>" +
+          stamp(x.created) +
+          " · #" +
+          x.u +
+          " · " +
+          esc(x.action) +
+          " · " +
+          esc(x.ref) +
+          "</p>",
+      )
+      .join("") +
+    "</details>"
+  );
+};
+actions.admin = async (n, id) => {
+  const body =
+    n === "resolve"
+      ? prompt("Explain the resolution")
+      : confirm("Confirm account change?");
+  if (body) {
+    await act(n, { id: +id, body });
+    await sync();
+  }
+};
+forms.fee = async (d) => {
+  if (!d.fee.trim()) return;
+  await act("commission", { id: +d.fee });
+  await sync();
+  toast("Commission saved");
+};
+views.Team = () => {
+  const admin = R.creator === S.me.id,
+    extra = R.members.filter((id) => ![R.creator, R.contributor].includes(id));
+  return (
+    btn("go:Workspace", "Workspaces", "arrow-left") +
+    title(S.groups.find((x) => x.r === rid)?.title) +
+    "<p>Team members see the full group discussion only. Agreements, files, private messages and payments remain between the creator and contributor.</p>" +
+    row(...R.members.map((id) => tag(person(id).name))) +
+    (admin
+      ? '<form id="addMember"><select name="id" aria-label="Add team member" required><option value="">Select a member</option>' +
+        S.people
+          .filter((x) => !R.members.includes(x.id))
+          .map(
+            (x) => '<option value="' + x.id + '">' + esc(x.name) + "</option>",
+          )
+          .join("") +
+        "</select>" +
+        submit("Add member") +
+        "</form>"
+      : "") +
+    row(
+      ...extra
+        .filter((id) => admin || id === S.me.id)
+        .map((id) =>
+          btn(
+            "removeMember:" + id,
+            admin ? "Remove " + person(id).name : "Leave team",
+          ),
+        ),
+    ) +
+    '<div class="card stack"><div class="chat">' +
+    R.messages
+      .map(
+        (m) =>
+          '<div class="bubble"><small>' +
+          esc(person(m.u).name) +
+          " · " +
+          stamp(m.created) +
+          '</small><div class="copy">' +
+          esc(m.body) +
+          "</div></div>",
+      )
+      .join("") +
+    '</div><form id="message">' +
+    input("body", "Team message", "", "text", true) +
+    submit("Send") +
+    "</form></div>"
+  );
+};
+const directMessage = forms.message;
+forms.message = async (d) => {
+  if (page !== "Team") return directMessage(d);
+  await api("team/" + rid + "/send", d);
+  await sync();
+};
+forms.addMember = async (d) => {
+  if (confirm("Share the group chat history with this member?")) {
+    await api("team/" + rid + "/add", d);
+    await sync();
+  }
+};
+actions.removeMember = async (id) => {
+  await api("team/" + rid + "/remove", { id });
+  await go("Workspace");
+};

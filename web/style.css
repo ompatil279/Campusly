@@ -528,3 +528,23 @@ dialog::backdrop {
     transition: none !important;
   }
 }
+nav button.mobile {
+  display: flex;
+}
+.stats {
+  grid-template-columns: repeat(4, 1fr);
+}
+@media (max-width: 1050px) {
+  .stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .stats button {
+    flex-direction: column;
+    padding: 12px;
+  }
+  .hero .art {
+    bottom: 0;
+    width: 65%;
+    right: -20%;
+  }
+}

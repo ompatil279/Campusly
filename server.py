@@ -3,444 +3,1066 @@ from collections import defaultdict, deque
 from contextlib import contextmanager
 from datetime import date
 from email.message import EmailMessage
-from fastapi import FastAPI, Request, WebSocket, HTTPException, UploadFile
+from pathlib import Path
+from fastapi import (
+    WebSocketDisconnect,
+    FastAPI,
+    Request,
+    WebSocket,
+    HTTPException,
+    UploadFile,
+)
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from reportlab.pdfgen.canvas import Canvas
 from textwrap import wrap
 
-app=FastAPI(title='Campusly',version='0.1')
-origin=os.getenv('ORIGIN','http://localhost:8000').rstrip('/')
-secure=origin.startswith('https:')
-now=lambda:int(time.time())
-digest=lambda s:hashlib.sha256(s.encode()).hexdigest()
-limits=defaultdict(deque)
-clients={}
-def check(ok,msg='Access denied',code=403):
-    if not ok: raise HTTPException(code,msg)
-def require(ok,msg='Check the entered values'):
-    check(ok,msg,422)
-def field(d,k,n=4000):
-    s=d.get(k)
-    require(isinstance(s,str) and 0<len(s.strip())<=n,'Check '+k)
+app = FastAPI(title="Campusly", version="0.1")
+origin = os.getenv("ORIGIN", "http://localhost:8000").rstrip("/")
+secure = origin.startswith("https:")
+now = lambda: int(time.time())
+digest = lambda s: hashlib.sha256(s.encode()).hexdigest()
+limits = defaultdict(deque)
+clients = {}
+
+
+def check(ok, msg="Access denied", code=403):
+    if not ok:
+        raise HTTPException(code, msg)
+
+
+def require(ok, msg="Check the entered values"):
+    check(ok, msg, 422)
+
+
+def field(d, k, n=4000):
+    s = d.get(k)
+    require(isinstance(s, str) and 0 < len(s.strip()) <= n, "Check " + k)
     return s.strip()
-def number(v,maximum=100000000):
-    require(str(v).isascii() and str(v).isdigit() and len(str(v))<=10 and 0<int(v)<=maximum,'Enter a positive whole number within limits')
+
+
+def number(v, maximum=100000000):
+    require(
+        str(v).isascii()
+        and str(v).isdigit()
+        and len(str(v)) <= 10
+        and 0 < int(v) <= maximum,
+        "Enter a positive whole number within limits",
+    )
     return int(v)
+
+
 @contextmanager
 def db():
-    c=sqlite3.connect(os.getenv('DATABASE','pact.db'),timeout=10)
-    c.row_factory=lambda cursor,row:dict(zip([i[0] for i in cursor.description],row))
-    c.execute('PRAGMA foreign_keys=ON')
+    c = sqlite3.connect(os.getenv("DATABASE", "pact.db"), timeout=10)
+    c.row_factory = lambda cursor, row: dict(
+        zip([i[0] for i in cursor.description], row)
+    )
+    c.execute("PRAGMA foreign_keys=ON")
     try:
         with c:
-            c.execute('BEGIN IMMEDIATE')
+            c.execute("BEGIN IMMEDIATE")
             yield c.execute
-    finally: c.close()
-with db() as q:q('SELECT 1').connection.executescript(open('001.sql').read())
+    finally:
+        c.close()
 
-def user(q,req):
-    u=q('SELECT id,email,name,profile,admin,verified FROM users JOIN sessions ON u=id WHERE token=? AND expires>? AND suspended=0',(digest(req.cookies.get('pact','')),now())).fetchone()
-    check(u,'Please sign in',401)
+
+with db() as q:
+    q("SELECT 1").connection.executescript(Path("001.sql").read_text())
+
+
+def user(q, req):
+    u = q(
+        "SELECT id,email,name,profile,admin,verified FROM users JOIN sessions ON u=id WHERE token=? AND expires>? AND suspended=0",
+        (digest(req.cookies.get("pact", "")), now()),
+    ).fetchone()
+    check(u, "Please sign in", 401)
     return u
-def throttle(key,count):
-    a=limits[key]
-    while a and a[0]<now()-60:a.popleft()
-    check(len(a)<count,'Try again in a minute',429)
+
+
+def throttle(key, count):
+    a = limits[key]
+    while a and a[0] < now() - 60:
+        a.popleft()
+    check(len(a) < count, "Try again in a minute", 429)
     a.append(now())
-@app.middleware('http')
-async def headers(req,call):
-    if req.method=='POST':
-        if req.headers.get('origin',origin)!=origin or req.headers.get('X-Pact')!='1':return Response(status_code=403)
-        if int(req.headers.get('content-length','99999999'))>(5300000 if req.url.path.startswith('/file/') else 48000):return Response(status_code=413)
-    res=await call(req)
-    res.headers.update({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; base-uri 'none'",'Referrer-Policy':'no-referrer'})
+
+
+@app.middleware("http")
+async def headers(req, call):
+    if req.method == "POST":
+        if (
+            req.headers.get("origin", origin) != origin
+            or req.headers.get("X-Pact") != "1"
+        ):
+            return Response(status_code=403)
+        if not req.headers.get("content-length", "").isdigit() or int(
+            req.headers["content-length"]
+        ) > (5300000 if req.url.path.startswith("/file/") else 48000):
+            return Response(status_code=413)
+    res = await call(req)
+    res.headers.update(
+        {
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; base-uri 'none'",
+            "Referrer-Policy": "no-referrer",
+        }
+    )
     return res
-def password(s,salt=None):
-    salt=salt or secrets.token_hex(16)
-    return salt+hashlib.scrypt(s.encode(),salt=salt.encode(),n=32768,r=8,p=1,maxmem=67108864).hex()
-@app.post('/auth/{action}')
-def auth(action:str,d:dict,req:Request,res:Response):
-    throttle(req.client.host+'auth',25)
+
+
+def password(s, salt=None):
+    salt = salt or secrets.token_hex(16)
+    return (
+        salt
+        + hashlib.scrypt(
+            s.encode(), salt=salt.encode(), n=32768, r=8, p=1, maxmem=67108864
+        ).hex()
+    )
+
+
+@app.post("/auth/{action}")
+def auth(action: str, d: dict, req: Request, res: Response):
+    throttle(req.client.host + "auth", 25)
     with db() as q:
-        if action=='logout':
-            q('DELETE FROM sessions WHERE token=?',(digest(req.cookies.get('pact','')),))
-            res.delete_cookie('pact')
+        if action == "logout":
+            q(
+                "DELETE FROM sessions WHERE token=?",
+                (digest(req.cookies.get("pact", "")),),
+            )
+            res.delete_cookie("pact")
             return {}
-        if action in ('verify','reset'):
-            row=q('SELECT u FROM codes WHERE token=? AND purpose=? AND expires>?',(digest(field(d,'code')),action,now())).fetchone()
-            require(row,'Invalid or expired code')
-            uid=row['u']
-            if action=='reset':
-                s=field(d,'password',128)
-                require(len(s)>=10,'Use 10+ characters')
-                q('UPDATE users SET password=? WHERE id=?',(password(s),uid))
-                q('DELETE FROM sessions WHERE u=?',(uid,))
-            else:q('UPDATE users SET verified=1 WHERE id=?',(uid,))
-            q('DELETE FROM codes WHERE u=?',(uid,))
+        if action in ("verify", "reset"):
+            row = q(
+                "SELECT u FROM codes WHERE token=? AND purpose=? AND expires>?",
+                (digest(field(d, "code")), action, now()),
+            ).fetchone()
+            require(row, "Invalid or expired code")
+            uid = row["u"]
+            if action == "reset":
+                s = field(d, "password", 128)
+                require(len(s) >= 10, "Use 10+ characters")
+                q("UPDATE users SET password=? WHERE id=?", (password(s), uid))
+                q("DELETE FROM sessions WHERE u=?", (uid,))
+            else:
+                q("UPDATE users SET verified=1 WHERE id=?", (uid,))
+            q("DELETE FROM codes WHERE u=?", (uid,))
             return {}
-        email=field(d,'email',200).lower()
-        require(re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+',email),'Invalid email')
-        row=q('SELECT * FROM users WHERE email=?',(email,)).fetchone()
-        if action in ('recover','confirm'):
-            check(os.getenv('SMTP_HOST'),'Email delivery is not configured',503)
+        email = field(d, "email", 200).lower()
+        require(re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email), "Invalid email")
+        row = q("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+        if action in ("recover", "confirm"):
+            check(os.getenv("SMTP_HOST"), "Email delivery is not configured", 503)
             if row:
-                code=secrets.token_urlsafe(20)
-                q('INSERT INTO codes VALUES(?,?,?,?)',(digest(code),row['id'],'reset' if action=='recover' else 'verify',now()+900))
-                msg=EmailMessage()
-                msg['To'],msg['From'],msg['Subject']=email,os.environ['SMTP_USER'],'Campusly • '+action
-                msg.set_content('Your one-time code expires in 15 minutes.\n'+code)
-                with smtplib.SMTP_SSL(os.environ['SMTP_HOST'],465,timeout=8,context=ssl.create_default_context()) as smtp:
-                    smtp.login(os.environ['SMTP_USER'],os.environ['SMTP_PASSWORD'])
+                code = secrets.token_urlsafe(20)
+                q(
+                    "INSERT INTO codes VALUES(?,?,?,?)",
+                    (
+                        digest(code),
+                        row["id"],
+                        "reset" if action == "recover" else "verify",
+                        now() + 900,
+                    ),
+                )
+                msg = EmailMessage()
+                msg["To"], msg["From"], msg["Subject"] = (
+                    email,
+                    os.environ["SMTP_USER"],
+                    "Campusly • " + action,
+                )
+                msg.set_content("Your one-time code expires in 15 minutes.\n" + code)
+                with smtplib.SMTP_SSL(
+                    os.environ["SMTP_HOST"],
+                    465,
+                    timeout=8,
+                    context=ssl.create_default_context(),
+                ) as smtp:
+                    smtp.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
                     smtp.send_message(msg)
             return {}
-        s=field(d,'password',128)
-        if action=='register':
-            require(len(s)>=10,'Use 10+ characters')
-            require(not row,'Email already registered')
-            uid=q('INSERT INTO users(email,password,name) VALUES(?,?,?)',(email,password(s),field(d,'name',60))).lastrowid
+        s = field(d, "password", 128)
+        if action == "register":
+            require(len(s) >= 10, "Use 10+ characters")
+            require(not row, "Email already registered")
+            uid = q(
+                "INSERT INTO users(email,password,name) VALUES(?,?,?)",
+                (email, password(s), field(d, "name", 60)),
+            ).lastrowid
         else:
-            check(action=='login' and row and not row['suspended'] and secrets.compare_digest(password(s,row['password'][:32]),row['password']),'Invalid login')
-            uid=row['id']
-        token=secrets.token_urlsafe(32)
-        q('INSERT INTO sessions VALUES(?,?,?)',(digest(token),uid,now()+2592000))
-        res.set_cookie('pact',token,max_age=2592000,httponly=True,samesite='lax',secure=secure)
+            check(
+                action == "login"
+                and row
+                and not row["suspended"]
+                and secrets.compare_digest(
+                    password(s, row["password"][:32]), row["password"]
+                ),
+                "Invalid login",
+            )
+            uid = row["id"]
+        token = secrets.token_urlsafe(32)
+        q("INSERT INTO sessions VALUES(?,?,?)", (digest(token), uid, now() + 2592000))
+        res.set_cookie(
+            "pact", token, max_age=2592000, httponly=True, samesite="lax", secure=secure
+        )
         return {}
-@app.websocket('/live')
-async def live(ws:WebSocket):
-    check(ws.headers.get('origin')==origin)
-    with db() as q:u=user(q,ws)['id']
+
+
+@app.websocket("/live")
+async def live(ws: WebSocket):
+    try:
+        check(ws.headers.get("origin") == origin)
+        with db() as q:
+            u = user(q, ws)["id"]
+    except HTTPException:
+        await ws.close(code=1008)
+        return
     await ws.accept()
-    clients[ws]=u
+    clients[ws] = u
     try:
         while True:
-            data=await ws.receive_text()
+            data = await ws.receive_text()
             with db() as q:
-                user(q,ws)
-                q('UPDATE users SET seen=? WHERE id=?',(now(),u))
-                if data.isdigit():
-                    a=room(q,u,int(data))
-                    await signal(parties(a)-{u},'typing:'+data)
-    finally:clients.pop(ws,None)
-async def signal(ids,msg='sync'):
-    for w,i in list(clients.items()):
+                user(q, ws)
+                q("UPDATE users SET seen=? WHERE id=?", (now(), u))
+                typing = data.isascii() and data.isdigit() and len(data) <= 15
+                if typing:
+                    a = room(q, u, int(data))
+                    typing = not blocked(q, *parties(a))
+            if typing:
+                await signal(parties(a) - {u}, "typing:" + data)
+    except (WebSocketDisconnect, HTTPException):
+        pass
+    finally:
+        clients.pop(ws, None)
+
+
+async def signal(ids, msg="sync"):
+    for w, i in list(clients.items()):
         if i in ids:
-            try:await w.send_text(msg)
-            except Exception:clients.pop(w,None)
-def parties(a):return {a['owner'],a['c']}
-def blocked(q,u,b):return q('SELECT 1 FROM blocks WHERE (u=? AND b=?) OR (u=? AND b=?)',(u,b,b,u)).fetchone()
-def room(q,u,r):
-    a=q('SELECT rooms.*,owner,state,terms,spaces.v FROM rooms JOIN projects ON projects.id=rooms.p LEFT JOIN spaces ON spaces.r=rooms.id WHERE rooms.id=?',(r,)).fetchone()
+            try:
+                await w.send_text(msg)
+            except Exception:
+                clients.pop(w, None)
+
+
+def parties(a):
+    return {a["owner"], a["c"]}
+
+
+def blocked(q, u, b):
+    return q(
+        "SELECT 1 FROM blocks WHERE (u=? AND b=?) OR (u=? AND b=?)", (u, b, b, u)
+    ).fetchone()
+
+
+def room(q, u, r):
+    a = q(
+        "SELECT rooms.*,owner,state,terms,spaces.v FROM rooms JOIN projects ON projects.id=rooms.p LEFT JOIN spaces ON spaces.r=rooms.id WHERE rooms.id=?",
+        (r,),
+    ).fetchone()
     check(a and u in parties(a))
     return a
-def project(q,u,p):
-    a=q('SELECT * FROM projects WHERE id=?',(p,)).fetchone()
-    check(a and (a['owner']==u or (a['state']!='Draft' and a['invite'] in (None,u))))
+
+
+def project(q, u, p):
+    a = q("SELECT * FROM projects WHERE id=?", (p,)).fetchone()
+    check(
+        a and (a["owner"] == u or (a["state"] != "Draft" and a["invite"] in (None, u)))
+    )
     return a
+
+
 def terms(d):
-    require(isinstance(d,dict) and len(d)<=28 and all(isinstance(x,str) and len(x)<=4000 for x in d.values()))
-    for k in ('title','description','category','deliverables','deadline','currency','budget','scope','milestones','ip','cancellation','revisions'):field(d,k,120 if k=='title' else 4000)
-    require(d['currency'] in ('INR','USD','EUR','GBP'))
-    number(d['budget'])
-    try:require(date.fromisoformat(d['deadline'])>=date.today(),'Choose a future deadline')
-    except ValueError:require(False)
+    require(
+        isinstance(d, dict)
+        and len(d) <= 28
+        and all(isinstance(x, str) and len(x) <= 4000 for x in d.values())
+    )
+    for k in (
+        "title",
+        "description",
+        "category",
+        "deliverables",
+        "deadline",
+        "currency",
+        "budget",
+        "scope",
+        "milestones",
+        "ip",
+        "cancellation",
+        "revisions",
+    ):
+        field(d, k, 120 if k == "title" else 4000)
+    require(d["currency"] in ("INR", "USD", "EUR", "GBP"))
+    number(d["budget"])
+    try:
+        require(
+            re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", d["deadline"])
+            and date.fromisoformat(d["deadline"]) >= date.today(),
+            "Choose a future deadline",
+        )
+    except ValueError:
+        require(False)
     return json.dumps(d)
 
-@app.post('/suggest')
-def suggestions(req:Request,d:dict):
-    from assistant_api import suggest
-    with db() as q:
-        u=user(q,req)['id']
-    throttle('ai'+str(u),5)
-    return suggest(field(d,'context',10000))
 
-@app.get('/state')
-def state(req:Request):
+@app.post("/suggest")
+def suggestions(req: Request, d: dict):
+    from assistant_api import suggest
+
     with db() as q:
-        me=user(q,req)
-        u=me['id']
-        def rows(sql,*args):return q(sql,args).fetchall()
-        rooms=rows('''SELECT rooms.*,v,(SELECT json_extract(terms,'$.deadline') FROM versions WHERE id=spaces.v) due,(SELECT count(*) FROM messages m WHERE m.r=rooms.id AND m.u!=? AND m.id>coalesce(receipts.last,0)) unread,receipts.archived FROM rooms JOIN projects ON projects.id=rooms.p LEFT JOIN spaces ON rooms.id=spaces.r LEFT JOIN receipts ON receipts.r=rooms.id AND receipts.u=? WHERE owner=? OR c=? ORDER BY rooms.id DESC''',u,u,u,u)
-        projects=rows("""SELECT projects.*,EXISTS(SELECT 1 FROM saved WHERE saved.u=? AND saved.p=projects.id) saved,(SELECT count(*) FROM rooms WHERE p=projects.id AND status!='Discussion') proposals FROM projects WHERE owner=? OR (state!='Draft' AND (invite=? OR invite IS NULL)) OR id IN (SELECT p FROM rooms WHERE c=?) ORDER BY id DESC""",u,u,u,u)
-        out=dict(ai=bool(os.getenv("AI_ENDPOINT") and os.getenv("AI_KEY") and os.getenv("AI_MODEL")),me=me,projects=projects,rooms=rooms,people=rows('SELECT id,name,verified,profile,seen FROM users WHERE suspended=0'),reviews=rows('SELECT * FROM reviews'),blocks=rows('SELECT b FROM blocks WHERE u=?',u),events=rows('SELECT * FROM events WHERE u=? ORDER BY id DESC LIMIT 150',u),payments=rows('SELECT payments.* FROM payments JOIN rooms ON r=rooms.id JOIN projects ON projects.id=rooms.p WHERE owner=? OR c=?',u,u),mail=bool(os.getenv('SMTP_HOST')))
-        if me['admin']:
-            out['admin']=dict(count=rows('SELECT count(*) n FROM projects')[0]['n'],users=rows('SELECT id,name,suspended,verified FROM users'),reports=rows('SELECT * FROM reports'),audit=rows('SELECT * FROM audit ORDER BY id DESC LIMIT 100'),commission=rows('SELECT commission FROM config')[0]['commission'],transactions=rows('SELECT id,amount,state,fee FROM payments'))
+        u = user(q, req)["id"]
+    throttle("ai" + str(u), 5)
+    return suggest(field(d, "context", 10000))
+
+
+@app.get("/state")
+def state(req: Request):
+    with db() as q:
+        me = user(q, req)
+        u = me["id"]
+
+        def rows(sql, *args):
+            return q(sql, args).fetchall()
+
+        rooms = rows(
+            """SELECT rooms.*,v,(SELECT json_extract(terms,'$.deadline') FROM versions WHERE id=spaces.v) due,(SELECT count(*) FROM messages m WHERE m.r=rooms.id AND m.u!=? AND m.id>coalesce(receipts.last,0)) unread,receipts.archived FROM rooms JOIN projects ON projects.id=rooms.p LEFT JOIN spaces ON rooms.id=spaces.r LEFT JOIN receipts ON receipts.r=rooms.id AND receipts.u=? WHERE owner=? OR c=? ORDER BY rooms.id DESC""",
+            u,
+            u,
+            u,
+            u,
+        )
+        projects = rows(
+            """SELECT projects.*,EXISTS(SELECT 1 FROM saved WHERE saved.u=? AND saved.p=projects.id) saved,(SELECT count(*) FROM rooms WHERE p=projects.id AND status!='Discussion') proposals FROM projects WHERE owner=? OR (state!='Draft' AND (invite=? OR invite IS NULL)) OR id IN (SELECT p FROM rooms WHERE c=?) ORDER BY id DESC""",
+            u,
+            u,
+            u,
+            u,
+        )
+        out = dict(
+            ai=bool(
+                os.getenv("AI_ENDPOINT")
+                and os.getenv("AI_KEY")
+                and os.getenv("AI_MODEL")
+            ),
+            me=me,
+            projects=projects,
+            rooms=rooms,
+            people=rows(
+                "SELECT id,name,verified,profile,seen FROM users WHERE suspended=0"
+            ),
+            reviews=rows("SELECT * FROM reviews"),
+            blocks=rows("SELECT b FROM blocks WHERE u=?", u),
+            events=rows("SELECT * FROM events WHERE u=? ORDER BY id DESC LIMIT 150", u),
+            payments=rows(
+                "SELECT payments.* FROM payments JOIN rooms ON r=rooms.id JOIN projects ON projects.id=rooms.p WHERE owner=? OR c=?",
+                u,
+                u,
+            ),
+            mail=bool(os.getenv("SMTP_HOST")),
+        )
+        out["groups"] = rows(
+            "SELECT spaces.r,json_extract(versions.terms,'$.title') title FROM spaces JOIN versions ON versions.id=spaces.v JOIN rooms ON rooms.id=spaces.r JOIN projects ON projects.id=spaces.p WHERE projects.owner=? OR rooms.c=? OR spaces.r IN (SELECT team.r FROM team WHERE team.u=?)",
+            u,
+            u,
+            u,
+        )
+        if me["admin"]:
+            out["admin"] = dict(
+                count=rows("SELECT count(*) n FROM projects")[0]["n"],
+                users=rows("SELECT id,name,suspended,verified FROM users"),
+                reports=rows("SELECT * FROM reports"),
+                audit=rows("SELECT * FROM audit ORDER BY id DESC LIMIT 100"),
+                commission=rows("SELECT commission FROM config")[0]["commission"],
+                transactions=rows("SELECT id,amount,state,fee FROM payments"),
+            )
         return out
-@app.get('/room/{r}')
-def detail(r:int,req:Request):
+
+
+@app.get("/room/{r}")
+def detail(r: int, req: Request):
     with db() as q:
-        u=user(q,req)['id']
-        a=room(q,u,r)
-        def rows(table,fields='*'):return q(f'SELECT {fields} FROM {table} WHERE r=? ORDER BY rowid',(r,)).fetchall()
-        return dict(messages=rows('messages'),versions=rows('versions'),approvals=q('SELECT approvals.* FROM approvals JOIN versions ON v=id WHERE r=?',(r,)).fetchall(),files=rows('files','id,name,u,created'),receipts=rows('receipts'),tasks=rows('tasks'),reactions=q('SELECT reactions.* FROM reactions JOIN messages ON m=id WHERE r=?',(r,)).fetchall(),timeline=q('SELECT * FROM events WHERE r=? AND u=? ORDER BY id DESC',(r,u)).fetchall())
-@app.get('/refs/{p}')
-def refs(p:int,req:Request):
+        u = user(q, req)["id"]
+        a = room(q, u, r)
+
+        def rows(table, fields="*"):
+            return q(
+                f"SELECT {fields} FROM {table} WHERE r=? ORDER BY rowid", (r,)
+            ).fetchall()
+
+        return dict(
+            messages=rows("messages"),
+            versions=rows("versions"),
+            approvals=q(
+                "SELECT approvals.* FROM approvals JOIN versions ON v=id WHERE r=?",
+                (r,),
+            ).fetchall(),
+            files=rows("files", "id,name,u,created"),
+            receipts=rows("receipts"),
+            tasks=rows("tasks"),
+            reactions=q(
+                "SELECT reactions.* FROM reactions JOIN messages ON m=id WHERE r=?",
+                (r,),
+            ).fetchall(),
+            timeline=q(
+                "SELECT * FROM events WHERE r=? AND u=? ORDER BY id DESC", (r, u)
+            ).fetchall(),
+        )
+
+
+@app.get("/refs/{p}")
+def refs(p: int, req: Request):
     with db() as q:
-        project(q,user(q,req)['id'],p)
-        return q('SELECT id,name FROM files WHERE p=? AND r IS NULL',(p,)).fetchall()
-@app.post('/file/{kind}/{i}')
-async def upload(kind:str,i:int,file:UploadFile,req:Request):
-    data=await file.read(5000001)
-    name=os.path.basename(file.filename or '')
-    require(0<len(data)<=5000000 and re.fullmatch(r'[\w .()-]{1,100}\.(pdf|png|jpe?g|txt|webm|mp4)',name,re.I),'Choose a PDF, PNG, JPG, TXT, WebM or MP4 up to 5 MB with a simple filename')
+        project(q, user(q, req)["id"], p)
+        return q("SELECT id,name FROM files WHERE p=? AND r IS NULL", (p,)).fetchall()
+
+
+@app.post("/file/{kind}/{i}")
+async def upload(kind: str, i: int, file: UploadFile, req: Request):
+    data = await file.read(5000001)
+    name = os.path.basename(file.filename or "")
+    require(
+        0 < len(data) <= 5000000
+        and re.fullmatch(r"[\w .()-]{1,100}\.(pdf|png|jpe?g|txt|webm|mp4)", name, re.I),
+        "Choose a PDF, PNG, JPG, TXT, WebM or MP4 up to 5 MB with a simple filename",
+    )
     with db() as q:
-        u=user(q,req)['id']
-        throttle(str(u)+'file',10)
-        ids={u}
-        if kind=='room':
-            a=room(q,u,i)
-            ids=parties(a)
-            check(not blocked(q,*ids))
-            p,r=a['p'],i
-            notify(q,ids,r,'Shared '+name)
+        u = user(q, req)["id"]
+        throttle(str(u) + "file", 10)
+        ids = {u}
+        if kind == "room":
+            a = room(q, u, i)
+            ids = parties(a)
+            check(not blocked(q, *ids))
+            p, r = a["p"], i
+            notify(q, ids, r, "Shared " + name)
         else:
-            a=project(q,u,i)
-            check(a['owner']==u and a['state'] in ('Draft','Published') and not q('SELECT 1 FROM rooms WHERE p=?',(i,)).fetchone())
-            p,r=i,None
-        q('INSERT INTO files(p,r,u,name,content,created) VALUES(?,?,?,?,?,?)',(p,r,u,name,data,now()))
+            a = project(q, u, i)
+            check(
+                a["owner"] == u
+                and a["state"] in ("Draft", "Published")
+                and not q("SELECT 1 FROM rooms WHERE p=?", (i,)).fetchone()
+            )
+            p, r = i, None
+        q(
+            "INSERT INTO files(p,r,u,name,content,created) VALUES(?,?,?,?,?,?)",
+            (p, r, u, name, data, now()),
+        )
     await signal(ids)
     return {}
-@app.get('/download/{i}')
-def download(i:int,req:Request):
+
+
+@app.get("/download/{i}")
+def download(i: int, req: Request):
     from urllib.parse import quote
+
     with db() as q:
-        u=user(q,req)['id']
-        f=q('SELECT * FROM files WHERE id=?',(i,)).fetchone()
+        u = user(q, req)["id"]
+        f = q("SELECT * FROM files WHERE id=?", (i,)).fetchone()
         check(f)
-        if f['r']:room(q,u,f['r'])
-        else:project(q,u,f['p'])
-        return Response(f['content'],media_type='application/octet-stream',headers={'Content-Disposition':"attachment; filename*=UTF-8''"+quote(f['name'])})
-def notify(q,ids,r,body):
-    for i in ids:q('INSERT INTO events(r,u,body,created) VALUES(?,?,?,?)',(r,i,body,now()))
-@app.post('/do/{action}')
-async def execute(action:str,d:dict,req:Request):
-    with db() as q:
-        me=user(q,req)
-        u=me['id']
-        throttle(str(u)+'act',180)
-        ids={u}
-        p,r=d.get('p'),d.get('r')
-        require(all(i is None or type(i)==int for i in [p,r,d.get('id'),d.get('v'),d.get('reply')]))
-        result={}
-        if action=='profile':
-            profile=d.get('profile',{})
-            require(isinstance(profile,dict) and all(isinstance(x,str) and len(x)<2000 for x in profile.values()))
-            q('UPDATE users SET name=?,profile=? WHERE id=?',(field(d,'name',60),json.dumps(profile),u))
-        elif action=='seen':q('UPDATE events SET seen=1 WHERE u=?',(u,))
-        elif action in ('block','report'):
-            target=number(d.get('id'))
-            check(target!=u and q('SELECT 1 FROM users WHERE id=?',(target,)).fetchone())
-            if action=='block':
-                if not q('DELETE FROM blocks WHERE u=? AND b=?',(u,target)).rowcount:q('INSERT INTO blocks VALUES(?,?)',(u,target))
-            else:q("INSERT INTO reports(u,target,body,status) VALUES(?,?,?,'Open')",(u,target,field(d,'body')))
-        elif action in ('suspend','commission','resolve','badge'):
-            check(me['admin'])
-            i=d.get('id')
-            if action=='commission':
-                require(i is not None and 0<=i<=30)
-                q('UPDATE config SET commission=?',(i,))
-            elif action=='resolve':
-                report=q("SELECT * FROM reports WHERE id=? AND status='Open'",(i,)).fetchone()
-                check(report)
-                reason=field(d,'body')
-                q('UPDATE reports SET status=? WHERE id=?',('Resolved • '+reason,i))
-                if report['r']:
-                    r=report['r']
-                    a=room(q,report['u'],r)
-                    ids=parties(a)
-                    q("UPDATE projects SET state='In progress' WHERE id=? AND state='Disputed'",(a['p'],))
-                    notify(q,ids,r,'Resolution • '+reason)
-            elif action=='badge':q('UPDATE users SET verified=1-verified WHERE id=?',(i,))
-            else:
-                check(u!=i)
-                q('UPDATE users SET suspended=1-suspended WHERE id=?',(i,))
-                q('DELETE FROM sessions WHERE u=?',(i,))
-        elif action in ('draft','publish'):
-            t=d.get('terms')
-            require(isinstance(t,dict))
-            if action=='draft':
-                field(t,'title',120)
-                require(all(isinstance(x,str) for x in t.values()))
-                raw=json.dumps(t)
-            else:raw=terms(t)
-            invite=number(d['invite']) if d.get('invite') else None
-            if invite:require(invite!=u and q('SELECT 1 FROM users WHERE id=? AND suspended=0',(invite,)).fetchone(),'Choose another member')
-            state='Draft' if action=='draft' else 'Published'
-            if p:
-                a=project(q,u,p)
-                check(a['owner']==u and a['state'] in ('Draft','Published') and not q('SELECT 1 FROM rooms WHERE p=?',(p,)).fetchone(),'Listing locked after first discussion')
-                q('UPDATE projects SET terms=?,state=?,invite=? WHERE id=?',(raw,state,invite,p))
-            else:p=q('INSERT INTO projects(owner,terms,state,invite,created) VALUES(?,?,?,?,?)',(u,raw,state,invite,now())).lastrowid
-            result['p']=p
-            if invite and state=='Published':
-                ids.add(invite)
-                notify(q,[invite],None,'Private invitation • '+t['title'])
-        elif action in ('save','cancel','discuss'):
-            a=project(q,u,p)
-            if action=='save':
-                if not q('DELETE FROM saved WHERE u=? AND p=?',(u,p)).rowcount:q('INSERT INTO saved VALUES(?,?)',(u,p))
-            elif action=='cancel':
-                check(a['owner']==u and a['state'] in ('Draft','Published'))
-                q("UPDATE projects SET state='Cancelled' WHERE id=?",(p,))
-                q("UPDATE versions SET status='Cancelled' WHERE status='Pending' AND r IN (SELECT id FROM rooms WHERE p=?)",(p,))
-                q("UPDATE rooms SET status='Cancelled' WHERE p=?",(p,))
-                for item in q('SELECT id,c FROM rooms WHERE p=?',(p,)).fetchall():
-                    ids.add(item['c'])
-                    notify(q,[item['c']],item['id'],'Project cancelled')
-            else:
-                check(a['owner']!=u and a['state']=='Published' and not blocked(q,u,a['owner']))
-                require(json.loads(a['terms'])['deadline']>=date.today().isoformat(),'Expired')
-                q('INSERT OR IGNORE INTO rooms(p,c) VALUES(?,?)',(p,u))
-                r=q('SELECT id FROM rooms WHERE p=? AND c=?',(p,u)).fetchone()['id']
-                ids.add(a['owner'])
-                result['r']=r
+        if f["r"]:
+            room(q, u, f["r"])
         else:
-            a=room(q,u,r)
-            p=a['p']
-            ids=parties(a)
-            other=next(iter(ids-{u}))
-            owner=u==a['owner']
-            i=d.get('id')
-            if action not in ('read','archive','dispute','review') and not a['v']:check(not blocked(q,u,other),'Conversation blocked')
-            event=None
-            if action in ('read','archive'):
-                q('INSERT OR IGNORE INTO receipts(r,u,last) VALUES(?,?,0)',(r,u))
-                if action=='archive':q('UPDATE receipts SET archived=1-archived WHERE r=? AND u=?',(r,u))
-                else:q('UPDATE receipts SET last=max(last,?) WHERE r=? AND u=?',(i or 0,r,u))
-            elif action=='message':
-                check(not blocked(q,u,other))
-                reply=d.get('reply')
-                if reply:check(q('SELECT 1 FROM messages WHERE id=? AND r=?',(reply,r)).fetchone())
-                q('INSERT INTO messages(r,u,body,created,reply) VALUES(?,?,?,?,?)',(r,u,field(d,'body'),now(),reply))
-                q('UPDATE receipts SET archived=0 WHERE r=?',(r,))
-                notify(q,[other],r,'New message • '+me['name'])
-            elif action in ('edit','delete','pin','react'):
-                m=q('SELECT * FROM messages WHERE r=? AND id=?',(r,i)).fetchone()
-                check(m and m['body'] and not blocked(q,u,other))
-                if action=='pin':q('UPDATE messages SET pin=1-pin WHERE id=?',(i,))
-                elif action=='react':
-                    if not q('DELETE FROM reactions WHERE m=? AND u=?',(i,u)).rowcount:q('INSERT INTO reactions VALUES(?,?,?)',(i,u,'👍'))
-                else:
-                    check(m['u']==u)
-                    q('UPDATE messages SET body=?,edited=1 WHERE id=?',(field(d,'body') if action=='edit' else '',i))
-            elif action in ('offer','approve','withdraw','reject'):
-                check(a['state']=='Published' or (a['v'] and a['state'] in ('In progress','Revision requested')),'Terms are locked')
-                last=q('SELECT * FROM versions WHERE r=? ORDER BY id DESC LIMIT 1',(r,)).fetchone()
-                check(d.get('v')==(last and last['id']),'Terms changed. Refresh and review.',409)
-                if action=='offer':
-                    check(not owner or last or a['v'])
-                    raw=terms(d.get('terms'))
-                    orig=json.loads(a['terms'])
-                    if not a['v']:
-                        require(orig['deadline']>=date.today().isoformat(),'Expired')
-                        if orig.get('pricing')=='Fixed':require(all(orig[k]==d['terms'][k] for k in ('budget','currency')),'Fixed budget')
-                    q("UPDATE versions SET status='Superseded' WHERE r=? AND status='Pending'",(r,))
-                    v=q("INSERT INTO versions(r,author,terms,created,status) VALUES(?,?,?,?,'Pending')",(r,u,raw,now())).lastrowid
-                    event='New offer #'+str(v)
-                    status='Pending'
-                else:
-                    check(last and last['status']=='Pending')
-                    v=last['id']
-                    if action=='approve':
-                        terms(json.loads(last['terms']))
-                        if not a['v']:require(json.loads(a['terms'])['deadline']>=date.today().isoformat(),'Expired')
-                        check(q('INSERT OR IGNORE INTO approvals VALUES(?,?,?,?)',(v,u,now(),me['name'])).rowcount,'Already approved',409)
-                        status='Pending'
-                        event=me['name']+' approved #'+str(v)
-                        if q('SELECT count(*) n FROM approvals WHERE v=?',(v,)).fetchone()['n']==2:
-                            t=json.loads(last['terms'])
-                            if a['v']:
-                                old=json.loads(q('SELECT terms FROM versions WHERE id=?',(a['v'],)).fetchone()['terms'])
-                                require(t['currency']==old['currency'] and int(t['budget'])>=total(q,r),'Check currency and committed funds')
-                                q('UPDATE spaces SET v=? WHERE r=?',(v,r))
-                            else:
-                                check(q("UPDATE projects SET state='In progress' WHERE id=? AND state='Published'",(p,)).rowcount)
-                                q('INSERT INTO spaces VALUES(?,?,?)',(p,r,v))
-                                for b in q('SELECT id,c FROM rooms WHERE p=? AND id!=?',(p,r)).fetchall():
-                                    ids.add(b['c'])
-                                    notify(q,[b['c']],b['id'],'Another proposal selected')
-                                    q("UPDATE rooms SET status='Closed' WHERE id=?",(b['id'],))
-                                    q("UPDATE versions SET status='Closed' WHERE r=? AND status='Pending'",(b['id'],))
-                            status='Agreed'
-                            event='Agreement confirmed #'+str(v)
-                    else:
-                        check((last['author']==u)==(action=='withdraw'))
-                        status='Withdrawn' if action=='withdraw' else 'Rejected'
-                        event=status+' #'+str(v)
-                    q('UPDATE versions SET status=? WHERE id=?',(status,v))
-                q('UPDATE rooms SET status=? WHERE id=?',('Agreed' if a['v'] and status!='Pending' else status,r))
+            project(q, u, f["p"])
+        return Response(
+            f["content"],
+            media_type="application/octet-stream",
+            headers={
+                "Content-Disposition": "attachment; filename*=UTF-8''"
+                + quote(f["name"])
+            },
+        )
+
+
+def notify(q, ids, r, body):
+    for i in ids:
+        q("INSERT INTO events(r,u,body,created) VALUES(?,?,?,?)", (r, i, body, now()))
+
+
+@app.post("/do/{action}")
+async def execute(action: str, d: dict, req: Request):
+    with db() as q:
+        me = user(q, req)
+        u = me["id"]
+        throttle(str(u) + "act", 180)
+        ids = {u}
+        p, r = d.get("p"), d.get("r")
+        require(
+            all(
+                i is None or (type(i) == int and 0 <= i < 2**63)
+                for i in [p, r, d.get("id"), d.get("v"), d.get("reply")]
+            )
+        )
+        result = {}
+        if action == "profile":
+            profile = d.get("profile", {})
+            require(
+                isinstance(profile, dict)
+                and all(isinstance(x, str) and len(x) < 2000 for x in profile.values())
+            )
+            q(
+                "UPDATE users SET name=?,profile=? WHERE id=?",
+                (field(d, "name", 60), json.dumps(profile), u),
+            )
+        elif action == "seen":
+            q("UPDATE events SET seen=1 WHERE u=?", (u,))
+        elif action in ("block", "report"):
+            target = number(d.get("id"))
+            check(
+                target != u
+                and q("SELECT 1 FROM users WHERE id=?", (target,)).fetchone()
+            )
+            if action == "block":
+                if not q("DELETE FROM blocks WHERE u=? AND b=?", (u, target)).rowcount:
+                    q("INSERT INTO blocks VALUES(?,?)", (u, target))
             else:
-                check(a['v'])
-                state=a['state']
-                active=state in ('In progress','Revision requested')
-                if action=='task':
+                q(
+                    "INSERT INTO reports(u,target,body,status) VALUES(?,?,?,'Open')",
+                    (u, target, field(d, "body")),
+                )
+        elif action in ("suspend", "commission", "resolve", "badge"):
+            check(me["admin"])
+            i = d.get("id")
+            if action == "commission":
+                require(i is not None and 0 <= i <= 30)
+                q("UPDATE config SET commission=?", (i,))
+            elif action == "resolve":
+                report = q(
+                    "SELECT * FROM reports WHERE id=? AND status='Open'", (i,)
+                ).fetchone()
+                check(report)
+                reason = field(d, "body")
+                q("UPDATE reports SET status=? WHERE id=?", ("Resolved • " + reason, i))
+                if report["r"]:
+                    r = report["r"]
+                    a = room(q, report["u"], r)
+                    ids = parties(a)
+                    q(
+                        "UPDATE projects SET state='In progress' WHERE id=? AND state='Disputed'",
+                        (a["p"],),
+                    )
+                    notify(q, ids, r, "Resolution • " + reason)
+            elif action == "badge":
+                q("UPDATE users SET verified=1-verified WHERE id=?", (i,))
+            else:
+                check(u != i)
+                q("UPDATE users SET suspended=1-suspended WHERE id=?", (i,))
+                q("DELETE FROM sessions WHERE u=?", (i,))
+        elif action in ("draft", "publish"):
+            t = d.get("terms")
+            require(isinstance(t, dict))
+            if action == "draft":
+                field(t, "title", 120)
+                require(all(isinstance(x, str) for x in t.values()))
+                raw = json.dumps(t)
+            else:
+                raw = terms(t)
+            invite = number(d["invite"]) if d.get("invite") else None
+            if invite:
+                require(
+                    invite != u
+                    and q(
+                        "SELECT 1 FROM users WHERE id=? AND suspended=0", (invite,)
+                    ).fetchone(),
+                    "Choose another member",
+                )
+            state = "Draft" if action == "draft" else "Published"
+            if p:
+                a = project(q, u, p)
+                check(
+                    a["owner"] == u
+                    and a["state"] in ("Draft", "Published")
+                    and not q("SELECT 1 FROM rooms WHERE p=?", (p,)).fetchone(),
+                    "Listing locked after first discussion",
+                )
+                q(
+                    "UPDATE projects SET terms=?,state=?,invite=? WHERE id=?",
+                    (raw, state, invite, p),
+                )
+            else:
+                p = q(
+                    "INSERT INTO projects(owner,terms,state,invite,created) VALUES(?,?,?,?,?)",
+                    (u, raw, state, invite, now()),
+                ).lastrowid
+            result["p"] = p
+            if invite and state == "Published":
+                ids.add(invite)
+                notify(q, [invite], None, "Private invitation • " + t["title"])
+        elif action in ("save", "cancel", "discuss"):
+            a = project(q, u, p)
+            if action == "save":
+                if not q("DELETE FROM saved WHERE u=? AND p=?", (u, p)).rowcount:
+                    q("INSERT INTO saved VALUES(?,?)", (u, p))
+            elif action == "cancel":
+                check(a["owner"] == u and a["state"] in ("Draft", "Published"))
+                if a["state"] == "Draft":
+                    q("DELETE FROM files WHERE p=?", (p,))
+                    q("DELETE FROM saved WHERE p=?", (p,))
+                    q("DELETE FROM projects WHERE id=?", (p,))
+                else:
+                    q("UPDATE projects SET state='Cancelled' WHERE id=?", (p,))
+                q(
+                    "UPDATE versions SET status='Cancelled' WHERE status='Pending' AND r IN (SELECT id FROM rooms WHERE p=?)",
+                    (p,),
+                )
+                q("UPDATE rooms SET status='Cancelled' WHERE p=?", (p,))
+                for item in q("SELECT id,c FROM rooms WHERE p=?", (p,)).fetchall():
+                    ids.add(item["c"])
+                    notify(q, [item["c"]], item["id"], "Project cancelled")
+            else:
+                check(
+                    a["owner"] != u
+                    and a["state"] == "Published"
+                    and not blocked(q, u, a["owner"])
+                )
+                require(
+                    json.loads(a["terms"])["deadline"] >= date.today().isoformat(),
+                    "Expired",
+                )
+                q("INSERT OR IGNORE INTO rooms(p,c) VALUES(?,?)", (p, u))
+                r = q("SELECT id FROM rooms WHERE p=? AND c=?", (p, u)).fetchone()["id"]
+                ids.add(a["owner"])
+                result["r"] = r
+        else:
+            a = room(q, u, r)
+            p = a["p"]
+            ids = parties(a)
+            other = next(iter(ids - {u}))
+            owner = u == a["owner"]
+            i = d.get("id")
+            if action not in ("read", "archive", "dispute", "review") and not a["v"]:
+                check(not blocked(q, u, other), "Conversation blocked")
+            event = None
+            if action in ("read", "archive"):
+                q("INSERT OR IGNORE INTO receipts(r,u,last) VALUES(?,?,0)", (r, u))
+                if action == "archive":
+                    q(
+                        "UPDATE receipts SET archived=1-archived WHERE r=? AND u=?",
+                        (r, u),
+                    )
+                else:
+                    q(
+                        "UPDATE receipts SET last=max(last,?) WHERE r=? AND u=?",
+                        (i or 0, r, u),
+                    )
+            elif action == "message":
+                check(not blocked(q, u, other))
+                reply = d.get("reply")
+                if reply is not None:
+                    check(
+                        q(
+                            "SELECT 1 FROM messages WHERE id=? AND r=?", (reply, r)
+                        ).fetchone()
+                    )
+                q(
+                    "INSERT INTO messages(r,u,body,created,reply) VALUES(?,?,?,?,?)",
+                    (r, u, field(d, "body"), now(), reply),
+                )
+                q("UPDATE receipts SET archived=0 WHERE r=?", (r,))
+                notify(q, [other], r, "New message • " + me["name"])
+            elif action in ("edit", "delete", "pin", "react"):
+                m = q("SELECT * FROM messages WHERE r=? AND id=?", (r, i)).fetchone()
+                check(m and m["body"] and not blocked(q, u, other))
+                if action == "pin":
+                    q("UPDATE messages SET pin=1-pin WHERE id=?", (i,))
+                elif action == "react":
+                    if not q(
+                        "DELETE FROM reactions WHERE m=? AND u=?", (i, u)
+                    ).rowcount:
+                        q("INSERT INTO reactions VALUES(?,?,?)", (i, u, "👍"))
+                else:
+                    check(m["u"] == u)
+                    q(
+                        "UPDATE messages SET body=?,edited=1 WHERE id=?",
+                        (field(d, "body") if action == "edit" else "", i),
+                    )
+            elif action in ("offer", "approve", "withdraw", "reject"):
+                check(
+                    a["state"] == "Published"
+                    or (a["v"] and a["state"] in ("In progress", "Revision requested")),
+                    "Terms are locked",
+                )
+                last = q(
+                    "SELECT * FROM versions WHERE r=? ORDER BY id DESC LIMIT 1", (r,)
+                ).fetchone()
+                check(
+                    d.get("v") == (last and last["id"]),
+                    "Terms changed. Refresh and review.",
+                    409,
+                )
+                if action == "offer":
+                    check(not owner or last or a["v"])
+                    raw = terms(d.get("terms"))
+                    orig = json.loads(a["terms"])
+                    if not a["v"]:
+                        require(orig["deadline"] >= date.today().isoformat(), "Expired")
+                        if orig.get("pricing") == "Fixed":
+                            require(
+                                all(
+                                    orig[k] == d["terms"][k]
+                                    for k in ("budget", "currency")
+                                ),
+                                "Fixed budget",
+                            )
+                    q(
+                        "UPDATE versions SET status='Superseded' WHERE r=? AND status='Pending'",
+                        (r,),
+                    )
+                    v = q(
+                        "INSERT INTO versions(r,author,terms,created,status) VALUES(?,?,?,?,'Pending')",
+                        (r, u, raw, now()),
+                    ).lastrowid
+                    event = "New offer #" + str(v)
+                    status = "Pending"
+                else:
+                    check(last and last["status"] == "Pending")
+                    v = last["id"]
+                    if action == "approve":
+                        terms(json.loads(last["terms"]))
+                        if not a["v"]:
+                            require(
+                                json.loads(a["terms"])["deadline"]
+                                >= date.today().isoformat(),
+                                "Expired",
+                            )
+                        check(
+                            q(
+                                "INSERT OR IGNORE INTO approvals VALUES(?,?,?,?)",
+                                (v, u, now(), me["name"]),
+                            ).rowcount,
+                            "Already approved",
+                            409,
+                        )
+                        status = "Pending"
+                        event = me["name"] + " approved #" + str(v)
+                        if (
+                            q(
+                                "SELECT count(*) n FROM approvals WHERE v=?", (v,)
+                            ).fetchone()["n"]
+                            == 2
+                        ):
+                            t = json.loads(last["terms"])
+                            if a["v"]:
+                                old = json.loads(
+                                    q(
+                                        "SELECT terms FROM versions WHERE id=?",
+                                        (a["v"],),
+                                    ).fetchone()["terms"]
+                                )
+                                require(
+                                    t["currency"] == old["currency"]
+                                    and int(t["budget"]) >= total(q, r),
+                                    "Check currency and committed funds",
+                                )
+                                q("UPDATE spaces SET v=? WHERE r=?", (v, r))
+                            else:
+                                check(
+                                    q(
+                                        "UPDATE projects SET state='In progress' WHERE id=? AND state='Published'",
+                                        (p,),
+                                    ).rowcount
+                                )
+                                q("INSERT INTO spaces VALUES(?,?,?)", (p, r, v))
+                                for b in q(
+                                    "SELECT id,c FROM rooms WHERE p=? AND id!=?", (p, r)
+                                ).fetchall():
+                                    ids.add(b["c"])
+                                    notify(
+                                        q,
+                                        [b["c"]],
+                                        b["id"],
+                                        "Another proposal selected",
+                                    )
+                                    q(
+                                        "UPDATE rooms SET status='Closed' WHERE id=?",
+                                        (b["id"],),
+                                    )
+                                    q(
+                                        "UPDATE versions SET status='Closed' WHERE r=? AND status='Pending'",
+                                        (b["id"],),
+                                    )
+                            status = "Agreed"
+                            event = "Agreement confirmed #" + str(v)
+                    else:
+                        check((last["author"] == u) == (action == "withdraw"))
+                        status = "Withdrawn" if action == "withdraw" else "Rejected"
+                        event = status + " #" + str(v)
+                    q("UPDATE versions SET status=? WHERE id=?", (status, v))
+                q(
+                    "UPDATE rooms SET status=? WHERE id=?",
+                    ("Agreed" if a["v"] and status != "Pending" else status, r),
+                )
+            else:
+                check(a["v"])
+                state = a["state"]
+                active = state in ("In progress", "Revision requested")
+                if action == "task":
                     check(active)
-                    q("INSERT INTO tasks(r,body,due,status) VALUES(?,?,?,'To do')",(r,field(d,'body'),str(d.get('due') or '')[:10]))
-                    event='Task added'
-                elif action=='move':
-                    check(active and d.get('status') in ('To do','Doing','Done'))
-                    check(q('UPDATE tasks SET status=? WHERE r=? AND id=?',(d['status'],r,i)).rowcount)
-                    event='Task moved to '+d['status']
-                elif action in ('submit','revise','complete','close','dispute'):
-                    new,allowed={'submit':('Submitted',active and not owner and a['status']!='Pending'),'revise':('Revision requested',owner and state=='Submitted'),'complete':('Completed',owner and state=='Submitted'),'close':('Closed',owner and state=='Completed'),'dispute':('Disputed',active or state=='Submitted')}[action]
+                    q(
+                        "INSERT INTO tasks(r,body,due,status) VALUES(?,?,?,'To do')",
+                        (r, field(d, "body"), str(d.get("due") or "")[:10]),
+                    )
+                    event = "Task added"
+                elif action == "move":
+                    check(active and d.get("status") in ("To do", "Doing", "Done"))
+                    check(
+                        q(
+                            "UPDATE tasks SET status=? WHERE r=? AND id=?",
+                            (d["status"], r, i),
+                        ).rowcount
+                    )
+                    event = "Task moved to " + d["status"]
+                elif action in ("submit", "revise", "complete", "close", "dispute"):
+                    new, allowed = {
+                        "submit": (
+                            "Submitted",
+                            active and not owner and a["status"] != "Pending",
+                        ),
+                        "revise": (
+                            "Revision requested",
+                            owner and state == "Submitted",
+                        ),
+                        "complete": ("Completed", owner and state == "Submitted"),
+                        "close": ("Closed", owner and state == "Completed"),
+                        "dispute": ("Disputed", active or state == "Submitted"),
+                    }[action]
                     check(allowed)
-                    event=new
-                    if action in ('submit','revise','dispute'):
-                        event+=' • '+field(d,'body')
-                        if action=='dispute':q("INSERT INTO reports(u,target,r,body,status) VALUES(?,?,?,?,'Open')",(u,other,r,d['body']))
-                    q('UPDATE projects SET state=? WHERE id=?',(new,p))
-                elif action=='review':
-                    check(state in ('Completed','Closed'))
-                    scores=d.get('scores')
-                    require(isinstance(scores,list) and len(scores)==7)
-                    require(q('INSERT OR IGNORE INTO reviews VALUES(?,?,?,?,?)',(r,u,other,json.dumps([number(n,5) for n in scores]),field(d,'body'))).rowcount,'Already reviewed')
-                    event='Review posted'
-                elif action=='request':
-                    check(not owner and state not in ('Closed','Disputed'))
-                    amount=number(d.get('amount'))
-                    cap=int(json.loads(q('SELECT terms FROM versions WHERE id=?',(a['v'],)).fetchone()['terms'])['budget'])
-                    require(amount+total(q,r)<=cap,'Exceeds remaining budget')
-                    rate=q('SELECT commission FROM config').fetchone()['commission']
-                    q("INSERT INTO payments(r,v,label,amount,fee,state,created) VALUES(?,?,?,?,?,'Requested',?)",(r,a['v'],field(d,'label'),amount,amount*rate//100,now()))
-                    event='Demo payment requested'
-                elif action in ('pay','refund','return'):
-                    old,new,who={'pay':('Requested','Paid',True),'refund':('Paid','Refund requested',True),'return':('Refund requested','Refunded',False)}[action]
-                    check(owner==who and state!='Disputed' and q('UPDATE payments SET state=? WHERE id=? AND r=? AND state=?',(new,i,r,old)).rowcount)
-                    event='Demo transaction #'+str(i)+' • '+new
-                else:require(False)
-            if event:notify(q,parties(a),r,event)
-        if action not in ('read','seen'):q('INSERT INTO audit(u,action,ref,created) VALUES(?,?,?,?)',(u,action,r or p or d.get('id'),now()))
+                    event = new
+                    if action in ("submit", "revise", "dispute"):
+                        event += " • " + field(d, "body")
+                        if action == "dispute":
+                            q(
+                                "INSERT INTO reports(u,target,r,body,status) VALUES(?,?,?,?,'Open')",
+                                (u, other, r, d["body"]),
+                            )
+                    q("UPDATE projects SET state=? WHERE id=?", (new, p))
+                elif action == "review":
+                    check(state in ("Completed", "Closed"))
+                    scores = d.get("scores")
+                    require(isinstance(scores, list) and len(scores) == 7)
+                    require(
+                        q(
+                            "INSERT OR IGNORE INTO reviews VALUES(?,?,?,?,?)",
+                            (
+                                r,
+                                u,
+                                other,
+                                json.dumps([number(n, 5) for n in scores]),
+                                field(d, "body"),
+                            ),
+                        ).rowcount,
+                        "Already reviewed",
+                    )
+                    event = "Review posted"
+                elif action == "request":
+                    check(not owner and state not in ("Closed", "Disputed"))
+                    amount = number(d.get("amount"))
+                    cap = int(
+                        json.loads(
+                            q(
+                                "SELECT terms FROM versions WHERE id=?", (a["v"],)
+                            ).fetchone()["terms"]
+                        )["budget"]
+                    )
+                    require(amount + total(q, r) <= cap, "Exceeds remaining budget")
+                    rate = q("SELECT commission FROM config").fetchone()["commission"]
+                    q(
+                        "INSERT INTO payments(r,v,label,amount,fee,state,created) VALUES(?,?,?,?,?,'Requested',?)",
+                        (
+                            r,
+                            a["v"],
+                            field(d, "label"),
+                            amount,
+                            amount * rate // 100,
+                            now(),
+                        ),
+                    )
+                    event = "Demo payment requested"
+                elif action in ("pay", "refund", "return"):
+                    old, new, who = {
+                        "pay": ("Requested", "Paid", True),
+                        "refund": ("Paid", "Refund requested", True),
+                        "return": ("Refund requested", "Refunded", False),
+                    }[action]
+                    check(
+                        owner == who
+                        and state != "Disputed"
+                        and q(
+                            "UPDATE payments SET state=? WHERE id=? AND r=? AND state=?",
+                            (new, i, r, old),
+                        ).rowcount
+                    )
+                    event = "Demo transaction #" + str(i) + " • " + new
+                else:
+                    require(False)
+            if event:
+                notify(q, parties(a), r, event)
+        if action not in ("read", "seen"):
+            q(
+                "INSERT INTO audit(u,action,ref,created) VALUES(?,?,?,?)",
+                (u, action, r or p or d.get("id"), now()),
+            )
     await signal(ids)
     return result
-def total(q,r):
-    return q("SELECT coalesce(sum(amount),0) n FROM payments WHERE r=? AND state!='Refunded'",(r,)).fetchone()['n']
-@app.get('/pdf/{kind}/{i}')
-def pdf(kind:str,i:int,req:Request):
+
+
+def total(q, r):
+    return q(
+        "SELECT coalesce(sum(amount),0) n FROM payments WHERE r=? AND state!='Refunded'",
+        (r,),
+    ).fetchone()["n"]
+
+
+@app.get("/pdf/{kind}/{i}")
+def pdf(kind: str, i: int, req: Request):
     with db() as q:
-        u=user(q,req)['id']
-        pay=None
-        if kind=='invoice':
-            pay=q('SELECT * FROM payments WHERE id=?',(i,)).fetchone()
+        u = user(q, req)["id"]
+        pay = None
+        if kind == "invoice":
+            pay = q("SELECT * FROM payments WHERE id=?", (i,)).fetchone()
             check(pay)
-        v=q("SELECT * FROM versions WHERE id=? AND status='Agreed'",(pay['v'] if pay else i,)).fetchone()
+        v = q(
+            "SELECT * FROM versions WHERE id=? AND status='Agreed'",
+            (pay["v"] if pay else i,),
+        ).fetchone()
         check(v)
-        a=room(q,u,v['r'])
-        lines=['CAMPUSLY    /    '+('DEMO INVOICE '+str(i) if pay else 'PROJECT AGREEMENT'),'Agreement CA-'+str(v['id'])+'    |    Room '+str(a['id'])]
-        for row in q('SELECT * FROM approvals WHERE v=?',(v['id'],)):
-            lines.append(('Creator' if row['u']==a['owner'] else 'Contributor')+' #'+str(row['u'])+' '+row['name']+' approved '+time.strftime('%Y-%m-%d %H:%M:%S UTC',time.gmtime(row['stamp'])))
-        t=json.loads(v['terms'])
-        if pay:lines += [pay['label'],t['currency']+' '+str(pay['amount']), 'Fee '+str(pay['fee']),pay['state'],'Simulation only. No funds transferred.']
-        else:lines += [k.upper()+'   '+value for k,value in t.items() if value]
-        buf=io.BytesIO()
-        c=Canvas(buf,pagesize=(595,842))
-        y=785
+        a = room(q, u, v["r"])
+        lines = [
+            "CAMPUSLY    /    "
+            + ("DEMO INVOICE " + str(i) if pay else "PROJECT AGREEMENT"),
+            "Agreement CA-" + str(v["id"]) + "    |    Room " + str(a["id"]),
+        ]
+        for row in q("SELECT * FROM approvals WHERE v=?", (v["id"],)):
+            lines.append(
+                ("Creator" if row["u"] == a["owner"] else "Contributor")
+                + " #"
+                + str(row["u"])
+                + " "
+                + row["name"]
+                + " approved "
+                + time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(row["stamp"]))
+            )
+        t = json.loads(v["terms"])
+        if pay:
+            lines += [
+                pay["label"],
+                t["currency"] + " " + str(pay["amount"]),
+                "Fee " + str(pay["fee"]),
+                pay["state"],
+                "Simulation only. No funds transferred.",
+            ]
+        else:
+            lines += [k.upper() + "   " + value for k, value in t.items() if value]
+        buf = io.BytesIO()
+        c = Canvas(buf, pagesize=(595, 842))
+        y = 785
         for line in lines:
-            for chunk in wrap(line,70):
-                if y<55:c.showPage();y=785
-                c.setFont('Courier',10)
-                c.drawString(40,y,chunk)
-                y-=15
-            y-=7
+            for chunk in wrap(line, 70):
+                if y < 55:
+                    c.showPage()
+                    y = 785
+                c.setFont("Courier", 10)
+                c.drawString(40, y, chunk)
+                y -= 15
+            y -= 7
         c.save()
-        return Response(buf.getvalue(),media_type='application/pdf',headers={'Content-Disposition':f'attachment; filename=Campusly-{kind}-{i}.pdf'})
-app.mount('/',StaticFiles(directory='web',html=True))
+        return Response(
+            buf.getvalue(),
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f"attachment; filename=Campusly-{kind}-{i}.pdf"
+            },
+        )
+
+
+import identity
+
+
+@app.get("/options")
+def options():
+    return {"google": identity.ready()}
+
+
+@app.get("/google")
+def google_start(req: Request):
+    throttle(req.client.host + "oauth", 20)
+    return identity.begin(origin, db, now, digest)
+
+
+@app.get("/google/callback")
+def google_return(req: Request, code: str, state: str):
+    return identity.finish(req, code, state, origin, db, now, digest)
+
+
+def group(q, u, r):
+    record = q(
+        "SELECT projects.owner,rooms.c,projects.state FROM spaces JOIN rooms ON rooms.id=spaces.r JOIN projects ON projects.id=spaces.p WHERE spaces.r=?",
+        (r,),
+    ).fetchone()
+    check(record)
+    members = parties(record) | {
+        row["u"] for row in q("SELECT u FROM team WHERE r=?", (r,))
+    }
+    check(u in members)
+    return record, members
+
+
+@app.get("/team/{r}")
+def group_detail(req: Request, r: int):
+    with db() as q:
+        u = user(q, req)["id"]
+        a, ids = group(q, u, r)
+        return dict(
+            members=sorted(ids),
+            creator=a["owner"],
+            contributor=a["c"],
+            messages=q(
+                "SELECT * FROM team_messages WHERE r=? ORDER BY id DESC LIMIT 250", (r,)
+            ).fetchall()[::-1],
+        )
+
+
+@app.post("/team/{r}/{action}")
+async def group_action(req: Request, r: int, action: str, d: dict):
+    with db() as q:
+        u = user(q, req)["id"]
+        throttle("group" + str(u), 60)
+        a, ids = group(q, u, r)
+        check(a["state"] not in ("Disputed", "Closed"))
+        if action == "send":
+            check(not any(blocked(q, u, b) for b in ids))
+            q(
+                "INSERT INTO team_messages(r,u,body,created) VALUES(?,?,?,?)",
+                (r, u, field(d, "body"), now()),
+            )
+        else:
+            target = number(d.get("id"))
+            check(target not in parties(a))
+            if action == "add":
+                check(
+                    a["owner"] == u and target not in ids and not blocked(q, u, target)
+                )
+                check(
+                    q(
+                        "SELECT 1 FROM users WHERE id=? AND suspended=0", (target,)
+                    ).fetchone()
+                )
+                q("INSERT INTO team VALUES(?,?)", (r, target))
+                ids.add(target)
+            else:
+                check(
+                    action == "remove"
+                    and target in ids
+                    and (u == target or u == a["owner"])
+                )
+                q("DELETE FROM team WHERE r=? AND u=?", (r, target))
+            q(
+                "INSERT INTO audit(u,action,ref,created) VALUES(?,?,?,?)",
+                (u, "team " + action, r, now()),
+            )
+    await signal(ids)
+    return {}
+
+
+app.mount("/", StaticFiles(directory="web", html=True))

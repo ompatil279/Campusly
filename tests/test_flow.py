@@ -1,0 +1,169 @@
+import unittest, os, tempfile
+from fastapi.testclient import TestClient
+from unittest.mock import patch
+
+
+class Flow(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        env = patch.dict(os.environ, DATABASE=tmp.name + "/test.db")
+        env.start()
+        self.addCleanup(env.stop)
+        import server
+
+        self.s = server
+        server.limits.clear()
+        with server.db() as q:
+            with open("001.sql") as f:
+                q("SELECT 1").connection.executescript(f.read())
+        self.a, self.b, self.c = [
+            TestClient(server.app, headers={"X-Pact": "1"}) for _ in range(3)
+        ]
+        for i, x in enumerate([self.a, self.b, self.c]):
+            self.assertEqual(
+                x.post(
+                    "/auth/register",
+                    json=dict(
+                        name="User " + str(i),
+                        email=str(i) + "@example.test",
+                        password="testing password",
+                    ),
+                ).status_code,
+                200,
+            )
+        self.t = dict(
+            title="Map",
+            description="Campus routes",
+            category="Web",
+            deliverables="App",
+            scope="Navigation",
+            deadline="2099-01-01",
+            budget="5000",
+            currency="INR",
+            milestones="Delivery",
+            ip="Shared",
+            revisions="2",
+            cancellation="Mutual",
+        )
+
+    def post(self, x, n, expected=200, **data):
+        r = x.post("/do/" + n, json=data)
+        self.assertEqual(r.status_code, expected, (n, r.text))
+        return r.json()
+
+    def test_boundaries(self):
+        a, b, c = self.a, self.b, self.c
+        self.assertEqual(
+            a.post(
+                "/do/profile", headers={"origin": "https://wrong.example"}, json={}
+            ).status_code,
+            403,
+        )
+        self.post(b, "suspend", 403, id=1)
+        p = self.post(a, "draft", terms=self.t)["p"]
+        self.assertFalse(b.get("/state").json()["projects"])
+        self.post(a, "publish", p=p, terms=self.t, invite=2)
+        self.post(c, "discuss", 403, p=p)
+        self.post(a, "block", id=2)
+        self.post(b, "discuss", 403, p=p)
+        self.assertEqual(c.get("/refs/1").status_code, 403)
+        self.assertEqual(b.post("/auth/logout", json={}).status_code, 200)
+        self.assertEqual(b.get("/state").status_code, 401)
+
+    def test_negotiation(self):
+        a, b, c = self.a, self.b, self.c
+        p = self.post(a, "publish", terms=self.t)["p"]
+        r = self.post(b, "discuss", p=p)["r"]
+        self.post(c, "discuss", p=p)
+        self.post(b, "message", r=r, body="hello")
+        self.assertEqual(a.get("/state").json()["rooms"][-1]["unread"], 1)
+        self.assertEqual(c.get("/room/1").status_code, 403)
+        self.assertEqual(
+            b.post(
+                "/file/room/1", files={"file": ("sample.txt", b"private")}
+            ).status_code,
+            200,
+        )
+        self.assertEqual(a.get("/download/1").content, b"private")
+        self.assertEqual(c.get("/download/1").status_code, 403)
+        self.post(b, "offer", r=r, terms=self.t)
+        self.post(a, "approve", r=r, v=1)
+        self.post(a, "approve", 409, r=r, v=1)
+        self.post(b, "offer", r=r, v=1, terms={**self.t, "budget": "5500"})
+        self.post(a, "approve", 409, r=r, v=1)
+        self.post(b, "approve", r=r, v=2)
+        self.post(b, "task", 403, r=r, body="early")
+        self.post(a, "approve", r=r, v=2)
+        self.assertEqual(c.get("/state").json()["rooms"][0]["status"], "Closed")
+        self.assertEqual(c.get("/pdf/agreement/2").status_code, 403)
+        self.assertTrue(a.get("/pdf/agreement/2").content.startswith(b"%PDF"))
+        self.assertEqual(c.get("/team/1").status_code, 403)
+        self.assertEqual(b.post("/team/1/add", json={"id": 3}).status_code, 403)
+        self.assertEqual(a.post("/team/1/add", json={"id": 3}).status_code, 200)
+        self.assertEqual(
+            c.post("/team/1/send", json={"body": "group only"}).status_code, 200
+        )
+        self.assertEqual(a.get("/team/1").json()["messages"][0]["body"], "group only")
+        self.assertEqual(c.get("/room/1").status_code, 403)
+        self.assertEqual(c.get("/download/1").status_code, 403)
+        self.assertEqual(a.post("/team/1/remove", json={"id": 3}).status_code, 200)
+        self.assertEqual(c.get("/team/1").status_code, 403)
+        self.post(a, "task", r=r, body="Design")
+        self.post(b, "move", r=r, id=1, status="Done")
+        self.post(b, "request", 422, r=r, amount=5501, label="Too high")
+        self.post(b, "request", r=r, amount=5000, label="Design")
+        self.post(b, "pay", 403, r=r, id=1)
+        self.post(a, "pay", r=r, id=1)
+        self.post(a, "pay", 403, r=r, id=1)
+        self.assertTrue(b.get("/pdf/invoice/1").content.startswith(b"%PDF"))
+        self.post(a, "refund", r=r, id=1)
+        self.post(b, "return", r=r, id=1)
+        self.post(b, "submit", r=r, body="v1")
+        self.post(a, "revise", r=r, body="More detail")
+        self.post(b, "submit", r=r, body="v2")
+        self.post(a, "complete", r=r)
+        self.post(b, "review", r=r, scores=[5] * 7, body="Good")
+        self.post(a, "close", r=r)
+        self.assertEqual(b.get("/state").json()["projects"][0]["state"], "Closed")
+
+    def test_terms(self):
+        from fastapi import HTTPException
+
+        for value in ["0", "-1", "1.1", "NaN", "100000001"]:
+            with self.assertRaises(HTTPException):
+                self.s.terms({**self.t, "budget": value})
+
+    def test_dispute(self):
+        a, b, c = self.a, self.b, self.c
+        with self.s.db() as q:
+            q("UPDATE users SET admin=1 WHERE id=3")
+        self.assertEqual(c.get("/state").json()["admin"]["count"], 0)
+        self.post(c, "commission", id=5)
+        p = self.post(a, "publish", terms=self.t)["p"]
+        r = self.post(b, "discuss", p=p)["r"]
+        self.post(b, "offer", r=r, terms=self.t)
+        self.post(a, "approve", r=r, v=1)
+        self.post(b, "approve", r=r, v=1)
+        self.post(a, "dispute", r=r, body="Delivery")
+        self.post(b, "request", 403, r=r, amount=100, label="Blocked")
+        self.post(c, "resolve", id=1, body="Resume")
+        self.post(b, "request", r=r, amount=100, label="Allowed")
+        self.assertEqual(a.get("/state").json()["payments"][0]["fee"], 5)
+        self.post(c, "suspend", id=2)
+        self.assertEqual(b.get("/state").status_code, 401)
+
+    def test_unconfigured_providers(self):
+        with patch.dict(os.environ, GOOGLE_CLIENT_ID="", AI_KEY="", SMTP_HOST=""):
+            self.assertEqual(
+                self.a.get("/google", follow_redirects=False).status_code, 503
+            )
+            self.assertEqual(
+                self.a.post("/suggest", json={"context": "Plan"}).status_code, 503
+            )
+            self.assertEqual(
+                self.a.post(
+                    "/auth/recover", json={"email": "0@example.test"}
+                ).status_code,
+                503,
+            )
