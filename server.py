@@ -421,6 +421,7 @@ def refs(p: int, req: Request):
 
 @app.post("/file/{kind}/{i}")
 async def upload(kind: str, i: int, file: UploadFile, req: Request):
+    require(kind in ("room", "project"), "Unknown upload category")
     data = await file.read(5000001)
     name = os.path.basename(file.filename or "")
     require(
@@ -471,7 +472,8 @@ def download(i: int, req: Request):
             media_type="application/octet-stream",
             headers={
                 "Content-Disposition": "attachment; filename*=UTF-8''"
-                + quote(f["name"])
+                + quote(f["name"]),
+                "X-Content-Type-Options": "nosniff",
             },
         )
 
