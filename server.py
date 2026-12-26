@@ -484,19 +484,20 @@ def download(i: int, req: Request):
 
     with db() as q:
         u = user(q, req)["id"]
-        f = q("SELECT * FROM files WHERE id=?", (i,)).fetchone()
+        f = q("SELECT p,r,name FROM files WHERE id=?", (i,)).fetchone()
         check(f)
         if f["r"]:
             room(q, u, f["r"])
         else:
             project(q, u, f["p"])
         return Response(
-            f["content"],
+            q("SELECT content FROM files WHERE id=?", (i,)).fetchone()["content"],
             media_type="application/octet-stream",
             headers={
                 "Content-Disposition": "attachment; filename*=UTF-8''"
                 + quote(f["name"]),
                 "X-Content-Type-Options": "nosniff",
+                "Cache-Control": "private, no-store",
             },
         )
 
