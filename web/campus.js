@@ -1,0 +1,26 @@
+// The public front door never reads the signed-in state endpoint.
+let afterLogin="Home", searchText="", section="All";
+const channels = {Market:"shopping-bag",Projects:"folders",Services:"briefcase-business",Opportunities:"calendar-days",Community:"messages-square",People:"users-round"};
+const sampleCategories=["Books","Electronics","Calculators","Web development","Design","Photography","Internships","Study groups"];
+const campusSearch=()=>'<form id="universal" class="universal">'+icon("search")+'<input aria-label="Search Campusly" type="search" name="query" maxlength="90" list="suggestions" value="'+esc(searchText)+'" placeholder="Search books, projects, skills…"><datalist id="suggestions">'+[...new Set([...sampleCategories,...(S?.campus?.items||[]).map(x=>x.title),...(S?.projects||[]).map(p=>p.t.title)])].slice(0,70).map(x=>'<option value="'+esc(x)+'"></option>').join("")+'</datalist>'+btn("searchNow","","arrow-right","primary")+'</form>';
+actions.searchNow=()=>forms.universal({query:$("#universal input").value})
+forms.universal=({query})=>{searchText=query.trim();section="All";return enter("Search")}
+function enter(n){if(!S){afterLogin=n;actions.mode("register");return}return go(n)}
+actions.enter=enter
+actions.front=()=>{mode="welcome";afterLogin="Home";searchText="";render();scrollTo(0,0)}
+const gates=()=>Object.entries(channels).map(([n,i])=>btn("enter:"+n,n==="Market"?"Marketplace":n,i)).join("")
+actions.frontMenu=()=>modal("Explore Campusly",'<div class="stack">'+gates()+btn('mode:login','Log in')+'</div>')
+function landing(){
+return '<header class="public"><div class="bar">'+brand+'<nav>'+gates()+'</nav><div class="tools">'+themeControl()+btn("mode:login","Log in")+btn("mode:register","Get started","","primary")+btn("frontMenu","","menu")+'</div></div></header>'+
+'<main class="landing"><section class="intro"><div class="pitch"><h1>Your Campus.<br><em>Unlimited<br class="wrapline"> Possibilities.</em></h1><p>Buy, sell, collaborate and turn your skills into opportunities, all within your campus.</p>'+campusSearch()+row(btn('enter:Market','Explore Campusly','compass','primary'),btn('enter:Create','Post a Request','plus','outline'))+'</div>'+
+'<div class="scene" aria-hidden="true"><div class="halo"></div><div class="book"><b>'+icon("layers-3")+' Campusly</b><div class="rings"></div></div><div class="pencil"></div><div class="float one">'+icon("shopping-bag")+'<div><small>Marketplace</small><b>Find textbooks</b></div></div><div class="float two">'+icon("message-circle")+'<div><small>Projects</small><b>Discuss an offer</b></div></div><div class="float three">'+icon("users-round")+'<b>Find a team</b></div></div></section>'+
+'<section class="launch"><h2>Explore <span>Campusly</span></h2><div class="choices">'+gates()+'</div></section>'+
+'<section class="steps"><h2>How it works</h2><div class="board">'+[["01","Find what you need","Browse listings, post a request or find someone with the right skills."],["02","Agree on the details","Discuss scope, price and dates privately before you commit."],["03","Finish together","Confirm a campus handoff or share your work and review the delivery."]].map(([i,h,p])=>'<div class="card stack">'+tag(i)+title(h)+'<p>'+p+'</p></div>').join("")+'</div></section>'+
+'<section class="stack faq"><h2>Before you join</h2>'+[["Who can see my details?","Member profiles are visible to signed-in users. Keep sensitive information out of listings and meet in a public campus location."],["What academic help is welcome?","Ask for tutoring, feedback or collaboration allowed by your course. Never outsource graded work. Report prohibited requests to the moderation team."],["Does Campusly process payments?","This build records demo transactions only. Never send deposits, passwords or verification codes."]].map(([q,a])=>'<details><summary>'+q+'</summary><p>'+a+'</p></details>').join("")+'</section><footer class="row between">'+brand+btn("mode:register","Create account","arrow-right","link")+'</footer></main>'
+}
+document.addEventListener("pointermove",e=>{
+ const el=e.target.closest?.(".intro"),scene=el?.querySelector(".scene")
+ if(!scene||e.pointerType!=="mouse"||matchMedia("(prefers-reduced-motion: reduce)").matches)return
+ const rect=el.getBoundingClientRect()
+ scene.style.transform='perspective(950px) rotateY('+((e.clientX-rect.left)/rect.width-.5)*9+'deg) rotateX('+(.5-(e.clientY-rect.top)/rect.height)*6+'deg)'
+})

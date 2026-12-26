@@ -5,7 +5,7 @@ let S,
   R,
   rid = 0,
   page = "Home",
-  mode = "login",
+  mode = "welcome",
   socket,
   timer,
   epoch = 0,
@@ -163,13 +163,14 @@ document.addEventListener("submit", (e) => {
   run(() => forms[f.id](Object.fromEntries(new FormData(f)), f));
 });
 function auth() {
+ if(mode==="welcome"){root.innerHTML=landing();return}
   const login = mode === "login",
     reg = mode === "register",
     reset = mode === "reset",
     recovery = mode === "recover";
   root.innerHTML =
     '<header><div class="bar">' +
-    brand +
+    '<button class="plain" type="button" data-act="front">'+brand+'</button>' +
     themeControl() +
     "</div></header>" +
     '<main class="auth"><div class="cover">' +
@@ -221,7 +222,7 @@ function auth() {
     "</section></main>";
 }
 actions.mode = (m) => {
-  mode = m;
+  sheet.close();mode = m;scrollTo(0,0);
   render();
 };
 forms.auth = async (d) => {
@@ -231,8 +232,8 @@ forms.auth = async (d) => {
     render();
     return;
   }
-  mode = "login";
-  await sync();
+  mode = "welcome";
+  page=views[afterLogin]?afterLogin:"Home";rid=0;afterLogin="Home";await sync();
   connect();
 };
 actions.logout = async () => {

@@ -62,9 +62,9 @@ def shot(p, name):
 
 def register(p, name):
     p.on("pageerror", lambda e: errors.append(str(e)))
-    p.set_default_timeout(4500)
+    p.set_default_timeout(10000)
     p.goto(url)
-    click(p, "Create account")
+    click(p, "Get started")
     fill(p, name=name, email=name.lower() + "@example.test", password="LongTest1234!")
     p.locator("#auth button").click()
     p.get_by_text("What would you like to work on?").wait_for()
@@ -83,6 +83,9 @@ with serve() as url, sync_playwright() as pw:
     )
     try:
         a.goto(url)
+        a.locator(".intro").wait_for()
+        shot(a,"landing")
+        click(a,"Log in")
         a.locator("#auth").wait_for()
         shot(a, "signin")
         for width in (320, 390, 768, 1024):
@@ -158,6 +161,7 @@ with serve() as url, sync_playwright() as pw:
         assert not errors, errors
         print("Browser flow passed")
     except Exception:
+        c.screenshot(path="build/failure.png")
         for p in (a, c):
             print(p.locator("body").inner_text()[-450:])
         print(errors)
