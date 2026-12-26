@@ -419,8 +419,31 @@ def refs(p: int, req: Request):
         return q("SELECT id,name FROM files WHERE p=? AND r IS NULL", (p,)).fetchall()
 
 
+def upload_content_matches(name: str, data: bytes) -> bool:
+    """Basic format screening, not malware detection or full parsing."""
+    ext = Path(name).suffix.lower()
+    if ext == ".pdf":
+        return data.startswith(b"%PDF-")
+    if ext == ".png":
+        return data.startswith(b"\x89PNG\r\n\x1a\n")
+    if ext in (".jpg", ".jpeg"):
+        return data.startswith(b"\xff\xd8\xff")
+    if ext == ".webm":
+        return data.startswith(b"\x1a\x45\xdf\xa3")
+    if ext == ".mp4":
+        return len(data) >= 16 and data[4:8] == b"ftyp" and 16 <= int.from_bytes(data[:4], "big") <= len(data)
+    if ext == ".txt":
+        try:
+            decoded = data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            return False
+        return bool(decoded) and all(c.isprintable() or c in "\r\n\t" for c in decoded)
+    return False
+
+
 @app.post("/file/{kind}/{i}")
 async def upload(kind: str, i: int, file: UploadFile, req: Request):
+    require(kind in ("room", "project"), "Unknown upload category")
     data = await file.read(5000001)
     name = os.path.basename(file.filename or "")
     require(
@@ -428,6 +451,7 @@ async def upload(kind: str, i: int, file: UploadFile, req: Request):
         and re.fullmatch(r"[\w .()-]{1,100}\.(pdf|png|jpe?g|txt|webm|mp4)", name, re.I),
         "Choose a PDF, PNG, JPG, TXT, WebM or MP4 up to 5 MB with a simple filename",
     )
+    require(upload_content_matches(name, data), "File content does not match its extension")
     with db() as q:
         u = user(q, req)["id"]
         throttle(str(u) + "file", 10)
@@ -460,18 +484,20 @@ def download(i: int, req: Request):
 
     with db() as q:
         u = user(q, req)["id"]
-        f = q("SELECT * FROM files WHERE id=?", (i,)).fetchone()
+        f = q("SELECT p,r,name FROM files WHERE id=?", (i,)).fetchone()
         check(f)
         if f["r"]:
             room(q, u, f["r"])
         else:
             project(q, u, f["p"])
         return Response(
-            f["content"],
+            q("SELECT content FROM files WHERE id=?", (i,)).fetchone()["content"],
             media_type="application/octet-stream",
             headers={
                 "Content-Disposition": "attachment; filename*=UTF-8''"
-                + quote(f["name"])
+                + quote(f["name"]),
+                "X-Content-Type-Options": "nosniff",
+                "Cache-Control": "private, no-store",
             },
         )
 
