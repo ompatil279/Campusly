@@ -1,0 +1,539 @@
+"""Campus exchange. Mutations and inventory transitions share the server transaction."""
+
+import io, json, re
+from datetime import date
+from urllib.parse import urlparse
+from fastapi import Request, UploadFile, HTTPException
+from fastapi.responses import Response
+from PIL import Image, ImageOps
+import qrcode
+
+TRADE = {
+    "Sale",
+    "Wanted",
+    "Rental",
+    "Exchange",
+    "Service",
+    "Lost",
+    "Found",
+    "Skill swap",
+}
+KINDS = TRADE | {"Opportunity", "Post", "Group buy", "Team"}
+
+
+def valid(ok, message="Invalid request", code=422):
+    if not ok:
+        raise HTTPException(code, message)
+
+
+def allow(ok):
+    valid(ok, "Access denied", 403)
+
+
+def text(d, k, n=200, optional=False):
+    x = d.get(k, "")
+    valid(isinstance(x, str) and len(x) <= n and (optional or x.strip()), "Check " + k)
+    return x.strip()
+
+
+def amount(x, minimum=1):
+    valid(
+        re.fullmatch("[0-9]{1,8}", str(x)) and int(x) >= minimum,
+        "Use a whole number within range",
+    )
+    return int(x)
+
+
+def day(value):
+    try:
+        result = date.fromisoformat(value)
+    except (ValueError, TypeError):
+        raise HTTPException(422, "Select a valid date")
+    valid(result >= date.today(), "Choose today or a later date")
+    return result.isoformat()
+
+
+def details(d, kind):
+    meta = {
+        k: text(d, k, 500, True)
+        for k in (
+            "condition",
+            "location",
+            "link",
+            "eligibility",
+            "organizer",
+            "duration",
+            "revisions",
+            "original",
+            "standard",
+            "premium",
+            "target",
+            "pricing",
+            "skills",
+            "urgent",
+            "terms",
+        )
+    }
+    if meta["link"]:
+        url = urlparse(meta["link"])
+        valid(
+            url.scheme == "https" and url.hostname and not url.username,
+            "Use an HTTPS link",
+        )
+    if kind == "Group buy":
+        amount(meta["target"], 2)
+    for k in ("original", "standard", "premium"):
+        if meta[k]:
+            amount(meta[k])
+    if kind == "Rental":
+        valid(meta["condition"], "Record the starting condition")
+    return json.dumps(meta)
+
+
+def install(app, db, user, now, signal, notify, blocked, throttle, origin):
+    def listing(q, u, i, admin=False):
+        a = q(
+            "SELECT l.*,users.suspended FROM listings l JOIN users ON users.id=l.owner WHERE l.id=?",
+            (i,),
+        ).fetchone()
+        allow(
+            a
+            and (
+                admin
+                or (
+                    not a["hidden"]
+                    and not a["suspended"]
+                    and not blocked(q, u, a["owner"])
+                )
+            )
+        )
+        return a
+
+    def index(q, me):
+        u = me["id"]
+        items = q(
+            """SELECT l.*,EXISTS(SELECT 1 FROM favorites WHERE l=l.id AND u=?) saved,
+        (SELECT stamp FROM viewed WHERE l=l.id AND u=?) viewed,
+        (SELECT group_concat(id) FROM pictures WHERE l=l.id) photos,
+        (SELECT coalesce(sum(qty),0) FROM interests WHERE l=l.id AND kind='join') joined,
+        (SELECT count(*) FROM interests WHERE l=l.id AND kind='like') likes,
+        (SELECT group_concat(kind) FROM interests WHERE l=l.id AND u=?) mine,
+        (SELECT round(avg(stars),1) FROM deals WHERE l=l.id) rating
+        FROM listings l JOIN users a ON a.id=l.owner
+        WHERE (l.hidden=0 OR ?=1) AND a.suspended=0 AND NOT EXISTS
+        (SELECT 1 FROM blocks WHERE (u=? AND b=l.owner) OR (u=l.owner AND b=?)) ORDER BY l.id DESC""",
+            (u, u, u, me["admin"], u, u),
+        ).fetchall()
+        deals = q(
+            """SELECT d.*,l.title,l.owner,l.kind FROM deals d JOIN listings l ON d.l=l.id
+        WHERE d.u=? OR l.owner=? ORDER BY d.id DESC""",
+            (u, u),
+        ).fetchall()
+        settings = q(
+            "SELECT settings FROM campus_preferences WHERE u=?", (u,)
+        ).fetchone()
+        return dict(
+            items=items,
+            deals=deals,
+            following=[
+                a["target"] for a in q("SELECT target FROM following WHERE u=?", (u,))
+            ],
+            settings=json.loads(settings["settings"]) if settings else {},
+        )
+
+    @app.get("/campus/{i}")
+    def detail(i: int, req: Request):
+        with db() as q:
+            me = user(q, req)
+            u = me["id"]
+            a = listing(q, u, i, me["admin"])
+            return dict(
+                comments=q(
+                    "SELECT * FROM responses WHERE l=? ORDER BY id DESC LIMIT 100", (i,)
+                ).fetchall(),
+                prices=q(
+                    "SELECT price,stamp FROM prices WHERE l=? ORDER BY rowid DESC LIMIT 50",
+                    (i,),
+                ).fetchall(),
+                members=(
+                    q(
+                        "SELECT u,qty FROM interests WHERE l=? AND kind='join'", (i,)
+                    ).fetchall()
+                    if a["owner"] == u
+                    else []
+                ),
+                reviews=q(
+                    "SELECT stars,feedback FROM deals WHERE l=? AND stars IS NOT NULL",
+                    (i,),
+                ).fetchall(),
+            )
+
+    @app.get("/thread/{i}")
+    def thread(i: int, req: Request):
+        with db() as q:
+            u = user(q, req)["id"]
+            allow(
+                q(
+                    "SELECT 1 FROM deals d JOIN listings l ON d.l=l.id WHERE d.id=? AND (u=? OR owner=?)",
+                    (i, u, u),
+                ).fetchone()
+            )
+            return q("SELECT * FROM deal_chat WHERE d=? ORDER BY id", (i,)).fetchall()
+
+    @app.get("/picture/{i}")
+    def picture(i: int, req: Request):
+        with db() as q:
+            me = user(q, req)
+            x = q("SELECT l FROM pictures WHERE id=?", (i,)).fetchone()
+            allow(x)
+            listing(q, me["id"], x["l"], me["admin"])
+            return Response(
+                q("SELECT content FROM pictures WHERE id=?", (i,)).fetchone()[
+                    "content"
+                ],
+                media_type="image/jpeg",
+            )
+
+    @app.get("/share/{i}")
+    def qr(i: int, req: Request):
+        with db() as q:
+            listing(q, user(q, req)["id"], i)
+        buf = io.BytesIO()
+        qrcode.make(origin + "/#listing-" + str(i)).save(buf, format="PNG")
+        return Response(buf.getvalue(), media_type="image/png")
+
+    @app.post("/file/listing/photo/{i}")
+    def photo(i: int, req: Request, file: UploadFile):
+        with db() as q:
+            u = user(q, req)["id"]
+            allow(listing(q, u, i)["owner"] == u)
+            throttle("picture" + str(u), 20)
+        try:
+            with Image.open(file.file, formats=["JPEG", "PNG", "WEBP"]) as im:
+                if im.width * im.height > 12000000:
+                    raise ValueError()
+                im.thumbnail((1280, 1280))
+                buf = io.BytesIO()
+                ImageOps.exif_transpose(im).convert("RGB").save(
+                    buf, format="JPEG", quality=84
+                )
+        except (ValueError, OSError, Image.DecompressionBombError, SyntaxError):
+            raise HTTPException(422, "Upload a JPEG, PNG or WebP under 12 megapixels")
+        with db() as q:
+            allow(user(q, req)["id"] == u and listing(q, u, i)["owner"] == u)
+            valid(
+                q("SELECT count(*) n FROM pictures WHERE l=?", (i,)).fetchone()["n"]
+                < 5,
+                "Five photos maximum",
+            )
+            q("INSERT INTO pictures(l,content) VALUES(?,?)", (i, buf.getvalue()))
+        return {}
+
+    @app.post("/campus/{action}")
+    async def change(action: str, d: dict, req: Request):
+        with db() as q:
+            me = user(q, req)
+            u = me["id"]
+            ids = {u}
+            result = {}
+            throttle("campus" + str(u), 100)
+
+            def alert(who, body):
+                ids.add(who)
+                notify(q, [who], None, body)
+
+            if action == "post":
+                kind = text(d, "kind")
+                valid(kind in KINDS)
+                price = amount(
+                    d.get("price") or 0,
+                    (
+                        1
+                        if kind in ("Sale", "Wanted", "Service", "Rental", "Group buy")
+                        else 0
+                    ),
+                )
+                name = text(d, "title", 100)
+                valid(
+                    not q(
+                        "SELECT 1 FROM listings WHERE owner=? AND title=? AND kind=? AND state='Open' AND expires>=?",
+                        (u, name, kind, date.today().isoformat()),
+                    ).fetchone(),
+                    "This title is already listed",
+                )
+                i = q(
+                    "INSERT INTO listings(owner,kind,title,description,category,price,details,expires,created) VALUES(?,?,?,?,?,?,?,?,?)",
+                    (
+                        u,
+                        kind,
+                        name,
+                        text(d, "description", 2500),
+                        text(d, "category", 80),
+                        price,
+                        details(d, kind),
+                        day(d.get("expires")),
+                        now(),
+                    ),
+                ).lastrowid
+                q("INSERT INTO prices VALUES(?,?,?)", (i, price, now()))
+                result["id"] = i
+                for f in q("SELECT u FROM following WHERE target=?", (u,)).fetchall():
+                    if not blocked(q, u, f["u"]):
+                        alert(f["u"], me["name"] + " posted " + name)
+            elif action == "settings":
+                settings = {
+                    "sections": [
+                        k
+                        for k in ("recent", "suggest", "activity", "stats")
+                        if d.get(k)
+                    ],
+                    "searches": d.get("searches", []),
+                }
+                valid(
+                    isinstance(settings["searches"], list)
+                    and len(settings["searches"]) <= 20
+                    and all(
+                        isinstance(s, str) and len(s) <= 90
+                        for s in settings["searches"]
+                    )
+                )
+                q(
+                    "INSERT OR REPLACE INTO campus_preferences VALUES(?,?)",
+                    (u, json.dumps(settings)),
+                )
+            elif action == "follow":
+                target = amount(d.get("id"))
+                allow(
+                    u != target
+                    and not blocked(q, u, target)
+                    and q(
+                        "SELECT 1 FROM users WHERE id=? AND suspended=0", (target,)
+                    ).fetchone()
+                )
+                if not q(
+                    "DELETE FROM following WHERE u=? AND target=?", (u, target)
+                ).rowcount:
+                    q("INSERT INTO following VALUES(?,?)", (u, target))
+            else:
+                i = amount(d.get("id"))
+                a = listing(q, u, i, me["admin"] and action in ("hide", "verify"))
+                owner = a["owner"]
+                mine = owner == u
+                kind = a["kind"]
+                meta = json.loads(a["details"])
+                active = (
+                    a["state"] == "Open" and a["expires"] >= date.today().isoformat()
+                )
+                subject = a["title"]
+                if action == "view":
+                    q("INSERT OR REPLACE INTO viewed VALUES(?,?,?)", (u, i, now()))
+                    return {}
+                if action == "save":
+                    if not q(
+                        "DELETE FROM favorites WHERE l=? AND u=?", (i, u)
+                    ).rowcount:
+                        q("INSERT INTO favorites VALUES(?,?)", (i, u))
+                elif action in ("join", "like", "applied"):
+                    valid(active, "Listing unavailable")
+                    if not q(
+                        "DELETE FROM interests WHERE l=? AND u=? AND kind=?",
+                        (i, u, action),
+                    ).rowcount:
+                        qty = (
+                            amount(d.get("qty", 1))
+                            if action == "join" and kind == "Group buy"
+                            else 1
+                        )
+                        if kind == "Group buy" and action == "join":
+                            taken = q(
+                                "SELECT coalesce(sum(qty),0) n FROM interests WHERE l=? AND kind='join'",
+                                (i,),
+                            ).fetchone()["n"]
+                            valid(
+                                qty + taken <= int(meta["target"]),
+                                "Quantity exceeds remaining target",
+                            )
+                        q("INSERT INTO interests VALUES(?,?,?,?)", (i, u, action, qty))
+                        if action == "join":
+                            alert(owner, "New participant · " + subject)
+                elif action == "comment":
+                    valid(active, "Listing unavailable")
+                    q(
+                        "INSERT INTO responses(l,u,body,stamp) VALUES(?,?,?,?)",
+                        (i, u, text(d, "body", 1500), now()),
+                    )
+                    alert(owner, "New comment · " + subject)
+                elif action == "report":
+                    allow(not mine)
+                    q(
+                        "INSERT INTO reports(u,target,body,status) VALUES(?,?,?,'Open')",
+                        (u, owner, f"Listing #{i} · " + text(d, "body", 1500)),
+                    )
+                elif action in ("hide", "verify"):
+                    allow(me["admin"])
+                    if action == "hide":
+                        valid(
+                            a["state"] == "Open" or a["hidden"],
+                            "Cannot hide an active handoff",
+                        )
+                        q("UPDATE listings SET hidden=1-hidden WHERE id=?", (i,))
+                    else:
+                        valid(kind == "Opportunity")
+                        q("UPDATE listings SET checked=1-checked WHERE id=?", (i,))
+                    alert(owner, "Moderation update · " + subject)
+                elif action == "price":
+                    allow(mine and active and a["price"])
+                    price = amount(d.get("price"))
+                    q("UPDATE listings SET price=? WHERE id=?", (price, i))
+                    q("INSERT INTO prices VALUES(?,?,?)", (i, price, now()))
+                    if price < a["price"]:
+                        for f in q(
+                            "SELECT u FROM favorites WHERE l=?", (i,)
+                        ).fetchall():
+                            if not blocked(q, u, f["u"]):
+                                alert(
+                                    f["u"], f"Price dropped to INR {price} · " + subject
+                                )
+                elif action in ("close", "relist"):
+                    allow(
+                        mine and a["state"] not in ("Reserved", "Borrowed", "Returning")
+                    )
+                    if action == "close":
+                        q("UPDATE listings SET state='Closed' WHERE id=?", (i,))
+                        q(
+                            "UPDATE deals SET stage='Declined' WHERE l=? AND stage='Offered'",
+                            (i,),
+                        )
+                    else:
+                        q(
+                            "UPDATE listings SET state='Open',expires=? WHERE id=?",
+                            (day(d.get("expires")), i),
+                        )
+                elif action == "offer":
+                    allow(not mine and active and kind in TRADE)
+                    price = amount(d.get("price") or 0, 1 if a["price"] else 0)
+                    if meta["pricing"] == "Fixed":
+                        valid(price == a["price"], "Price is fixed")
+                    start = end = ""
+                    if kind == "Rental":
+                        start = day(d.get("starts"))
+                        end = day(d.get("ends"))
+                        valid(
+                            start <= end <= a["expires"],
+                            "Dates outside the listing window",
+                        )
+                    valid(
+                        not q(
+                            "SELECT 1 FROM deals WHERE l=? AND u=? AND stage='Offered'",
+                            (i, u),
+                        ).fetchone(),
+                        "An offer is already pending",
+                    )
+                    result["deal"] = q(
+                        "INSERT INTO deals(l,u,price,note,starts,ends,stamp) VALUES(?,?,?,?,?,?,?)",
+                        (i, u, price, text(d, "note", 1500), start, end, now()),
+                    ).lastrowid
+                    alert(owner, "New offer · " + subject)
+                else:
+                    j = amount(d.get("deal"))
+                    o = q("SELECT * FROM deals WHERE id=? AND l=?", (j, i)).fetchone()
+                    allow(o and u in (owner, o["u"]) and not blocked(q, owner, o["u"]))
+                    other = o["u"] if mine else owner
+                    stage = o["stage"]
+                    new = stage
+                    if action == "talk":
+                        q(
+                            "INSERT INTO deal_chat(d,u,body,stamp) VALUES(?,?,?,?)",
+                            (j, u, text(d, "body", 1500), now()),
+                        )
+                    elif action == "accept":
+                        allow(mine and active and stage == "Offered")
+                        if kind == "Rental":
+                            day(o["starts"])
+                        new = "Reserved"
+                        q(
+                            "UPDATE deals SET stage='Declined' WHERE l=? AND id!=? AND stage='Offered'",
+                            (i, j),
+                        )
+                        q("UPDATE listings SET state='Reserved' WHERE id=?", (i,))
+                    elif action == "cancel":
+                        allow(
+                            stage in ("Offered", "Reserved")
+                            and not o["seller_ok"]
+                            and not o["buyer_ok"]
+                        )
+                        new = "Cancelled"
+                        if stage == "Reserved":
+                            q("UPDATE listings SET state='Open' WHERE id=?", (i,))
+                    elif action == "confirm":
+                        allow(stage in ("Reserved", "Returning"))
+                        key = "seller_ok" if mine else "buyer_ok"
+                        allow(not o[key])
+                        q(f"UPDATE deals SET {key}=1 WHERE id=?", (j,))
+                        if o["buyer_ok" if mine else "seller_ok"]:
+                            new = (
+                                "Borrowed"
+                                if kind == "Rental" and stage == "Reserved"
+                                else "Completed"
+                            )
+                            state = (
+                                "Borrowed"
+                                if new == "Borrowed"
+                                else (
+                                    "Open"
+                                    if kind in ("Service", "Rental")
+                                    else "Sold" if kind == "Sale" else "Closed"
+                                )
+                            )
+                            q("UPDATE listings SET state=? WHERE id=?", (state, i))
+                            q(
+                                "UPDATE deals SET buyer_ok=0,seller_ok=0,finished=? WHERE id=?",
+                                (now() if new == "Completed" else None, j),
+                            )
+                    elif action == "return":
+                        allow(not mine and stage == "Borrowed")
+                        q(
+                            "INSERT INTO deal_chat(d,u,body,stamp) VALUES(?,?,?,?)",
+                            (j, u, "Return condition · " + text(d, "body", 500), now()),
+                        )
+                        new = "Returning"
+                        q("UPDATE listings SET state='Returning' WHERE id=?", (i,))
+                    elif action == "review":
+                        allow(stage == "Completed" and not mine and not o["stars"])
+                        n = amount(d.get("stars"))
+                        valid(n <= 5)
+                        q(
+                            "UPDATE deals SET stars=?,feedback=? WHERE id=?",
+                            (n, text(d, "body", 500), j),
+                        )
+                    else:
+                        valid(False)
+                    q("UPDATE deals SET stage=? WHERE id=?", (new, j))
+                    alert(
+                        other,
+                        subject
+                        + " · "
+                        + (
+                            "New message"
+                            if action == "talk"
+                            else (
+                                "Review posted"
+                                if action == "review"
+                                else "Handoff confirmation" if new == stage else new
+                            )
+                        ),
+                    )
+            if action not in ("view", "save", "like"):
+                q(
+                    "INSERT INTO audit(u,action,ref,created) VALUES(?,?,?,?)",
+                    (
+                        u,
+                        "campus/" + action,
+                        d.get("id") if type(d.get("id")) == int else None,
+                        now(),
+                    ),
+                )
+        await signal(ids)
+        return result
+
+    return index

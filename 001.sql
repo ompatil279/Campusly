@@ -34,3 +34,30 @@ CREATE INDEX IF NOT EXISTS private_files ON files(r,p);
 CREATE INDEX IF NOT EXISTS ledger_room ON payments(r,state);
 CREATE TABLE IF NOT EXISTS checkout_sessions(session TEXT PRIMARY KEY,payment INTEGER REFERENCES payments);
 CREATE TABLE IF NOT EXISTS provider_events(event TEXT PRIMARY KEY,stamp INTEGER);
+
+-- Campus exchange. Existing project and file permissions remain independent.
+CREATE TABLE IF NOT EXISTS listings(
+ id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users, kind TEXT NOT NULL,
+ title TEXT NOT NULL, description TEXT NOT NULL, category TEXT NOT NULL,
+ price INTEGER NOT NULL CHECK(price>=0), details TEXT NOT NULL,
+ expires TEXT NOT NULL, created INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'Open',
+ hidden INTEGER DEFAULT 0, checked INTEGER DEFAULT 0);
+CREATE INDEX IF NOT EXISTS discovery ON listings(hidden,kind,state,expires,id);
+CREATE INDEX IF NOT EXISTS storefront ON listings(owner,id);
+CREATE TABLE IF NOT EXISTS pictures(id INTEGER PRIMARY KEY,l INTEGER REFERENCES listings,content BLOB NOT NULL);
+CREATE INDEX IF NOT EXISTS gallery ON pictures(l);
+CREATE TABLE IF NOT EXISTS favorites(l INTEGER REFERENCES listings,u INTEGER REFERENCES users,PRIMARY KEY(l,u));
+CREATE TABLE IF NOT EXISTS interests(l INTEGER REFERENCES listings,u INTEGER REFERENCES users,kind TEXT,qty INTEGER,PRIMARY KEY(l,u,kind));
+CREATE TABLE IF NOT EXISTS responses(id INTEGER PRIMARY KEY,l INTEGER REFERENCES listings,u INTEGER REFERENCES users,body TEXT,stamp INTEGER);
+CREATE TABLE IF NOT EXISTS deals(id INTEGER PRIMARY KEY,l INTEGER REFERENCES listings,u INTEGER REFERENCES users,
+ price INTEGER NOT NULL, note TEXT,starts TEXT,ends TEXT,stamp INTEGER,stage TEXT NOT NULL DEFAULT 'Offered',
+ buyer_ok INTEGER DEFAULT 0,seller_ok INTEGER DEFAULT 0,stars INTEGER,feedback TEXT,finished INTEGER);
+CREATE UNIQUE INDEX IF NOT EXISTS exclusive_deal ON deals(l) WHERE stage IN ('Reserved','Borrowed','Returning');
+CREATE UNIQUE INDEX IF NOT EXISTS one_offer ON deals(l,u) WHERE stage='Offered';
+CREATE INDEX IF NOT EXISTS my_deals ON deals(u,l);
+CREATE TABLE IF NOT EXISTS deal_chat(id INTEGER PRIMARY KEY,d INTEGER REFERENCES deals,u INTEGER REFERENCES users,body TEXT,stamp INTEGER);
+CREATE INDEX IF NOT EXISTS deal_thread ON deal_chat(d,id);
+CREATE TABLE IF NOT EXISTS prices(l INTEGER REFERENCES listings,price INTEGER,stamp INTEGER);
+CREATE TABLE IF NOT EXISTS following(u INTEGER REFERENCES users,target INTEGER REFERENCES users,PRIMARY KEY(u,target));
+CREATE TABLE IF NOT EXISTS campus_preferences(u INTEGER PRIMARY KEY REFERENCES users,settings TEXT);
+CREATE TABLE IF NOT EXISTS viewed(u INTEGER REFERENCES users,l INTEGER REFERENCES listings,stamp INTEGER,PRIMARY KEY(u,l));

@@ -1,0 +1,171 @@
+import os, tempfile, unittest, io
+from unittest.mock import patch
+from fastapi.testclient import TestClient
+from PIL import Image
+
+
+class Exchange(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        env = patch.dict(os.environ, DATABASE=self.tmp.name + "/empty.db")
+        env.start()
+        self.addCleanup(env.stop)
+        import server
+
+        self.s = server
+        server.limits.clear()
+        with server.db() as q:
+            with open("001.sql") as f:
+                q("SELECT 1").connection.executescript(f.read())
+        self.people = []
+        for i, role in enumerate(
+            ["Buyer", "Seller", "Provider", "Collaborator", "Moderator"], 1
+        ):
+            x = TestClient(server.app, headers={"X-Pact": "1"})
+            self.people.append(x)
+            self.assertEqual(
+                x.post(
+                    "/auth/register",
+                    json=dict(
+                        name=role,
+                        email=role + "@example.test",
+                        password="only-for-the-test",
+                    ),
+                ).status_code,
+                200,
+            )
+        self.b, self.a, self.p, self.c, self.m = self.people
+        with server.db() as q:
+            q("UPDATE users SET admin=1 WHERE id=5")
+
+    def change(self, c, action, status=200, **d):
+        r = c.post("/campus/" + action, json=d)
+        self.assertEqual(r.status_code, status, (action, r.text))
+        return r.json()
+
+    def post(self, c, kind, price=500, **kw):
+        return self.change(
+            c,
+            "post",
+            kind=kind,
+            title=kind + " listing",
+            description="Working condition",
+            category="Books",
+            condition="Good",
+            price=price,
+            expires="2099-05-05",
+            **kw
+        )["id"]
+
+    def state(self, c):
+        return c.get("/state").json()["campus"]
+
+    def test_order(self):
+        b, a, c = self.b, self.a, self.c
+        i = self.post(a, "Sale")
+        image = io.BytesIO()
+        Image.new("RGB", (20, 20), "blue").save(image, "PNG")
+        self.assertEqual(
+            b.post(
+                "/file/listing/photo/1", files={"file": ("a.png", image.getvalue())}
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            a.post(
+                "/file/listing/photo/1", files={"file": ("a.png", image.getvalue())}
+            ).status_code,
+            200,
+        )
+        self.assertEqual(b.get("/picture/1").headers["content-type"], "image/jpeg")
+        self.assertTrue(b.get("/share/1").content.startswith(b"\x89PNG"))
+        self.change(b, "save", id=i)
+        self.change(a, "price", id=i, price=450)
+        self.assertIn("Price dropped", b.get("/state").json()["events"][0]["body"])
+        self.change(b, "offer", id=i, price=410, note="Library")
+        self.change(c, "offer", id=i, price=420, note="Gate")
+        self.change(b, "accept", 403, id=i, deal=1)
+        self.change(a, "accept", id=i, deal=1)
+        self.change(a, "accept", 403, id=i, deal=2)
+        self.change(a, "talk", id=i, deal=1, body="Private")
+        self.assertEqual(c.get("/thread/1").status_code, 403)
+        self.assertEqual(b.get("/thread/1").json()[0]["body"], "Private")
+        self.change(a, "confirm", id=i, deal=1)
+        self.change(a, "confirm", 403, id=i, deal=1)
+        self.change(b, "confirm", id=i, deal=1)
+        self.assertEqual(self.state(a)["items"][0]["state"], "Sold")
+        b.post("/auth/logout", json={})
+        self.assertEqual(b.get("/picture/1").status_code, 401)
+        b.post(
+            "/auth/login",
+            json={"email": "Buyer@example.test", "password": "only-for-the-test"},
+        )
+        self.assertEqual(self.state(b)["deals"][0]["stage"], "Completed")
+        self.assertEqual(self.state(b)["items"][0]["saved"], 1)
+
+    def test_modes(self):
+        b = self.b
+        for kind in ["Wanted", "Service", "Rental", "Skill swap", "Exchange", "Found"]:
+            with self.subTest(kind=kind):
+                a = self.p if kind == "Service" else self.a
+                free = kind in ("Exchange", "Found", "Skill swap")
+                i = self.post(a, kind, 0 if free else 500)
+                d = self.change(
+                    b,
+                    "offer",
+                    id=i,
+                    note="Campus gate",
+                    starts="2099-04-01",
+                    ends="2099-04-02",
+                    price=0 if free else 400,
+                )["deal"]
+                if kind == "Wanted":
+                    self.assertEqual(self.state(a)["deals"][0]["note"], "Campus gate")
+                self.change(a, "accept", id=i, deal=d)
+                self.change(b, "review", 403, id=i, deal=d, stars=4, body="early")
+                for x in [a, b]:
+                    self.change(x, "confirm", id=i, deal=d)
+                if kind == "Rental":
+                    self.assertEqual(self.state(b)["deals"][0]["stage"], "Borrowed")
+                    self.change(b, "return", id=i, deal=d, body="Good")
+                    for x in [b, a]:
+                        self.change(x, "confirm", id=i, deal=d)
+                self.change(b, "review", id=i, deal=d, stars=4, body="Helpful")
+                self.assertEqual(self.state(a)["deals"][0]["stars"], 4)
+                self.assertEqual(self.state(a)["deals"][0]["stage"], "Completed")
+
+    def test_community(self):
+        b, a, c, m = self.b, self.a, self.c, self.m
+        self.change(b, "follow", id=2)
+        i = self.post(a, "Group buy", target="3")
+        self.change(c, "join", id=i, qty=2)
+        self.change(b, "join", 422, id=i, qty=2)
+        self.assertEqual(len(a.get("/campus/1").json()["members"]), 1)
+        self.assertFalse(b.get("/campus/1").json()["members"])
+        i = self.post(a, "Opportunity", 0, link="https://example.test")
+        self.change(b, "applied", id=i)
+        self.change(c, "verify", 403, id=i)
+        self.change(m, "verify", id=i)
+        self.assertEqual(self.state(b)["items"][0]["checked"], 1)
+        self.change(b, "report", id=i, body="Wrong dates")
+        report = m.get("/state").json()["admin"]["reports"][0]
+        self.assertEqual(
+            m.post(
+                "/do/resolve", json={"id": report["id"], "body": "Reviewed"}
+            ).status_code,
+            200,
+        )
+        self.assertIn(
+            "Resolved", m.get("/state").json()["admin"]["reports"][0]["status"]
+        )
+        self.change(m, "hide", id=i)
+        self.assertEqual(b.get("/campus/" + str(i)).status_code, 403)
+        i = self.post(a, "Post", 0)
+        self.change(c, "like", id=i)
+        self.change(b, "comment", id=i, body="Thanks")
+        self.assertEqual(
+            a.get("/campus/" + str(i)).json()["comments"][0]["body"], "Thanks"
+        )
+        self.change(b, "settings", searches=["Books"], stats=True)
+        self.assertEqual(self.state(b)["settings"]["searches"], ["Books"])

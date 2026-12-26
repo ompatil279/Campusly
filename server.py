@@ -341,6 +341,7 @@ def state(req: Request):
             u,
         )
         out = dict(
+            campus=campus_state(q,me),
             ai=bool(
                 os.getenv("AI_ENDPOINT")
                 and os.getenv("AI_KEY")
@@ -1153,4 +1154,6 @@ async def webhook(req: Request):
     return {}
 
 
+import market
+campus_state=market.install(app,db,user,now,signal,notify,blocked,throttle,origin)
 app.mount("/", StaticFiles(directory="web", html=True))
