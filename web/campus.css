@@ -1,34 +1,3 @@
-:root {
-  --bg: #f5f7fa;
-  --paper: #fff;
-  --ink: #101828;
-  --soft: #596579;
-  --secondary: #667085;
-  --edge: #e4e7ec;
-  --action: #06f;
-  --accent: #0047cc;
-  --tint: #eaf3ff;
-  --lift: 0 10px 32px #1737730c, 0 2px 6px #17377306;
-  font-family:
-    Inter,
-    Manrope,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    Arial,
-    sans-serif;
-}
-:root.dark {
-  --bg: #090d16;
-  --paper: #121826;
-  --raised: #1c2536;
-  --accent: #76abff;
-  --bright: #4d94ff;
-  --ink: #f8fafc;
-  --edge: #26334c;
-  --soft: #b6c0d1;
-  --tint: #192c4b;
-}
 button,
 .card,
 .btn {
@@ -36,12 +5,6 @@ button,
     transform 0.2s,
     box-shadow 0.2s,
     background 0.2s;
-}
-.primary {
-  background: #005ce8;
-}
-.primary:hover {
-  background: #0047cc;
 }
 .public {
   top: 12px;
@@ -510,7 +473,7 @@ progress {
   max-height: 38vh;
 }
 [data-act="compose"].mobile {
-  background: var(--action);
+  background: var(--solid);
   color: white;
 }
 .changed {

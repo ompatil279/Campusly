@@ -1,0 +1,59 @@
+"""Run from repository root. Exercise the public UI against a fresh server."""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from playwright.sync_api import sync_playwright
+
+URL = "http://127.0.0.1:8344"
+WIDTHS = (320, 360, 390, 430, 768, 1024, 1440, 1920)
+
+
+def check(page):
+    page.goto(URL)
+    page.locator(".intro").wait_for()
+    for dark, color in [(False, "rgb(246, 248, 252)"), (True, "rgb(8, 13, 23)")]:
+        if dark:
+            page.get_by_role("button", name="Toggle dark mode").click()
+        assert page.evaluate("getComputedStyle(document.body).backgroundColor") == color
+        for width in WIDTHS:
+            page.set_viewport_size(dict(width=width, height=850))
+            assert page.evaluate("document.body.scrollWidth <= innerWidth"), width
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
+        server = subprocess.Popen(
+            [sys.executable, "-m", "uvicorn", "server:app", "--port", "8344",
+             "--log-level", "warning"],
+            env={**os.environ, "DATABASE": temp + "/test.db", "ORIGIN": URL,
+                 "AI_KEY": "", "SMTP_HOST": ""},
+        )
+        try:
+            for _ in range(100):
+                if server.poll() is not None:
+                    raise RuntimeError("Test server stopped")
+                try:
+                    urllib.request.urlopen(URL).close()
+                    break
+                except OSError:
+                    time.sleep(0.1)
+            else:
+                raise TimeoutError("Test server unavailable")
+            browser = pw.chromium.launch(
+                executable_path=os.getenv("CHROME") or shutil.which("chromium")
+            )
+            errors = []
+            page = browser.new_page(reduced_motion="reduce")
+            page.set_default_timeout(6000)
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            check(page)
+            assert not errors, errors
+            browser.close()
+            print("Design checks passed")
+        finally:
+            server.terminate()
+            server.wait()
