@@ -20,3 +20,5 @@ The additive previews table references exactly one listing or project per row wi
 The existing campus_preferences JSON can store a layout object with order, hidden and pinned arrays of validated section names. POST /campus/layout updates only this object for the current member. Older records without a layout continue to use section preferences.
 
 product_filters stores up to twenty named filter sets per account. Criteria use the same validation as discovery. Reads and removal are restricted to the owner.
+
+price_targets stores at most one private limit per account and listing. A matching price drop creates one in-app alert and clears that limit in the same transaction. Hiding, relisting, closing or reserving the listing also clears limits.

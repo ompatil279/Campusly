@@ -225,3 +225,18 @@ class Exchange(unittest.TestCase):
         self.assertEqual(self.state(self.b)["filters"][0], saved)
         self.change(self.b, "filter_remove", id=saved["id"])
         self.assertFalse(self.state(self.b)["filters"])
+
+    def test_price_target(self):
+        i = self.post(self.a, "Sale")
+        self.change(self.a, "watch", 403, id=i, target=400)
+        self.change(self.b, "watch", 422, id=i, target=500)
+        self.change(self.b, "save", id=i)
+        self.change(self.b, "watch", id=i, target=400)
+        self.assertIsNone(self.c.get(f"/campus/{i}").json()["watch"])
+        self.change(self.a, "price", id=i, price=450)
+        self.assertFalse(self.b.get("/state").json()["events"])
+        self.change(self.a, "price", id=i, price=400)
+        self.change(self.a, "price", id=i, price=395)
+        events = self.b.get("/state").json()["events"]
+        self.assertEqual(sum("Target reached" in e["body"] for e in events), 1)
+        self.assertIsNone(self.b.get(f"/campus/{i}").json()["watch"])

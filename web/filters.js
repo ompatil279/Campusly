@@ -70,3 +70,29 @@ actions.forget = async (id) => {
   await action("filter_remove", {id: +id});
   await sync();
 };
+
+function priceChart(records) {
+  if (records.length < 2) return "<p>No price changes yet.</p>";
+  const prices = records.map(x => x.price).reverse();
+  const min = Math.min(...prices), max = Math.max(...prices);
+  const points = prices.map((price, i) =>
+    [5 + (i * 310 / (prices.length - 1)), 78 - 68 * (price - min) / (max - min || 1)].join(","));
+  return '<p>Low ' + inr(min) + ' · High ' + inr(max) + '</p>' +
+    '<svg style="width:100%;height:auto;color:var(--accent)" aria-hidden="true" viewBox="0 0 320 88">' +
+    '<polyline points="' + points.join(" ") + '" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
+}
+function watchForm(id, watch) {
+  return '<details' + (watch ? " open" : "") + '><summary>Price alert' +
+    (watch ? " · " + inr(watch.target) : "") + '</summary>' +
+    '<form id="target" data-id="' + id + '">' +
+    input("target", "Notify me once at or below (INR)", watch?.target, "number", true) +
+    submit(watch ? "Change price alert" : "Set price alert") +
+    (watch ? btn("stopWatch:" + id, "Remove price alert") : "") +
+    "</form></details>";
+}
+async function watchPrice(id, target) {
+  await action("watch", {id: +id, target});
+  await actions.item(id);
+}
+forms.target = (d, form) => watchPrice(form.dataset.id, d.target);
+actions.stopWatch = (id) => watchPrice(id, 0);

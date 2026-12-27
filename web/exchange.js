@@ -664,12 +664,14 @@ actions.item = async (id) => {
       id +
       '"></details>' +
       (x.price
-        ? "<details><summary>Price history</summary>" +
+        ? '<details><summary>Price history</summary>' + priceChart(d.prices) +
           d.prices
             .map((v) => "<p>" + stamp(v.stamp) + " · " + inr(v.price) + "</p>")
             .join("") +
           "</details>"
         : "") +
+      (!own && live && ["Sale", "Rental", "Service"].includes(k) && x.price > 1
+        ? watchForm(id, d.watch) : "") +
       (own
         ? row(
             live && x.price ? op("price", "Change price") : "",

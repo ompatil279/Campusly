@@ -175,6 +175,7 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                 comments=q(
                     "SELECT * FROM responses WHERE l=? ORDER BY id DESC LIMIT 100", (i,)
                 ).fetchall(),
+                watch=q("SELECT target FROM price_targets WHERE l=? AND u=?", (i,u)).fetchone(),
                 prices=q(
                     "SELECT price,stamp FROM prices WHERE l=? ORDER BY rowid DESC LIMIT 50",
                     (i,),
@@ -373,7 +374,14 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                 if action == "view":
                     q("INSERT OR REPLACE INTO viewed VALUES(?,?,?)", (u, i, now()))
                     return {}
-                if action == "save":
+                if action == "watch":
+                    allow(not mine and active and kind in ("Sale", "Rental", "Service"))
+                    target = amount(d.get("target"), 0)
+                    valid(target < a["price"], "Choose a target below the current price")
+                    q("DELETE FROM price_targets WHERE l=? AND u=?", (i,u))
+                    if target:
+                        q("INSERT INTO price_targets VALUES(?,?,?)", (i,u,target))
+                elif action == "save":
                     if not q(
                         "DELETE FROM favorites WHERE l=? AND u=?", (i, u)
                     ).rowcount:
@@ -418,6 +426,7 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                     allow(me["admin"])
                     if action == "hide":
                         q("DELETE FROM previews WHERE listing=?", (i,))
+                        q("DELETE FROM price_targets WHERE l=?", (i,))
                         valid(
                             a["state"] == "Open" or a["hidden"],
                             "Cannot hide an active handoff",
@@ -434,17 +443,21 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                     q("INSERT INTO prices VALUES(?,?,?)", (i, price, now()))
                     if price < a["price"]:
                         for f in q(
-                            "SELECT u FROM favorites WHERE l=?", (i,)
+                            """SELECT u, target FROM price_targets WHERE l=? AND target>=?
+                            UNION ALL SELECT u, NULL FROM favorites f WHERE l=?
+                            AND NOT EXISTS (SELECT 1 FROM price_targets t WHERE t.l=f.l AND t.u=f.u)""",
+                            (i, price, i),
                         ).fetchall():
                             if not blocked(q, u, f["u"]):
-                                alert(
-                                    f["u"], f"Price dropped to INR {price} · " + subject
-                                )
+                                label = "Target reached" if f["target"] else "Price dropped"
+                                alert(f["u"], f"{label} to INR {price} · " + subject)
+                        q("DELETE FROM price_targets WHERE l=? AND target>=?", (i, price))
                 elif action in ("close", "relist"):
                     allow(
                         mine and a["state"] not in ("Reserved", "Borrowed", "Returning")
                     )
                     q("DELETE FROM previews WHERE listing=?", (i,))
+                    q("DELETE FROM price_targets WHERE l=?", (i,))
                     if action == "close":
                         q("UPDATE listings SET state='Closed' WHERE id=?", (i,))
                         q(
@@ -499,6 +512,7 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                             day(o["starts"])
                         new = "Reserved"
                         q("DELETE FROM previews WHERE listing=?", (i,))
+                        q("DELETE FROM price_targets WHERE l=?", (i,))
                         q(
                             "UPDATE deals SET stage='Declined' WHERE l=? AND id!=? AND stage='Offered'",
                             (i, j),

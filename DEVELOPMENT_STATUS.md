@@ -27,7 +27,8 @@ Current score **40/100**. F3 passed for command selection, page reload and brows
 | 04d | Contextual recommendations | P0 | Shared interests and listing match reasons | Exclude blocked collaborators | Profiles and blocks | Emulated | 16 tests and two browser flows | IMPLEMENTED | VERIFIED | [92afae7](https://github.com/ompatil279/Campusly/commit/92afae725bbcbd0b8cfa472a589543d3ee4b773d) | No semantic matching |
 | 05a | Product previews and gallery | P0 | Quick look, swipe and keyboard viewing | Existing authorized photos | pictures | Emulated | 2 uploads, 4 widths, offer and handoff | IMPLEMENTED | VERIFIED | [364fd69](https://github.com/ompatil279/Campusly/commit/364fd693690d88f877fd34f6e70e872b581a387c) | Physical swipe and checkout checks |
 | 05b | Paginated product search | P0 | Criteria editor, next and previous | Search API | Parameterized keyset paging | Emulated | 17 tests and mobile marketplace | IMPLEMENTED | VERIFIED | [a958db7](https://github.com/ompatil279/Campusly/commit/a958db7262b2a9f775bf59da538fd77d5f00060e) | Snapshot still loads inventory |
-| 05c | Saved filter sets | P0 | Name, reapply and remove criteria | Owner-only save and delete | product_filters | Emulated | 18 tests and browser reload | IMPLEMENTED | TESTED | Current change | Scheduled alerts later |
+| 05c | Saved filter sets | P0 | Name, reapply and remove criteria | Owner-only save and delete | product_filters | Emulated | 18 tests and browser reload | IMPLEMENTED | VERIFIED | [ae1e29a](https://github.com/ompatil279/Campusly/commit/ae1e29a03dc2b5b2b1001a24e232aea5cbbdd10c) | Scheduled alerts later |
+| 05d | Price tracking | P0 | Price chart and one-time target controls | Atomic threshold alerts | price_targets and prices | Emulated | 19 tests and mobile alert set and removal | IMPLEMENTED | TESTED | Current change | Push alerts later |
 
 ## Findings
 
