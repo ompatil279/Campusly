@@ -62,3 +62,40 @@ document.addEventListener("drop", e => {
   draggedTask = null;
   run(() => actions.move(id, lane.dataset.lane));
 });
+
+function sharedStudio() {
+  const admin = R.creator === S.me.id;
+  const role = admin ? "Creator" : R.contributor === S.me.id ? "Contributor" : "Team member";
+  const writable = !["Closed","Disputed"].includes(R.state);
+  return '<section class="card stack">' + row("<h3>Team notes</h3>", tag(role)) +
+    (R.note ? '<div class="copy">' + esc(R.note.body) + "</div><small>" +
+      esc(person(R.note.author).name) + " · " + stamp(R.note.stamp) + "</small>" : "") +
+    (writable ? btn("teamNote","Edit team notes","pencil","active") : "") +
+    "<h3>Meetings</h3>" +
+    (R.meetings.map(m => row("<b>" + esc(m.subject) + "</b>", tag(stamp(m.starts)),
+      esc(m.minutes) + " min", writable && (admin || m.author === S.me.id) && m.starts*1000 > Date.now() ?
+        btn("cancelMeet:" + m.id,"Cancel meeting") : "")).join("") || "<p>No meetings scheduled</p>") +
+    (writable ? btn("meeting","Schedule meeting","calendar","active") : "") + "</section>";
+}
+actions.teamNote = () => modal("Shared team notes", '<form id="teamNote" data-version="' +
+  (R.note?.version || 0) + '" data-room="' + rid + '">' +
+  input("body","Visible to everyone in this team", R.note?.body || "", "area") +
+  submit("Save shared notes") + "</form>");
+actions.meeting = () => modal("New team meeting", '<form id="meeting" data-room="' + rid + '">' +
+  input("subject","Meeting title and location","","text",true) +
+  input("starts","When · your local time","","datetime-local",true) +
+  input("minutes","Duration in minutes",30,"number",true) +
+  submit("Schedule") + "</form>");
+async function saveTeam(f, name, d) {
+  await api("team/" + f.dataset.room + "/" + name, d);
+  sheet.close();
+  await sync();
+}
+forms.teamNote = (d, f) => saveTeam(f, "notes", {...d,version:Number(f.dataset.version)});
+forms.meeting = (d, f) => saveTeam(f, "schedule", {...d,starts:Date.parse(d.starts)/1000});
+actions.cancelMeet = async id => {
+  if (await ask("Cancel this meeting for the team?", "Cancel meeting")) {
+    await api("team/" + rid + "/unschedule", {id});
+    await sync();
+  }
+};

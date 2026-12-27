@@ -1139,6 +1139,9 @@ def group_detail(req: Request, r: int):
         u = user(q, req)["id"]
         a, ids = group(q, u, r)
         return dict(
+            state=a["state"],
+            note=q("SELECT * FROM studio_notes WHERE r=?", (r,)).fetchone(),
+            meetings=q("SELECT * FROM meetings WHERE r=? ORDER BY starts", (r,)).fetchall(),
             members=sorted(ids),
             creator=a["owner"],
             contributor=a["c"],
@@ -1155,8 +1158,32 @@ async def group_action(req: Request, r: int, action: str, d: dict):
         throttle("group" + str(u), 60)
         a, ids = group(q, u, r)
         check(a["state"] not in ("Disputed", "Closed"))
-        if action == "send":
+        if action in ("send","notes","schedule","unschedule"):
             check(not any(blocked(q, u, b) for b in ids))
+        if action == "notes":
+            version = d.get("version")
+            current = q("SELECT version FROM studio_notes WHERE r=?", (r,)).fetchone()
+            check(type(version) is int and version == (current["version"] if current else 0),
+                  "Notes changed. Copy your edits and reopen the team.", 409)
+            body = d.get("body")
+            require(isinstance(body,str) and len(body)<=8000)
+            q("INSERT OR REPLACE INTO studio_notes VALUES(?,?,?,?,?)", (r,body,version+1,u,now()))
+        elif action == "schedule":
+            starts = number(d.get("starts"), 4102444800)
+            minutes = number(d.get("minutes"), 480)
+            require(starts > now(), "Choose a future meeting")
+            check(not q("""SELECT 1 FROM meetings WHERE r=? AND starts<?
+                           AND starts+minutes*60>?""",(r,starts+minutes*60,starts)).fetchone(),
+                  "Meeting times overlap",409)
+            subject = field(d,"subject",140)
+            q("INSERT INTO meetings(r,author,subject,starts,minutes) VALUES(?,?,?,?,?)",
+              (r,u,subject,starts,minutes))
+            notify(q,ids-{u},None,"Meeting scheduled · " + subject)
+        elif action == "unschedule":
+            check(q("DELETE FROM meetings WHERE r=? AND id=? AND (author=? OR ?=?) AND starts>?",
+                    (r,number(d.get("id")),u,u,a["owner"],now())).rowcount)
+            notify(q,ids-{u},None,"A team meeting was cancelled")
+        elif action == "send":
             q(
                 "INSERT INTO team_messages(r,u,body,created) VALUES(?,?,?,?)",
                 (r, u, field(d, "body"), now()),

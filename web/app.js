@@ -1693,7 +1693,8 @@ views.Team = () => {
   return (
     btn("go:Workspace", "Workspaces", "arrow-left") +
     title(S.groups.find((x) => x.r === rid)?.title) +
-    "<p>Team members see the full group discussion only. Agreements, files, private messages and payments remain between the creator and contributor.</p>" +
+    "<p>Team members see the group discussion, shared notes and meetings. Agreements, files, private messages and payments remain between the creator and contributor.</p>" +
+    sharedStudio() +
     row(...R.members.map((id) => tag(person(id).name))) +
     (admin
       ? '<form id="addMember"><select name="id" aria-label="Add team member" required><option value="">Select a member</option>' +
@@ -1743,7 +1744,7 @@ forms.message = async (d) => {
   await sync();
 };
 forms.addMember = async (d) => {
-  if (await ask("Share the group chat history with this member?", "Add member")) {
+  if (await ask("Share the group chat history, notes and meetings with this member?", "Add member")) {
     await api("team/" + rid + "/add", d);
     await sync();
   }

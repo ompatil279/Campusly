@@ -120,6 +120,30 @@ class Flow(unittest.TestCase):
                              ["Agreed","Closed"])
             self.assertEqual(len(q("SELECT u FROM approvals WHERE v=?", (selected,)).fetchall()),2)
 
+    def test_shared_studio(self):
+        a,b,c = self.a,self.b,self.c
+        p = self.post(a,"publish",terms=self.t)["p"]
+        r = self.post(b,"discuss",p=p)["r"]
+        self.post(b,"offer",r=r,terms=self.t)
+        for user in (b,a):
+            self.post(user,"approve",r=r,v=1)
+        path = f"/team/{r}"
+        self.assertEqual(a.post(path+"/add",json={"id":3}).status_code,200)
+        note = {"version":0,"body":"Team plan"}
+        self.assertEqual(c.post(path+"/notes",json=note).status_code,200)
+        self.assertEqual(a.post(path+"/notes",json=note).status_code,409)
+        meeting = dict(subject="Review",starts=self.s.now()+3600,minutes=30)
+        self.assertEqual(b.post(path+"/schedule",json=meeting).status_code,200)
+        self.assertEqual(c.post(path+"/schedule",json=meeting).status_code,409)
+        view = c.get(path).json()
+        self.assertEqual(view["note"]["body"],"Team plan")
+        self.assertFalse(set(view) & {"tasks","approvals","files","versions","payments"})
+        self.assertEqual(c.get(f"/room/{r}").status_code,403)
+        self.assertEqual(c.post(path+"/unschedule",json={"id":1}).status_code,403)
+        self.assertEqual(a.post(path+"/unschedule",json={"id":1}).status_code,200)
+        self.assertEqual(a.post(path+"/remove",json={"id":3}).status_code,200)
+        self.assertEqual(c.post(path+"/notes",json=note).status_code,403)
+
     def test_studio_tasks(self):
         a,b = self.a,self.b
         p = self.post(a,"publish",terms=self.t)["p"]

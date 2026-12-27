@@ -76,3 +76,9 @@ task_plan adds optional metadata to existing tasks. Unplanned tasks default
 to normal priority. A top-level task may depend on one earlier top-level
 task in the same workspace. A subtask inherits its parent's prerequisite.
 Relationships are fixed on creation and task moves validate both directions.
+
+### Shared Studio
+studio_notes stores one version-checked document per workspace. meetings
+uses Unix seconds and minutes. Conflicts are checked per team. Current team
+members can read both resources. Only a meeting author or project creator
+can cancel an upcoming meeting. Team responses omit private room resources.

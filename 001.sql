@@ -135,3 +135,11 @@ CREATE TABLE IF NOT EXISTS task_plan(
  milestone INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS task_children ON task_plan(parent);
 CREATE INDEX IF NOT EXISTS task_dependents ON task_plan(prerequisite);
+
+CREATE TABLE IF NOT EXISTS studio_notes(
+ r INTEGER PRIMARY KEY REFERENCES spaces(r),body TEXT NOT NULL,version INTEGER NOT NULL,
+ author INTEGER REFERENCES users,stamp INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS meetings(
+ id INTEGER PRIMARY KEY,r INTEGER REFERENCES spaces(r),author INTEGER REFERENCES users,
+ subject TEXT NOT NULL,starts INTEGER NOT NULL,minutes INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS meeting_times ON meetings(r,starts);
