@@ -261,10 +261,12 @@ forms.auth = async (d) => {
     return;
   }
   mode = "welcome";
-  page = views[afterLogin] ? afterLogin : "Home";
+  const selling = afterLogin === "Sell";
+  page = selling ? "Market" : views[afterLogin] ? afterLogin : "Home";
   rid = 0;
   afterLogin = "Home";
   await sync();
+  if (selling) actions.newItem("Sale");
   connect();
 };
 actions.logout = async () => {

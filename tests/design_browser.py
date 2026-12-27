@@ -15,6 +15,8 @@ WIDTHS = (320, 360, 390, 430, 768, 1024, 1440, 1920)
 def check(page):
     page.goto(URL)
     page.locator(".intro").wait_for()
+    assert page.locator(".study").evaluate("el => el.complete && el.naturalWidth > 0")
+    assert page.locator("h1").inner_text() == "Everything your campus needs."
     page.keyboard.press("Tab")
     assert page.evaluate("document.activeElement.matches('.skip')")
     page.keyboard.press("Enter")
@@ -63,6 +65,29 @@ def check(page):
         assert page.evaluate("window.choice") is accepted
 
 
+def landing_actions(browser):
+    for index, (label, selector) in enumerate([
+        ("Explore Campusly", "main .universal"),
+        ("Start Selling", '#publishItem[data-kind="Sale"]'),
+        ("Post a Project", "#listing"),
+    ]):
+        tab = browser.new_page(viewport={"width": 390 if index == 1 else 1440, "height": 900})
+        tab.set_default_timeout(10000)
+        tab.goto(URL)
+        tab.locator(".intro").wait_for()
+        if index < 2:
+            tab.screenshot(path=f"build/hero-{index}.png", animations="disabled")
+        tab.get_by_role("button", name=label, exact=True).click()
+        tab.locator("#auth [name=name]").fill("Test")
+        tab.locator("#auth [name=email]").fill(f"visitor{index}@example.test")
+        tab.locator("#auth [name=password]").fill("Test-only-passphrase")
+        tab.locator("#auth button").click()
+        tab.locator(selector).wait_for()
+        if index == 0:
+            assert tab.evaluate("page") == "Market"
+        tab.close()
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         server = subprocess.Popen(
@@ -91,6 +116,7 @@ if __name__ == "__main__":
             page.set_default_timeout(6000)
             page.on("pageerror", lambda error: errors.append(str(error)))
             check(page)
+            landing_actions(browser)
             assert not errors, errors
             browser.close()
             print("Design checks passed")

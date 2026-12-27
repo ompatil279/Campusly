@@ -83,22 +83,24 @@ function landing() {
     btn("mode:register", "Get started", "", "primary") +
     btn("frontMenu", "", "menu") +
     "</div></div></header>" +
-    '<main id="main" tabindex="-1" class="landing"><section class="intro"><div class="pitch"><h1>Your Campus.<br><em>Unlimited<br class="wrapline"> Possibilities.</em></h1><p>Buy, sell, collaborate and turn your skills into opportunities, all within your campus.</p>' +
+    '<main id="main" tabindex="-1" class="landing"><section class="intro"><div class="pitch"><h1>Everything your <em>campus needs.</em></h1><p>Discover products, earn through your skills, find teammates and build something remarkable.</p>' +
     campusSearch() +
     row(
       btn("enter:Market", "Explore Campusly", "compass", "primary"),
-      btn("enter:Create", "Post a Request", "plus", "outline"),
+      btn("enter:Sell", "Start Selling", "shopping-bag", "outline"),
+      btn("enter:Create", "Post a Project", "plus", "link"),
     ) +
-    "</div>" +
-    '<div class="scene" aria-hidden="true"><div class="halo"></div><div class="book"><b>' +
-    icon("layers-3") +
-    ' Campusly</b><div class="rings"></div></div><div class="pencil"></div><div class="float one">' +
-    icon("shopping-bag") +
-    '<div><small>Marketplace</small><b>Find textbooks</b></div></div><div class="float two">' +
-    icon("message-circle") +
-    '<div><small>Projects</small><b>Discuss an offer</b></div></div><div class="float three">' +
-    icon("users-round") +
-    "<b>Find a team</b></div></div></section>" +
+    '</div><div class="scene" aria-hidden="true"><div class="halo"></div>' +
+    '<img src="/study.webp" width="840" height="840" class="study" alt="" fetchpriority="high">' +
+    [
+      ["one", "file-text", "Project proposal", "Campus map · ₹1,200"],
+      ["two", "message-circle", "Message", "Meet at the library?"],
+      ["three", "pen-tool", "Portfolio", "UI design · Illustration"],
+    ].map(([style, symbol, label, text]) =>
+      '<div class="float ' + style + '">' + icon(symbol) +
+      '<div><small>' + label + '</small><b>' + text + '</b></div></div>'
+    ).join("") +
+    '<small class="illustration">Illustrative preview</small></div></section>' +
     '<section class="launch"><h2>Explore <span>Campusly</span></h2><div class="choices">' +
     gates() +
     "</div></section>" +
