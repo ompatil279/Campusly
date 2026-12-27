@@ -277,7 +277,10 @@ actions.logout = async () => {
   history.replaceState(null, "", location.pathname);
   location.reload();
 };
-actions.dismiss = () => sheet.close();
+actions.dismiss = async () => {
+  sheet.close();
+  if (S && page === "Orders") await sync();
+};
 actions.theme = () => appearance.toggle("theme");
 actions.density = () => appearance.toggle("density");
 const densityControl = () =>
@@ -1654,6 +1657,7 @@ views.Admin = () => {
           row(
             tag(x.status),
             tag("From #" + x.u + " about #" + x.target),
+            x.rental && x.status === "Open" ? btn("evidence:" + x.rental, "View condition photos") : "",
             x.status === "Open" ? btn("admin:resolve:" + x.id, "Resolve") : "",
           ) +
           "</div>",

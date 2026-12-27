@@ -1,7 +1,7 @@
 import os, sqlite3, time, secrets, hashlib, json, re, asyncio, io, smtplib, ssl
 from collections import defaultdict, deque
 from contextlib import contextmanager, asynccontextmanager, suppress
-import auctions, logging
+import auctions, rentals, logging
 from datetime import date
 from email.message import EmailMessage
 from pathlib import Path
@@ -21,23 +21,23 @@ from textwrap import wrap
 
 def settle_due():
     with db() as q:
-        return auctions.settle(q, now(), blocked, notify)
+        return auctions.settle(q, now(), blocked, notify) | rentals.remind(q, notify)
 
 
-async def auction_timer():
+async def market_timer():
     while True:
         try:
             ids = await asyncio.to_thread(settle_due)
             if ids:
                 await signal(ids)
         except sqlite3.Error:
-            logging.exception("Auction settlement will retry")
+            logging.exception("Marketplace sweep will retry")
         await asyncio.sleep(15)
 
 
 @asynccontextmanager
 async def lifespan(app):
-    timer = asyncio.create_task(auction_timer())
+    timer = asyncio.create_task(market_timer())
     try:
         yield
     finally:
@@ -411,7 +411,8 @@ def state(req: Request):
             out["admin"] = dict(
                 count=rows("SELECT count(*) n FROM projects")[0]["n"],
                 users=rows("SELECT id,name,suspended,verified FROM users"),
-                reports=rows("SELECT * FROM reports"),
+                reports=rows("""SELECT r.*,c.d rental FROM reports r
+                    LEFT JOIN rental_cases c ON c.report=r.id"""),
                 audit=rows("SELECT * FROM audit ORDER BY id DESC LIMIT 100"),
                 commission=rows("SELECT commission FROM config")[0]["commission"],
                 transactions=rows("SELECT id,amount,state,fee FROM payments"),
@@ -622,6 +623,10 @@ async def execute(action: str, d: dict, req: Request):
                 check(report)
                 reason = field(d, "body")
                 q("UPDATE reports SET status=? WHERE id=?", ("Resolved • " + reason, i))
+                case = q("SELECT d FROM rental_cases WHERE report=?", (i,)).fetchone()
+                if case:
+                    ids = {report["u"], report["target"]}
+                    notify(q, ids, None, f"Rental #{case['d']} resolved · " + reason)
                 if report["r"]:
                     r = report["r"]
                     a = room(q, report["u"], r)

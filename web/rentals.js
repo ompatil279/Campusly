@@ -58,3 +58,34 @@ actions.freeDate = async (id, block) => {
   await action("unblock_date", {id, block});
   await actions.item(id);
 };
+
+function rentalReturn(o) {
+  const active = ["Borrowed", "Returning"].includes(o.stage);
+  if (!active && o.stage !== "Completed") return "";
+  return '<section class="stack">' +
+    (o.dispute ? "<p>Dispute · " + esc(o.dispute) + "</p>" : "") +
+    btn("evidence:" + o.id, "View condition photos", "camera") +
+    (active ? '<details><summary>Add condition photo</summary><form id="proof" data-id="' +
+      o.id + '"><p>Up to three photos each. Both participants retain access. Moderators can view them during an open dispute.</p>' +
+      '<input aria-label="Condition photo" name="file" type="file" required accept="image/png,image/jpeg,image/webp">' +
+      submit("Save photo") + "</form></details>" : "") +
+    (active && !o.dispute ? '<details><summary>Report damage or open dispute</summary>' +
+      '<form id="damage" data-id="' + o.id + '">' +
+      input("body", "Describe the issue for moderators", "", "area", true) +
+      "<p>Opening a dispute pauses return confirmation until a moderator resolves it.</p>" +
+      submit("Open dispute") + "</form></details>" : "") + "</section>";
+}
+forms.proof = async (d, f) => {
+  const data = new FormData(f);
+  const id = f.dataset.id;
+  await api("file/rental/proof/" + id, data);
+  await actions.evidence(id);
+};
+forms.damage = (d, f) => updateOrder("damage", f.dataset.id, d);
+actions.evidence = async id => {
+  const photos = await api("proof/" + Number(id));
+  modal("Return condition", (photos.map(p => '<figure><img width="100%" alt="Rental condition" src="/proof/' +
+    Number(id) + '/' + p.id + '"><figcaption>' + esc(person(p.u).name) + " · " +
+    stamp(p.stamp) + "</figcaption></figure>").join("") || empty("No photos uploaded")) +
+    (orderById(id) ? btn("order:" + id, "Back to order") : ""));
+};

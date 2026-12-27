@@ -46,3 +46,11 @@ snapshot retain the day rate until approval converts them to a total.
 rental_blocks excludes owner downtime. Request, approval and blackout checks
 share BEGIN IMMEDIATE. Booked holds a window. The exclusive_deal index still
 limits physical custody. A missed pickup expires on the next marketplace sync.
+
+### Returns and disputes
+return_reminders deduplicates in-app notices for both parties in the final
+24 hours or on the next sweep if overdue. return_proof stores up to three
+re-encoded condition images per party. rental_cases connects one order to one
+moderation report. Only parties and moderators handling an open case can read
+proof. Resolution restores return confirmation and revokes moderator access.
+Photos remain with the order. Set a retention policy before production use.

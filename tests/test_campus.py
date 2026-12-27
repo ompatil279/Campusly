@@ -216,6 +216,41 @@ class Exchange(unittest.TestCase):
         self.change(self.p, "offer", id=i, note="Days", starts="2099-01-01", ends="2099-01-02", price=500)
         self.assertEqual(self.state(self.p)["deals"][0]["price"], 1000)
 
+    def test_return_case(self):
+        i = self.post(self.a, "Rental")
+        today = date.today().isoformat()
+        j = self.change(self.b,"offer",id=i,price=500,note="Camera",starts=today,ends=today)["deal"]
+        data = dict(id=i,deal=j)
+        self.change(self.a,"accept",**data)
+        for c in (self.a,self.b):
+            self.change(c,"confirm",**data)
+        self.s.settle_due()
+        self.s.settle_due()
+        with self.s.db() as q:
+            self.assertEqual(len(q("SELECT * FROM events WHERE body LIKE 'Rental return due%'").fetchall()),2)
+        buf = io.BytesIO()
+        Image.new("RGB",(20,20)).save(buf,"PNG")
+        def upload(c):
+            return c.post(f"/file/rental/proof/{j}",files={"file":buf.getvalue()}).status_code
+        self.assertEqual(upload(self.c),403)
+        self.assertEqual(upload(self.b),200)
+        path = f"/proof/{j}/1"
+        self.assertEqual(self.c.get(path).status_code,403)
+        self.assertEqual(self.m.get(path).status_code,403)
+        self.assertEqual(self.a.get(path).status_code,200)
+        self.change(self.b,"return",body="Scratch",**data)
+        self.change(self.a,"damage",body="Inspect scratch",**data)
+        self.change(self.a,"damage",409,body="Duplicate",**data)
+        self.change(self.b,"confirm",409,**data)
+        self.assertEqual(self.m.get(path).status_code,200)
+        report = self.m.get("/state").json()["admin"]["reports"][0]
+        self.assertEqual(report["rental"], j)
+        self.assertEqual(self.m.post("/do/resolve",json=dict(id=report["id"],body="Resolved")).status_code,200)
+        self.assertEqual(self.m.get(path).status_code,403)
+        for c in (self.a,self.b):
+            self.change(c,"confirm",**data)
+        self.assertEqual(upload(self.b),403)
+
     def test_modes(self):
         b = self.b
         for kind in ["Wanted", "Service", "Rental", "Skill swap", "Exchange", "Found"]:

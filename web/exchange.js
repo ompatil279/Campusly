@@ -914,7 +914,7 @@ actions.order = async (id) => {
         ["Offered", "Booked", "Reserved"].includes(o.stage) && !o.buyer_ok && !o.seller_ok
           ? op("cancel", "Cancel offer")
           : "",
-        ["Booked", "Reserved", "Returning"].includes(o.stage)
+        ["Booked", "Reserved", "Returning"].includes(o.stage) && o.dispute !== "Open"
           ? confirmed
             ? tag("Waiting for the other person")
             : op(
@@ -925,6 +925,7 @@ actions.order = async (id) => {
         !owner && o.stage === "Borrowed" ? op("return", "Record return") : "",
         op("refresh", "Refresh order"),
       ) +
+      (o.kind === "Rental" ? rentalReturn(o) : "") +
       (!owner && !o.stars && o.stage === "Completed"
         ? '<form id="rate" data-id="' +
           id +

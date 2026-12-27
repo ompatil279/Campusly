@@ -176,7 +176,8 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
             (u, u, u, me["admin"], u, u),
         ).fetchall()
         deals = q(
-            """SELECT d.*,l.title,l.owner,l.kind,t.unit,t.units,t.rate,t.begins,t.until_at
+            """SELECT d.*,l.title,l.owner,l.kind,t.unit,t.units,t.rate,t.begins,t.until_at,
+        (SELECT status FROM rental_cases c JOIN reports r ON r.id=c.report WHERE c.d=d.id) dispute
         FROM deals d JOIN listings l ON d.l=l.id LEFT JOIN rental_terms t ON t.d=d.id
         WHERE d.u=? OR l.owner=? ORDER BY d.id DESC""",
             (u, u),
@@ -333,6 +334,48 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
             store_access(q, u, u)
             q("INSERT OR REPLACE INTO store_images VALUES(?,?,?)", (u,slot,buf.getvalue()))
         return {}
+
+    def evidence_access(q, req, j, write=False):
+        me = user(q, req)
+        o = q("""SELECT d.u,l.owner,d.stage FROM deals d JOIN listings l ON l.id=d.l
+                 WHERE d.id=? AND l.kind='Rental'""", (j,)).fetchone()
+        allow(o)
+        if me["id"] not in (o["u"], o["owner"]):
+            allow(not write and me["admin"] and q("""SELECT 1 FROM rental_cases c
+                  JOIN reports r ON r.id=c.report WHERE c.d=? AND r.status='Open'""", (j,)).fetchone())
+        else:
+            allow(not blocked(q, o["owner"], o["u"]))
+        if write:
+            allow(o["stage"] in ("Borrowed", "Returning"))
+            valid(q("SELECT count(*) n FROM return_proof WHERE d=? AND u=?",
+                    (j,me["id"])).fetchone()["n"] < 3, "Three photos per participant")
+        return me["id"]
+
+    @app.post("/file/rental/proof/{j}")
+    def upload_proof(j: int, req: Request, file: UploadFile):
+        with db() as q:
+            u = evidence_access(q, req, j, True)
+            throttle("picture" + str(u), 20)
+        buf = normalize(file)
+        with db() as q:
+            allow(u == evidence_access(q, req, j, True))
+            q("INSERT INTO return_proof(d,u,stamp,content) VALUES(?,?,?,?)",
+              (j,u,now(),buf.getvalue()))
+        return {}
+
+    @app.get("/proof/{j}")
+    def evidence(j: int, req: Request):
+        with db() as q:
+            evidence_access(q, req, j)
+            return q("SELECT id,u,stamp FROM return_proof WHERE d=? ORDER BY id", (j,)).fetchall()
+
+    @app.get("/proof/{j}/{photo}")
+    def evidence_file(j: int, photo: int, req: Request):
+        with db() as q:
+            evidence_access(q, req, j)
+            row = q("SELECT content FROM return_proof WHERE d=? AND id=?", (j,photo)).fetchone()
+            allow(row)
+            return Response(row["content"], media_type="image/jpeg")
 
     @app.post("/file/listing/photo/{i}")
     def photo(i: int, req: Request, file: UploadFile):
@@ -651,7 +694,14 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                     other = o["u"] if mine else owner
                     stage = o["stage"]
                     new = stage
-                    if action == "talk":
+                    if action == "damage":
+                        allow(kind == "Rental" and stage in ("Borrowed", "Returning"))
+                        valid(not q("SELECT 1 FROM rental_cases WHERE d=?", (j,)).fetchone(),
+                              "This order already has a case", 409)
+                        report = q("INSERT INTO reports(u,target,body,status) VALUES(?,?,?,'Open')",
+                                   (u,other,f"Rental #{j} · " + text(d,"body",1000))).lastrowid
+                        q("INSERT INTO rental_cases VALUES(?,?)", (j,report))
+                    elif action == "talk":
                         q(
                             "INSERT INTO deal_chat(d,u,body,stamp) VALUES(?,?,?,?)",
                             (j, u, text(d, "body", 1500), now()),
@@ -699,6 +749,10 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                             q("UPDATE listings SET state='Open' WHERE id=?", (i,))
                     elif action == "confirm":
                         allow(stage in ("Booked", "Reserved", "Returning"))
+                        if stage == "Returning":
+                            valid(not q("""SELECT 1 FROM rental_cases c JOIN reports r ON r.id=c.report
+                                      WHERE c.d=? AND r.status='Open'""",(j,)).fetchone(),
+                                  "Wait for dispute resolution", 409)
                         if stage == "Booked":
                             allow(not q("SELECT 1 FROM deals WHERE l=? AND stage IN ('Borrowed','Returning','Reserved')", (i,)).fetchone())
                             term = q("SELECT * FROM rental_terms WHERE d=?", (j,)).fetchone()
@@ -746,20 +800,10 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                     else:
                         valid(False)
                     q("UPDATE deals SET stage=? WHERE id=?", (new, j))
-                    alert(
-                        other,
-                        subject
-                        + " · "
-                        + (
-                            "New message"
-                            if action == "talk"
-                            else (
-                                "Review posted"
-                                if action == "review"
-                                else "Handoff confirmation" if new == stage else new
-                            )
-                        ),
-                    )
+                    event = {"talk": "New message", "review": "Review posted",
+                             "damage": "Rental dispute opened"}.get(
+                                 action, "Handoff confirmation" if new == stage else new)
+                    alert(other, subject + " · " + event)
             if action not in ("view", "save", "like"):
                 q(
                     "INSERT INTO audit(u,action,ref,created) VALUES(?,?,?,?)",

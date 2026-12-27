@@ -40,3 +40,21 @@ def expire(q):
     # Uncollected bookings release even if only one party checked in.
     q("""UPDATE deals SET stage='Expired' WHERE stage='Booked' AND id IN
          (SELECT d FROM rental_terms WHERE until_at<=?)""", (datetime.now().isoformat(),))
+
+
+def remind(q, notify):
+    recipients = set()
+    due = q("""SELECT d.id,d.u,l.owner,l.title,
+            coalesce(t.until_at,date(d.ends,'+1 day')||'T00:00') deadline
+            FROM deals d JOIN listings l ON l.id=d.l LEFT JOIN rental_terms t ON d.id=t.d
+            WHERE d.stage='Borrowed' AND NOT EXISTS
+            (SELECT 1 FROM return_reminders WHERE d=d.id)""").fetchall()
+    for row in due:
+        deadline = datetime.fromisoformat(row["deadline"])
+        if deadline > datetime.now() + timedelta(hours=24):
+            continue
+        q("INSERT INTO return_reminders VALUES(?)", (row["id"],))
+        parties = {row["owner"], row["u"]}
+        recipients.update(parties)
+        notify(q, parties, None, f"Rental return due by {deadline:%d %b %H:%M} · {row['title']}")
+    return recipients
