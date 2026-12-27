@@ -4,7 +4,7 @@
 
 Verified baseline **25/100** from B1, W1, W2, T1 and S1. All 13 backend checks and both browser flows passed locally on Python 3.12. Physical mobile testing remains open. Implementation and verification are tracked separately.
 
-Current score **30/100**. F1 passed in tests/design_browser.py across eight widths, with a reload and a second tab.
+Current score **35/100**. F2 passed for three entry points, six categories and retained search after signup. F1 passed in tests/design_browser.py across eight widths, with a reload and a second tab.
 
 | ID | Feature | Priority | Frontend | Backend | Database | Mobile | Coverage | Implementation | Evidence | Source | Remaining |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -13,7 +13,8 @@ Current score **30/100**. F1 passed in tests/design_browser.py across eight widt
 | 01b | Shared dialogs | P0 | Keyboard confirmation and icon labels | N/A | N/A | Emulated | design_browser and user flows | IMPLEMENTED | VERIFIED | [6e5d960](https://github.com/ompatil279/Campusly/commit/6e5d96000b94aad03ed397de740703aba94a10d8) | Other native prompts |
 | 01c | Appearance preferences | P0 | OS default, tab sync and density | N/A | N/A | Emulated | design_browser | IMPLEMENTED | VERIFIED | [6a530eb](https://github.com/ompatil279/Campusly/commit/6a530ebf7d4491ea6cc51a714b664cad03c6c446) | Device verification |
 | 01d | Mobile spacing and keyboard access | P0 | Skip link, mobile theme and touch sizing | N/A | N/A | Emulated | design_browser | IMPLEMENTED | VERIFIED | [243b1c2](https://github.com/ompatil279/Campusly/commit/243b1c2fc49c21982de0c2a080dba3eaeb6f0e26) | Screen reader audit |
-| 02a | Hero and selling entry | P0 | Registration routes and original WebP | N/A | N/A | Emulated | Three signup paths | IMPLEMENTED | TESTED | Current change | OAuth return path |
+| 02a | Hero and selling entry | P0 | Registration routes and original WebP | N/A | N/A | Emulated | Three signup paths | IMPLEMENTED | VERIFIED | [bbb96de](https://github.com/ompatil279/Campusly/commit/bbb96de02618eb926ef8661904caa50fe9336c3a) | OAuth return path |
+| 02b | Category discovery | P0 | Topic menus and search suggestions | N/A | N/A | Emulated | 6 menus and 4 signup paths | IMPLEMENTED | TESTED | Current change | Search refinement |
 
 ## Findings
 

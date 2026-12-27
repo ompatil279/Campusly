@@ -39,6 +39,12 @@ def check(page):
     page.locator("#sheet .theme").wait_for()
     page.keyboard.press("Escape")
     page.locator("#sheet").wait_for(state="hidden")
+    for name in ["Marketplace", "Projects", "Services", "Opportunities", "Community", "People"]:
+        page.locator(".launch").get_by_role("button", name=name, exact=True).click()
+        dialog = page.get_by_role("dialog", name=name, exact=True)
+        dialog.get_by_role("button", name=f"Browse {name}").wait_for()
+        assert page.evaluate("document.querySelector('#sheet').scrollWidth <= innerWidth")
+        page.keyboard.press("Escape")
     other = page.context.new_page()
     other.goto(URL)
     other.locator(".intro").wait_for()
@@ -70,6 +76,7 @@ def landing_actions(browser):
         ("Explore Campusly", "main .universal"),
         ("Start Selling", '#publishItem[data-kind="Sale"]'),
         ("Post a Project", "#listing"),
+        ("Calculator under ₹700", "main .universal"),
     ]):
         tab = browser.new_page(viewport={"width": 390 if index == 1 else 1440, "height": 900})
         tab.set_default_timeout(10000)
@@ -77,6 +84,8 @@ def landing_actions(browser):
         tab.locator(".intro").wait_for()
         if index < 2:
             tab.screenshot(path=f"build/hero-{index}.png", animations="disabled")
+        if index == 3:
+            tab.locator(".launch").get_by_role("button", name="Marketplace").click()
         tab.get_by_role("button", name=label, exact=True).click()
         tab.locator("#auth [name=name]").fill("Test")
         tab.locator("#auth [name=email]").fill(f"visitor{index}@example.test")
@@ -85,6 +94,9 @@ def landing_actions(browser):
         tab.locator(selector).wait_for()
         if index == 0:
             assert tab.evaluate("page") == "Market"
+        if index == 3:
+            assert tab.evaluate("page") == "Search"
+            assert tab.locator("#universal input").input_value() == label
         tab.close()
 
 

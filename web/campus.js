@@ -71,6 +71,37 @@ actions.frontMenu = () =>
     "Explore Campusly",
     '<div class="stack">' + gates() + themeControl() + btn("mode:login", "Log in") + "</div>",
   );
+const topics = {
+  Market: ["Books", "Electronics", "Calculator under ₹700"],
+  Projects: ["Web development", "Research", "Robotics"],
+  Services: ["Illustration", "Photography", "Tutoring"],
+  Opportunities: ["Internship", "Workshop", "Hackathon"],
+  Community: ["Study group", "Lost", "Group buy"],
+  People: ["Flutter", "Python", "Design"],
+};
+const channelName = (key) => key === "Market" ? "Marketplace" : key;
+const categoryCards = () => Object.entries(channels)
+  .map(([key, symbol]) => btn("topics:" + key, channelName(key), symbol))
+  .join("");
+actions.topics = (key) => {
+  modal(channelName(key),
+    '<div class="stack"><p>Search across Campusly or browse the full section after signing in.</p>' +
+    row(...topics[key].map((term, i) => btn("topic:" + key + ":" + i, term, "search", "active"))) +
+    btn("enter:" + key, "Browse " + channelName(key), "arrow-right", "primary") +
+    "</div>");
+};
+actions.topic = (key, i) => forms.universal({query: topics[key][i]});
+
+const ideas = ["Calculator under ₹700", "Flutter developer", "Camera rental", "Hackathon teammate"];
+let ideaIndex = 0;
+function suggestSearch() {
+  const input = $(".landing #universal input");
+  if (!input || document.hidden || input.value || input === document.activeElement ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  input.placeholder = ideas[ideaIndex++ % ideas.length];
+}
+setInterval(suggestSearch, 5000);
+
 function landing() {
   return (
     '<header class="public"><div class="bar">' +
@@ -102,7 +133,7 @@ function landing() {
     ).join("") +
     '<small class="illustration">Illustrative preview</small></div></section>' +
     '<section class="launch"><h2>Explore <span>Campusly</span></h2><div class="choices">' +
-    gates() +
+    categoryCards() +
     "</div></section>" +
     '<section class="steps"><h2>How it works</h2><div class="board">' +
     [
