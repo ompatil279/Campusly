@@ -8,12 +8,35 @@ const modules = {
   projects: "Projects for you",
   opportunities: "Campus opportunities",
   posts: "Campus posts",
+  people: "Suggested collaborators",
   recent: "Recently viewed",
   stats: "Project metrics",
   activity: "Recent activity",
   ledger: "Demo finances",
 };
 
+function interestsOf(profile) {
+  return [...new Set([...termsIn(profile.skills || ""), ...termsIn(profile.interests || "")])];
+}
+function collaborators(interests) {
+  if (!interests.length) return "";
+  const eligible = new Set(S.collaborators.map(x => x.id));
+  const matches = S.people.filter(p => eligible.has(p.id) && onCampus(p.id))
+    .map(p => {
+      const profile = JSON.parse(p.profile);
+      const terms = interestsOf(profile);
+      const common = interests.filter(x => terms.includes(x));
+      return {p, profile, common};
+    })
+    .filter(x => x.common.length && !["Away", "Busy"].includes(x.profile.availability))
+    .sort((a, b) => b.common.length - a.common.length).slice(0, 3);
+  if (!matches.length) return "";
+  return '<div class="grid">' + matches.map(({p, common}) =>
+    '<article class="card stack"><h3>' + esc(p.name) + "</h3><p>In common · " +
+    esc(common.slice(0, 3).join(", ")) + "</p>" +
+    btn("member:" + p.id, "View profile", "user", "active") + "</article>"
+  ).join("") + "</div>";
+}
 function homeBlocks() {
   const work = S.rooms.filter(x => x.v &&
     !["Completed", "Closed"].includes(project(x.p).state));
@@ -28,9 +51,18 @@ function homeBlocks() {
     .sort((a, b) => b.viewed - a.viewed).slice(0, 3);
   const posted = S.projects.filter(p => p.owner === S.me.id && p.state !== "Draft");
   const suggested = items().filter(x => available(x) && !owned(x) && onCampus(x.owner));
+  const interests = interestsOf(JSON.parse(S.me.profile));
+  const reasons = new Map(suggested.map(x => {
+    const text = [x.title, x.category, meta(x).skills].join(" ").toLowerCase();
+    return [x.id, interests.filter(term => text.includes(term))];
+  }));
+  suggested.sort((a,b) => reasons.get(b.id).length - reasons.get(a.id).length);
   const picks = (kinds) => {
     const results = suggested.filter(x => kinds.includes(x.kind)).slice(0, 3);
-    return results.length ? itemGrid(results) : "";
+    if (!results.length) return "";
+    const matched = [...new Set(results.flatMap(x => reasons.get(x.id)))];
+    return (matched.length ? "<small>Matches your profile · " +
+      esc(matched.slice(0, 3).join(", ")) + "</small>" : "") + itemGrid(results);
   };
   const projects = openProjects().filter(p => p.owner !== S.me.id)
     .sort((a, b) => match(b) - match(a)).slice(0, 3);
@@ -56,6 +88,7 @@ function homeBlocks() {
     projects: projects.length ? cards(projects) : "",
     opportunities: picks(["Opportunity", "Team"]),
     posts: picks(["Post"]),
+    people: collaborators(interests),
     recent: recent.length ? itemGrid(recent) : "",
     activity: S.events.slice(0, 4).map(e =>
       '<p class="line"><small>' + stamp(e.created) + "</small> " + esc(e.body) + "</p>").join(""),

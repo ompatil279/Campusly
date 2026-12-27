@@ -186,3 +186,12 @@ class Exchange(unittest.TestCase):
         self.change(self.b, "layout")
         self.assertEqual(self.state(self.b)["settings"]["layout"]["hidden"], [])
         self.assertEqual(self.state(self.b)["settings"]["searches"], ["Books", "Labs"])
+
+    def test_collaborator_visibility(self):
+        def eligible(client):
+            return {p["id"] for p in client.get("/state").json()["collaborators"]}
+        self.assertIn(2, eligible(self.b))
+        self.assertNotIn(1, eligible(self.b))
+        self.assertEqual(self.a.post("/do/block", json={"id": 1}).status_code, 200)
+        self.assertNotIn(2, eligible(self.b))
+        self.assertNotIn(1, eligible(self.a))

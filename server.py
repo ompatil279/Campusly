@@ -353,6 +353,11 @@ def state(req: Request):
             me=me,
             projects=projects,
             rooms=rooms,
+            collaborators=rows(
+                """SELECT id FROM users WHERE suspended=0 AND id!=?
+                AND NOT EXISTS (SELECT 1 FROM blocks WHERE
+                (u=? AND b=users.id) OR (b=? AND u=users.id))""", u, u, u
+            ),
             people=rows(
                 "SELECT id,name,verified,profile,seen FROM users WHERE suspended=0"
             ),
