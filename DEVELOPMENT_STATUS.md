@@ -1,3 +1,17 @@
+# Campusly 2.0
+
+[Roadmap](CAMPUSLY_V2_ROADMAP.md) · [Feature inventory](FEATURE_MATRIX.md) · [Scoring](ACCEPTANCE_TESTS.md)
+
+Verified baseline **25/100** from B1, W1, W2, T1 and S1. All 13 backend checks and both browser flows passed locally on Python 3.12. Physical mobile testing remains open. Implementation and verification are tracked separately.
+
+| ID | Feature | Priority | Frontend | Backend | Database | Mobile | Coverage | Implementation | Evidence | Source | Remaining |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 00 | Baseline | P0 | Reviewed | Reviewed | SQLite | Emulated | 13 tests, 2 flows | IMPLEMENTED | VERIFIED | [4e4fb8a](https://github.com/ompatil279/Campusly/commit/4e4fb8a230439b12ebb0f3fd298412700e4c79da) | Device testing |
+
+## Findings
+
+Local and remote main had identical trees despite different commit IDs. No local edits or open V2 PR. No failures in exercised journeys. The main bottleneck is the broad /state response, including all member profiles and presence. Private visibility controls, paged reads and migration history remain open. Theme definitions are duplicated. Universal search has an icon-only name. Mobile behavior lacks physical validation. CI covers upload regressions only.
+
 # Campusly · 27 December 2026
 
 See the [acceptance report](TESTING_REPORT.md) for measured coverage. Each row below describes available behavior and the remaining scope. Existing project features are identified separately from new work.
