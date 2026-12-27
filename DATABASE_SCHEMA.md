@@ -82,3 +82,10 @@ studio_notes stores one version-checked document per workspace. meetings
 uses Unix seconds and minutes. Conflicts are checked per team. Current team
 members can read both resources. Only a meeting author or project creator
 can cancel an upcoming meeting. Team responses omit private room resources.
+
+### Project messages
+message_keys maps a sender, room and retry token to one message row.
+A repeated send returns its original ID. Changing the body or reply with
+the same token is rejected. History pages use the oldest ID as an exclusive
+cursor and return up to 50 messages in increasing order. Drafts are local
+to the tab and disappear on reload.

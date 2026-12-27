@@ -135,6 +135,15 @@ with serve() as url, sync_playwright() as pw:
         fill(c, body="Can we include the library entrance?")
         click(c, "Send")
         a.locator(".bubble").first.wait_for()
+        def drop_ack(route):
+            assert route.fetch().status == 200
+            route.abort()
+        c.route("**/do/message",drop_ack,times=1)
+        c.locator("#message input").fill("No duplicates")
+        click(c,"Send")
+        click(c,"Retry send")
+        c.get_by_text("No duplicates",exact=True).wait_for()
+        assert c.get_by_text("No duplicates",exact=True).count()==1
         a.get_by_text("Proposal expires", exact=False).wait_for()
         click(a, "Private notes")
         a.locator("#privateNote textarea").fill("Ceiling 7000")

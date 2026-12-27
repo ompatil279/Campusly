@@ -170,6 +170,30 @@ class Flow(unittest.TestCase):
         self.assertEqual(tasks[1]["milestone"],1)
         self.assertTrue(all(t["status"]=="Done" for t in tasks))
 
+    def test_message_retries_and_pages(self):
+        a,b,c = self.a,self.b,self.c
+        p = self.post(a,"publish",terms=self.t)["p"]
+        r = self.post(b,"discuss",p=p)["r"]
+        data = dict(r=r,body="First",nonce="test_retry_12345")
+        ack = self.post(b,"message",**data)
+        self.assertEqual(ack,self.post(b,"message",**data))
+        self.post(b,"message",409,**dict(data,body="Changed"))
+        self.post(a,"read",403,r=r,id=999)
+        with self.s.db() as q:
+            self.assertEqual(q("SELECT count(*) n FROM messages").fetchone()["n"],1)
+            for n in range(55):
+                q("INSERT INTO messages(r,u,body,created) VALUES(?,?,?,?)",(r,2,str(n),1))
+        first = a.get(f"/room/{r}").json()
+        self.assertTrue(first["more"])
+        self.assertEqual(len(first["messages"]),50)
+        cursor = first["messages"][0]["id"]
+        self.post(b,"message",r=r,body="New")
+        path = f"/room/{r}?before={cursor}"
+        older = a.get(path).json()
+        self.assertEqual([m["id"] for m in older["messages"]+first["messages"]],list(range(1,57)))
+        self.assertFalse(older["more"])
+        self.assertEqual(c.get(path).status_code,403)
+
     def test_negotiation(self):
         a, b, c = self.a, self.b, self.c
         p = self.post(a, "publish", terms=self.t)["p"]

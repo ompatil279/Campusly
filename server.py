@@ -436,11 +436,17 @@ def state(req: Request):
 
 
 @app.get("/room/{r}")
-def detail(r: int, req: Request):
+def detail(r: int, req: Request, before: int = 0):
     with db() as q:
         u = user(q, req)["id"]
         a = room(q, u, r)
 
+        require(0 <= before < 2**63)
+        history = q("""SELECT * FROM messages WHERE r=? AND (?=0 OR id<?)
+                       ORDER BY id DESC LIMIT 51""", (r,before,before)).fetchall()
+        page = dict(messages=history[:50][::-1],more=len(history)>50)
+        if before:
+            return page
         expire_offers(q)
         note = q("SELECT body FROM negotiation_notes WHERE r=? AND u=?", (r,u)).fetchone()
 
@@ -450,7 +456,7 @@ def detail(r: int, req: Request):
             ).fetchall()
 
         return dict(
-            messages=rows("messages"),
+            **page,
             note=note["body"] if note else "",
             versions=q("""SELECT v.*,e.deadline expires FROM versions v
                           LEFT JOIN offer_limits e ON e.v=v.id WHERE v.r=? ORDER BY v.id""", (r,)).fetchall(),
@@ -764,6 +770,7 @@ async def execute(action: str, d: dict, req: Request):
                         (r, u),
                     )
                 else:
+                    check(q("SELECT 1 FROM messages WHERE id=? AND r=?", (i,r)).fetchone())
                     q(
                         "UPDATE receipts SET last=max(last,?) WHERE r=? AND u=?",
                         (i or 0, r, u),
@@ -777,10 +784,24 @@ async def execute(action: str, d: dict, req: Request):
                             "SELECT 1 FROM messages WHERE id=? AND r=?", (reply, r)
                         ).fetchone()
                     )
-                q(
+                body = field(d, "body")
+                nonce = d.get("nonce")
+                if nonce is not None:
+                    require(isinstance(nonce,str) and re.fullmatch("[a-zA-Z0-9_-]{12,80}",nonce))
+                    previous = q("""SELECT m.id,m.body,m.reply FROM message_keys k JOIN messages m
+                                    ON k.m=m.id WHERE k.r=? AND k.u=? AND k.nonce=?""",
+                                 (r,u,nonce)).fetchone()
+                    if previous:
+                        check(previous["body"] == body and previous["reply"] == reply,
+                              "This send was already recorded. Refresh the room.",409)
+                        return {"message":previous["id"]}
+                message = q(
                     "INSERT INTO messages(r,u,body,created,reply) VALUES(?,?,?,?,?)",
-                    (r, u, field(d, "body"), now(), reply),
-                )
+                    (r, u, body, now(), reply),
+                ).lastrowid
+                if nonce is not None:
+                    q("INSERT INTO message_keys VALUES(?,?,?,?)", (r,u,nonce,message))
+                result["message"] = message
                 q("UPDATE receipts SET archived=0 WHERE r=?", (r,))
                 notify(q, [other], r, "New message • " + me["name"])
             elif action in ("edit", "delete", "pin", "react"):

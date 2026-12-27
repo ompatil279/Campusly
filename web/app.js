@@ -1147,6 +1147,7 @@ function chat() {
   return (
     '<div class="card stack"><div class="row between">' +
     title("Discussion") +
+    (R.more ? btn("earlier","Earlier messages") : "") +
     tag(Date.now() / 1000 - person(peer).seen < 55 ? "Online" : "Offline") +
     '</div><input id="find" type="search" placeholder="Search messages" aria-label="Search messages"><div class="chat">' +
     (R.messages
@@ -1193,8 +1194,9 @@ function chat() {
       .join("") || empty("Discuss the scope and timeline here.")) +
     '</div><small id="typing"></small><form id="message">' +
     (reply ? btn("chat:reply:0", "Cancel reply #" + reply, "x") : "") +
-    '<div class="row"><input class="grow" name="body" maxlength="4000" required placeholder="Write a message" aria-label="Message">' +
-    submit("Send") +
+    '<div class="row"><input class="grow" name="body" maxlength="4000" required placeholder="Write a message" aria-label="Message" value="' +
+    esc(composerValue()) + '">' +
+    submit(failedSends.get(conversationKey())?.body === composerValue() ? "Retry send" : "Send") +
     "</div></form><details><summary>Files & voice · " +
     R.files.length +
     "</summary>" +
@@ -1293,11 +1295,7 @@ actions.chat = async (n, id) => {
   await act(n, { r: rid, id: id ? +id : undefined, body });
   await sync();
 };
-forms.message = async (d) => {
-  await act("message", { ...d, r: rid, reply: reply || null });
-  reply = 0;
-  await sync();
-};
+forms.message = d => sendProjectMessage(d);
 function historyView() {
   return (
     "<details><summary>Agreement history · " +
