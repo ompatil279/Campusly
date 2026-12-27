@@ -15,6 +15,10 @@ WIDTHS = (320, 360, 390, 430, 768, 1024, 1440, 1920)
 def check(page):
     page.goto(URL)
     page.locator(".intro").wait_for()
+    page.keyboard.press("Tab")
+    assert page.evaluate("document.activeElement.matches('.skip')")
+    page.keyboard.press("Enter")
+    assert page.evaluate("document.activeElement.matches('main')")
     for dark, color in [(False, "rgb(246, 248, 252)"), (True, "rgb(8, 13, 23)")]:
         if dark:
             page.get_by_role("button", name="Toggle dark mode").click()
@@ -24,6 +28,15 @@ def check(page):
             assert page.evaluate("document.body.scrollWidth <= innerWidth"), width
 
 
+    page.set_viewport_size(dict(width=320, height=640))
+    for button in page.locator(".public button:visible").all():
+        box = button.bounding_box()
+        assert box["width"] >= 44 and box["height"] >= 44, box
+    page.get_by_role("button", name="Open menu").click()
+    page.get_by_role("dialog", name="Explore Campusly").wait_for()
+    page.locator("#sheet .theme").wait_for()
+    page.keyboard.press("Escape")
+    page.locator("#sheet").wait_for(state="hidden")
     other = page.context.new_page()
     other.goto(URL)
     other.locator(".intro").wait_for()

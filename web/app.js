@@ -199,7 +199,7 @@ function auth() {
     "</button>" +
     themeControl() +
     "</div></header>" +
-    '<main class="auth"><div class="cover">' +
+    '<main id="main" tabindex="-1" class="auth"><div class="cover">' +
     "<h1>Find your people.<br><em>Build together.</em></h1><p>Post a project, agree on a budget and work together from the first idea to delivery.</p>" +
     art +
     '</div><section class="stack"><h2>' +
@@ -344,7 +344,7 @@ function render() {
     '<nav class="dock" aria-label="Mobile">' +
     links() +
     "</nav>" +
-    '<main class="stack content">' +
+    '<main id="main" tabindex="-1" class="stack content">' +
     views[page]() +
     (S.ai ? assistant() : "") +
     "</main>";

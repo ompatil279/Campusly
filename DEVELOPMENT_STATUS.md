@@ -11,7 +11,8 @@ Current score **30/100**. F1 passed in tests/design_browser.py across eight widt
 | 00 | Baseline | P0 | Reviewed | Reviewed | SQLite | Emulated | 13 tests, 2 flows | IMPLEMENTED | VERIFIED | [4e4fb8a](https://github.com/ompatil279/Campusly/commit/4e4fb8a230439b12ebb0f3fd298412700e4c79da) | Device testing |
 | 01a | Shared tokens | P0 | CSS palette and scale | N/A | N/A | 320 to 1920 | design_browser | IMPLEMENTED | VERIFIED | [fc20c37](https://github.com/ompatil279/Campusly/commit/fc20c373fb63af45b2cd84ea149acf550f368786) | Check authenticated pages |
 | 01b | Shared dialogs | P0 | Keyboard confirmation and icon labels | N/A | N/A | Emulated | design_browser and user flows | IMPLEMENTED | VERIFIED | [6e5d960](https://github.com/ompatil279/Campusly/commit/6e5d96000b94aad03ed397de740703aba94a10d8) | Other native prompts |
-| 01c | Appearance preferences | P0 | OS default, tab sync and density | N/A | N/A | Emulated | design_browser | IMPLEMENTED | TESTED | Current change | Device verification |
+| 01c | Appearance preferences | P0 | OS default, tab sync and density | N/A | N/A | Emulated | design_browser | IMPLEMENTED | VERIFIED | [6a530eb](https://github.com/ompatil279/Campusly/commit/6a530ebf7d4491ea6cc51a714b664cad03c6c446) | Device verification |
+| 01d | Mobile spacing and keyboard access | P0 | Skip link, mobile theme and touch sizing | N/A | N/A | Emulated | design_browser | IMPLEMENTED | TESTED | Current change | Screen reader audit |
 
 ## Findings
 

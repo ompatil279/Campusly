@@ -69,7 +69,7 @@ const gates = () =>
 actions.frontMenu = () =>
   modal(
     "Explore Campusly",
-    '<div class="stack">' + gates() + btn("mode:login", "Log in") + "</div>",
+    '<div class="stack">' + gates() + themeControl() + btn("mode:login", "Log in") + "</div>",
   );
 function landing() {
   return (
@@ -83,7 +83,7 @@ function landing() {
     btn("mode:register", "Get started", "", "primary") +
     btn("frontMenu", "", "menu") +
     "</div></div></header>" +
-    '<main class="landing"><section class="intro"><div class="pitch"><h1>Your Campus.<br><em>Unlimited<br class="wrapline"> Possibilities.</em></h1><p>Buy, sell, collaborate and turn your skills into opportunities, all within your campus.</p>' +
+    '<main id="main" tabindex="-1" class="landing"><section class="intro"><div class="pitch"><h1>Your Campus.<br><em>Unlimited<br class="wrapline"> Possibilities.</em></h1><p>Buy, sell, collaborate and turn your skills into opportunities, all within your campus.</p>' +
     campusSearch() +
     row(
       btn("enter:Market", "Explore Campusly", "compass", "primary"),

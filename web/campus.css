@@ -533,3 +533,38 @@ del {
     padding-bottom: max(20px, env(safe-area-inset-bottom));
   }
 }
+
+html {
+  scroll-padding-block: 88px calc(88px + env(safe-area-inset-bottom));
+}
+.skip {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  background: var(--paper);
+  color: var(--accent);
+  padding: 12px 20px;
+  border-radius: var(--field-radius);
+  transform: translateY(-150%);
+}
+.skip:focus {
+  transform: none;
+}
+:is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 800px) {
+  .public .tools button,
+  .universal button,
+  #sheet button,
+  #decision button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  #sheet {
+    max-height: calc(100dvh - 12px);
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+}
