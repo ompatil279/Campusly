@@ -1,0 +1,21 @@
+# Campusly evaluation deployment
+
+This release has been exercised locally. No hosted environment or live provider account was provisioned.
+
+## Start
+
+1. On Windows install Python 3.12 with the launcher and check `py -3.12 --version`. From the repository root run `start.cmd`. Alternatively follow the [virtual environment setup](README.md#run-with-python).
+2. For a container evaluation use `docker compose up --build`. Compose exposes only loopback and stores SQLite on the campus-data volume. Do not remove the volume during upgrades.
+3. Open http://localhost:8000 consistently. Check /options and register two test accounts in independent browsers. Publish a listing, send an offer, accept it and confirm from both accounts. Reload each account to verify the same final status.
+
+## Upgrade and recovery
+
+- Stop writes. Back up the existing SQLite file with `python manage.py backup NEW_PATH` using the application's DATABASE setting. Verify the copy with `python manage.py check` pointing DATABASE at the copy. Preserve existing uploads and protect the backup like the live database.
+- Rehearse startup on a copy first. Startup applies 001.sql, including exchange tables. Check existing project rooms, attachments and new listings. Restart with the original storage only after rehearsal succeeds.
+- If checks fail, stop the service. Preserve failed state, restore the previous code and verified pre-upgrade database together, then repeat the smoke checks. Reconcile any intervening writes before reopening.
+
+## Before public access
+
+Use HTTPS and exact ORIGIN, WebSocket forwarding on /live and a single application worker. Keep secrets out of web assets. Review [operations](docs/operations.md) for admin promotion, SMTP, OAuth, model and sandbox payment configuration. Use a trusted device to check installation, offline fallback, sign-out and reconnection. The service worker handles root navigation failures only. Transactions require connectivity.
+
+Require a backup restoration drill, moderator coverage, privacy and retention decisions, performance and accessibility checks, real-device testing and provider validation before public rollout. Inventory and private messages share a single SQLite deployment. Add pagination and plan distributed event delivery before scaling. Never collect payment credentials in chat. Marketplace handoffs have no settlement integration.

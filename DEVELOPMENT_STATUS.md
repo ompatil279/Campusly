@@ -1,5 +1,29 @@
-# Development log
+# Campusly · 27 December 2026
 
-Baseline audited at 5d67c86. Ten existing tests passed before changes. See FEATURE_ROADMAP.md for the frozen acceptance list.
+See the [acceptance report](TESTING_REPORT.md) for measured coverage. Each row below describes available behavior and the remaining scope. Existing project features are identified separately from new work.
 
-The public landing page, auth entry, original illustration and responsive design system passed the existing Chromium flow. A shared class initially rotated the proposal form. The fix scopes the effect to the preview artwork. Search and the category destinations are connected as the exchange views land.
+| Phase | User interface | Server and storage | Evidence and next work |
+| --- | --- | --- | --- |
+| 01 | Original flows inventoried | SQLite, integrations and deployment reviewed | [Baseline](PROJECT_AUDIT.md), ten tests passed |
+| 02–03 | New landing page, illustration, search, responsive auth, light and dark themes | Existing sessions and registration. Member data stays behind login | Chromium checks. Accessibility audit and provider login still needed |
+| 04 | Dashboard sections and navigation | Saved preferences, history and events | Browser and settings tests. No drag-and-drop layout |
+| 05 | Listing forms, filters, comparison, favorites, photo viewer and offers | Listings, pictures, prices, deal state, private messages | Sale in Chromium. API photo and competing offer checks. Needs pagination |
+| 06, 08–09 | Existing proposal comparison, signatures, task list and delivery. Added trade conversations | Versioned rooms, team records, attachments, deal chat and live updates | Project and trade flows tested. Rich collaborative editing and distributed live transport pending |
+| 07, 15 | Service, wanted, rental, exchange and skill swap forms | Shared offer engine, date checks, return confirmations and ratings | API lifecycle tests. Service tier amounts are descriptive. Calendar availability and tier checkout pending |
+| 10 | Profile fields, completeness and printing | Existing member profile JSON and new follows | Browser profile round trip. Fine-grained visibility and data export pending |
+| 11 | Search suggestions, saved queries and skill matches | Client-side ranking of authenticated data, persisted preferences | Search storage tested. No semantic, visual or voice search |
+| 12 | Existing opt-in assistant | Optional endpoint and model configuration | Missing-provider test only. No live model validation |
+| 13–14, 16 | Opportunities, people, posts, comments, group buys and lost or found posts | Interests, moderation flags, quantity limits and replies | API tests cover selected paths. No advanced team matching, club administration or pooled checkout |
+| 17 | Demo ledger and campus handoff history | Existing simulated payments and test adapter, separate deal confirmations | Simulated tests. No money moves, escrow or payout |
+| 18 | Recent activity and dashboard counts | In-app events, price updates and view history | Price alert tested. Push delivery and scheduled digests pending |
+| 19 | Admin controls and reports | Role checks, visibility restrictions, audit records | API and upload regression tests. Independent security review pending |
+| 20 | Responsive pages, web manifest and reconnect screen | No private offline storage | Emulated Chromium only. Physical device and installation testing pending |
+| 21 | Local screenshots and workflow tests | Single-process FastAPI and SQLite | No hosted release, load benchmark, recovery rehearsal or production sign-off |
+
+## Git history
+
+- [Audit and criteria](https://github.com/ompatil279/Campusly/commit/be5f9266f2ae7630733c33548a2de9f1902dbe01)
+- [Landing and authentication](https://github.com/ompatil279/Campusly/commit/5a5518c8b7108e3c0c4a6ca55371ef14f6a45f61)
+- [Exchange API and schema](https://github.com/ompatil279/Campusly/commit/2a196b069abc1d943dcb7a473f716ea35a862bb1)
+- [Marketplace screens and browser test](https://github.com/ompatil279/Campusly/commit/d584fbbe4a9991b3a3f9ae498671b3d1118f8fbc)
+- [Offline recovery and profile validation](https://github.com/ompatil279/Campusly/commit/d608b88729d598eb295fa72ad5a5073cbdeb40d7)

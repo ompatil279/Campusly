@@ -1,10 +1,10 @@
 # Campusly
 
-A collaborative marketplace for project briefs, offers, agreements and delivery. One account can post work or contribute. This is a development build for evaluation with synthetic data. The repository has no hosted instance or live payments.
+A student marketplace for products, services, rentals, opportunities and collaborative projects. One account can post work or contribute. This is a development build for evaluation with synthetic data. The repository has no hosted instance or live payments.
 
 ## Run on Windows
 
-Install Python 3.12 with the Windows launcher, extract the repository and double-click **start.cmd**. Keep the command window open. The first run installs dependencies. Visit http://localhost:8000 and use **Create account**. Use localhost throughout because the app checks the browser origin.
+Install Python 3.12 with the Windows launcher, extract the repository and double-click **start.cmd**. Keep the command window open. The first run installs dependencies. Visit http://localhost:8000 and use **Get started**. Use localhost throughout because the app checks the browser origin.
 
 ## Run with Python
 
@@ -27,11 +27,13 @@ For Docker Compose 2.24 or later, run `docker compose up --build`. The optional 
 
 ## Documentation
 
-- [Validation and remaining work by phase](docs/validation.md)
+- [Development status](DEVELOPMENT_STATUS.md) · [Roadmap](FEATURE_ROADMAP.md) · [Acceptance evidence](TESTING_REPORT.md)
+- [Deployment guide](DEPLOYMENT_GUIDE.md) · [Changelog](CHANGELOG.md) · [Schema](DATABASE_SCHEMA.md)
+- [Earlier project validation](docs/validation.md)
 - [Configuration, APIs, mobile builds and operations](docs/operations.md)
 - [Architecture and storage](docs/architecture.md)
 - [Bundled Lucide license](docs/lucide-license.txt)
 
 ## Tests
 
-Install requirements-dev.txt in the virtual environment. Run `python -m unittest discover -s tests -v`. For the browser flow, install Chromium and set CHROME to the executable path or use `python -m playwright install chromium` without a system Chromium executable. Run `python tests/browser.py`. The test uses port 8342 and writes screenshots of synthetic records under build/.
+Install requirements-dev.txt in the virtual environment. Run `python -m unittest discover -s tests -v`. For the browser flow, install Chromium and set CHROME to the executable path or use `python -m playwright install chromium` without a system Chromium executable. Run `python tests/browser.py`. Run `python tests/exchange_browser.py` for the marketplace and offline flow on port 8343. The project test uses port 8342 and writes screenshots of synthetic records under build/.
