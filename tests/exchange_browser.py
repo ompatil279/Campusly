@@ -82,6 +82,12 @@ with serve() as url, sync_playwright() as pw:
         viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True
     )
     try:
+        seller.route(
+            "https://example.test/photo.svg",
+            lambda r: r.fulfill(
+                content_type="image/svg+xml", body=Path("web/campus.svg").read_text()
+            ),
+        )
         register(seller, "Isha")
         click(seller, "Your profile")
         click(seller, "Edit profile")
@@ -91,6 +97,18 @@ with serve() as url, sync_playwright() as pw:
             skills="Design, Python",
             headline="Engineering student",
             department="Computer Science",
+            graduation="2029",
+            bio="I design posters",
+            interests="Robotics",
+            education="BTech",
+            experience="Design club",
+            portfolio="Poster series",
+            github="Example",
+            linkedin="Example",
+            certifications="Design",
+            achievements="Club showcase",
+            preferences="Weekends",
+            photo="https://example.test/photo.svg",
         )
         click(seller, "Save changes")
         seller.get_by_text("Sample College", exact=True).wait_for()
@@ -98,6 +116,9 @@ with serve() as url, sync_playwright() as pw:
         seller.locator(".hero").wait_for()
         click(seller, "Your profile")
         seller.get_by_text("Sample College", exact=True).wait_for()
+        assert seller.evaluate(
+            "profileFields.every(k => !!JSON.parse(S.me.profile)[k])"
+        )
         click(seller, "Create")
         click(seller, "Sell an item")
         fill(
@@ -142,6 +163,18 @@ with serve() as url, sync_playwright() as pw:
         click(seller, "Refresh order")
         seller.get_by_text("Completed", exact=True).wait_for()
         shot(seller, "handoff")
+        buyer.evaluate("navigator.serviceWorker.ready.then(() => true)")
+        buyer.reload()
+        buyer.locator(".hero").wait_for()
+        assert buyer.evaluate("!!navigator.serviceWorker.controller")
+        assert buyer.evaluate("caches.keys()") == []
+        buyer.context.set_offline(True)
+        buyer.reload()
+        buyer.get_by_text("You’re offline").wait_for()
+        assert "Vihaan" not in buyer.locator("body").inner_text()
+        buyer.context.set_offline(False)
+        buyer.get_by_text("Try again").click()
+        buyer.locator(".hero").wait_for()
         assert not errors, errors
         print("Exchange browser flow passed")
     except Exception:

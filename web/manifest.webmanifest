@@ -1,0 +1,11 @@
+{
+  "name": "Campusly Student Marketplace",
+  "short_name": "Campusly",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f7fb",
+  "theme_color": "#0066ff",
+  "icons": [
+    {"src": "/campus.svg", "sizes": "any", "type": "image/svg+xml"}
+  ]
+}
