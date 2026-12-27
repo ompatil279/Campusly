@@ -1394,6 +1394,7 @@ function workspace() {
         "</div></form>"
       : "") +
     studioBoard(active) +
+    btn("calendar","Studio calendar","calendar","active") + fileHistory() +
     btn("go:Team:" + rid, "Team chat & members", "users", "active") +
     ledger() +
     reviewForm() +

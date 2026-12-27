@@ -71,7 +71,7 @@ function sharedStudio() {
     (R.note ? '<div class="copy">' + esc(R.note.body) + "</div><small>" +
       esc(person(R.note.author).name) + " · " + stamp(R.note.stamp) + "</small>" : "") +
     (writable ? btn("teamNote","Edit team notes","pencil","active") : "") +
-    "<h3>Meetings</h3>" +
+    row("<h3>Meetings</h3>",btn("calendar","Team calendar","calendar","active")) +
     (R.meetings.map(m => row("<b>" + esc(m.subject) + "</b>", tag(stamp(m.starts)),
       esc(m.minutes) + " min", writable && (admin || m.author === S.me.id) && m.starts*1000 > Date.now() ?
         btn("cancelMeet:" + m.id,"Cancel meeting") : "")).join("") || "<p>No meetings scheduled</p>") +
@@ -98,4 +98,56 @@ actions.cancelMeet = async id => {
     await api("team/" + rid + "/unschedule", {id});
     await sync();
   }
+};
+
+function fileHistory() {
+  const groups = new Map();
+  for (const file of R.files) {
+    const key = file.u + "/" + file.name;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(file);
+  }
+  return '<details><summary>File history · ' + R.files.length + '</summary>' +
+    '<p>Upload the same filename again in the discussion to add a revision. Each author has a separate history.</p>' +
+    [...groups.values()].map(group => '<h4>' + esc(group[0].name) + ' · ' +
+      esc(person(group[0].u).name) + '</h4>' + group.slice().reverse().map((f,i) =>
+        '<p><a download href="/download/' + f.id + '">Download v' + (group.length-i) +
+        '</a> · ' + stamp(f.created) + '</p>').join("")).join("") + '</details>';
+}
+function localDay(ms) {
+  const date = new Date(ms);
+  return new Date(ms - date.getTimezoneOffset()*60000).toISOString().slice(0,10);
+}
+actions.calendar = async (month, day) => {
+  const group = page === "Team";
+  const team = group ? R : await api("team/" + rid);
+  const entries = team.meetings.map(m => ({date:localDay(m.starts*1000),
+    label: stamp(m.starts) + " · " + m.subject}));
+  if (!group) {
+    entries.push({date:termsOf(version(room().v)).deadline,label:"Project deadline"});
+    for (const t of R.tasks.filter(t => t.due))
+      entries.push({date:t.due,label:(t.milestone ? "Milestone · " : "") + t.body + " · " + t.status});
+  }
+  entries.sort((a,b) => a.date.localeCompare(b.date));
+  const todayKey = localDay(Date.now());
+  const key = month || (entries.find(x => x.date >= todayKey)?.date || todayKey).slice(0,7);
+  const start = new Date(key + "-01T00:00:00Z");
+  const shifted = n => new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+n,1));
+  const count = new Date(shifted(1)-1).getUTCDate();
+  const dates = Array.from({length:count}, (_,i) => key + "-" + String(i+1).padStart(2,"0"));
+  const monthly = entries.filter(x => day ? x.date === day : x.date.startsWith(key));
+  modal(group ? "Team calendar" : "Studio calendar",
+    row(btn("calendar:" + shifted(-1).toISOString().slice(0,7),"Previous month","arrow-left"),
+      btn("calendar:" + key, start.toLocaleString([], {month:"long",year:"numeric",timeZone:"UTC"})),
+      btn("calendar:" + shifted(1).toISOString().slice(0,7),"Next month","arrow-right")) +
+    '<div class="studio-month">' + ["Su","Mo","Tu","We","Th","Fr","Sa"].map(s=>"<b>"+s+"</b>").join("") +
+    "<span></span>".repeat(start.getUTCDay()) + dates.map((d,i) => {
+      const n = entries.filter(e => e.date === d).length;
+      return '<button type="button" data-act="calendar:' + key + ':' + d + '" aria-label="' +
+        d + ' · ' + n + ' events" class="' + (d === day ? "primary" : n ? "active" : "plain") +
+        '">' + (i+1) + (n ? "•" : "") + "</button>";
+    }).join("") + "</div>" +
+    row(btn("calendar:" + todayKey.slice(0,7),"This month"),btn("calendar:" + key,"All dates")) +
+    (monthly.map(e=>'<p class="line">' + tag(e.date) + " " + esc(e.label) + "</p>").join("") ||
+      empty("No events for this selection")));
 };
