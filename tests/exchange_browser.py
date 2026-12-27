@@ -143,6 +143,7 @@ with serve() as url, sync_playwright() as pw:
         assert buyer.locator(".showcase").count() == 0
         click(seller, "Close dialog")
         register(buyer, "Vihaan")
+        buyer.locator("[data-section=suggest]").get_by_text("Engineering mathematics", exact=True).wait_for()
         buyer.locator(".dock [data-act=compose]").click()
         buyer.locator(".creation").wait_for()
         assert buyer.locator(".creation button").count() == 13

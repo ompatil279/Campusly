@@ -20,7 +20,8 @@ Current score **40/100**. F3 passed for command selection, page reload and brows
 | 03a | Member navigation | P0 | Sidebar, saved hub, global search and campus filter | N/A | N/A | Emulated | 3 browser suites | IMPLEMENTED | VERIFIED | [9635467](https://github.com/ompatil279/Campusly/commit/9635467283d7a8aea94dea961d44b62266b341a8) | Campus is self-reported |
 | 03b | Universal Create menu | P0 | Grouped actions and mobile sheet | N/A | N/A | Emulated | 13 actions, sale and team forms | IMPLEMENTED | VERIFIED | [f8c3bfc](https://github.com/ompatil279/Campusly/commit/f8c3bfcba930d82b0cfd37a3921d36608695cbe1) | Physical gesture checks |
 | 03c | Keyboard navigation and history | P0 | Ctrl+K, breadcrumbs and named page links | N/A | N/A | Emulated | Three Chromium suites including Back and Forward | IMPLEMENTED | VERIFIED | [7417c83](https://github.com/ompatil279/Campusly/commit/7417c838c52b682acc9e0f4419953f771a3ad044) | Gesture support |
-| 03d | Recent pages and mobile navigation | P0 | Per-account browser history and swipe dismissal | N/A | N/A | Emulated | Project and trade flows | IMPLEMENTED | TESTED | Current change | Physical touch testing |
+| 03d | Recent pages and mobile navigation | P0 | Per-account browser history and swipe dismissal | N/A | N/A | Emulated | Project and trade flows | IMPLEMENTED | VERIFIED | [ab4c7b7](https://github.com/ompatil279/Campusly/commit/ab4c7b7da65c2b29ea123ec21ee7d0d0958157af) | Physical touch testing |
+| 04a | Personal dashboard | P0 | Conditional account and campus modules | Existing state | Existing tables | Emulated | Project and marketplace browsers | IMPLEMENTED | TESTED | Current change | Ordering and pins |
 
 ## Findings
 

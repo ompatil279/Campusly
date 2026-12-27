@@ -849,50 +849,6 @@ const profileFields = [
   "preferences",
   "photo",
 ];
-function dashboardExtras() {
-  const opts = sections(),
-    recent = items()
-      .filter((x) => x.viewed)
-      .sort((a, b) => b.viewed - a.viewed)
-      .slice(0, 3),
-    skills = termsIn(JSON.parse(S.me.profile).skills || "");
-  const suggested = items()
-    .filter((x) => available(x) && !owned(x) && onCampus(x.owner))
-    .sort((a, b) => score(b) - score(a))
-    .slice(0, 3);
-  function score(x) {
-    return skills.filter((s) =>
-      (x.description + x.category + meta(x).skills).toLowerCase().includes(s),
-    ).length;
-  }
-  return (
-    '<div class="row between">' +
-    title("Campus picks") +
-    btn("customize", "Customize", "sliders-horizontal", "link") +
-    '</div><div class="choices">' +
-    gates() +
-    "</div>" +
-    row(
-      btn("go:Orders", "My offers & orders", "package", "active"),
-      btn("savedItems", "Saved items", "heart"),
-      btn("go:Opportunities", "Deadlines", "calendar"),
-    ) +
-    (opts.includes("suggest") && suggested.length
-      ? title("New & matching listings") + itemGrid(suggested)
-      : "") +
-    (opts.includes("recent") && recent.length
-      ? title("Recently viewed") + itemGrid(recent)
-      : "") +
-    (opts.includes("activity") && S.events.length
-      ? "<details><summary>Recent activity</summary>" +
-        S.events
-          .slice(0, 5)
-          .map((e) => "<p>" + stamp(e.created) + " · " + esc(e.body) + "</p>")
-          .join("") +
-        "</details>"
-      : "")
-  );
-}
 actions.savedItems = async () => {
   await go("Market");
   section = "Saved";

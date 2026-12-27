@@ -151,6 +151,8 @@ with serve() as url, sync_playwright() as pw:
         shot(a, "workspace")
         click(a, "Home")
         a.locator(".hero").wait_for()
+        a.locator("[data-section=deadlines]").wait_for()
+        assert a.locator("[data-section=ledger]").count() == 0
         shot(a, "dashboard")
         a.locator(".rail").get_by_role("button", name="Saved").click()
         a.get_by_text("Saved projects", exact=True).wait_for()
