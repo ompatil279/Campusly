@@ -53,6 +53,28 @@ def day(value):
     return result.isoformat()
 
 
+HOME_SECTIONS = {
+    "resume", "pending", "deadlines", "chats", "saved", "suggest", "projects",
+    "opportunities", "posts", "recent", "stats", "activity", "ledger", "people",
+}
+
+
+def layout_settings(data):
+    layout = {}
+    for key in ("order", "hidden", "pinned"):
+        values = data.get(key, [])
+        valid(
+            isinstance(values, list)
+            and len(values) <= len(HOME_SECTIONS)
+            and all(isinstance(x, str) and x in HOME_SECTIONS for x in values)
+            and len(values) == len(set(values)),
+            "Invalid dashboard sections",
+        )
+        layout[key] = values
+    valid(not set(layout["pinned"]).intersection(layout["hidden"]))
+    return layout
+
+
 def details(d, kind):
     meta = {
         k: text(d, k, 500, True)
@@ -280,15 +302,18 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                 for f in q("SELECT u FROM following WHERE target=?", (u,)).fetchall():
                     if not blocked(q, u, f["u"]):
                         alert(f["u"], me["name"] + " posted " + name)
-            elif action == "settings":
-                settings = {
-                    "sections": [
-                        k
-                        for k in ("recent", "suggest", "activity", "stats")
-                        if d.get(k)
-                    ],
-                    "searches": d.get("searches", []),
-                }
+            elif action in ("settings", "layout"):
+                row = q("SELECT settings FROM campus_preferences WHERE u=?", (u,)).fetchone()
+                settings = json.loads(row["settings"]) if row else {}
+                if action == "layout":
+                    settings["layout"] = layout_settings(d)
+                else:
+                    settings["sections"] = [
+                        k for k in ("recent", "suggest", "activity", "stats") if d.get(k)
+                    ]
+                    if "searches" in d:
+                        settings["searches"] = d["searches"]
+                settings.setdefault("searches", [])
                 valid(
                     isinstance(settings["searches"], list)
                     and len(settings["searches"]) <= 20

@@ -16,3 +16,5 @@ The current read model returns visible listing metadata with authenticated state
 ## V2 public previews
 
 The additive previews table references exactly one listing or project per row with a unique foreign key. It starts empty. The owner must confirm the current title. GET /options returns up to three titles per supported category and no IDs, member details, files, descriptions or prices. The title itself is public until removed, so keep private information out of it. Private invitations, unavailable inventory, expired posts and suspended owners are excluded. Project edits and reservation, hiding, closing or relisting a product clear its consent. Already seen copies cannot be recalled.
+
+The existing campus_preferences JSON can store a layout object with order, hidden and pinned arrays of validated section names. POST /campus/layout updates only this object for the current member. Older records without a layout continue to use section preferences.

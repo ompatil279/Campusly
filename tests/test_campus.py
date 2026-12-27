@@ -169,3 +169,20 @@ class Exchange(unittest.TestCase):
         )
         self.change(b, "settings", searches=["Books"], stats=True)
         self.assertEqual(self.state(b)["settings"]["searches"], ["Books"])
+
+    def test_layout(self):
+        layout = dict(order=["projects", "recent"], hidden=["stats"], pinned=["recent"])
+        self.change(self.b, "settings", searches=["Books"], recent=True)
+        self.change(self.b, "layout", **layout)
+        self.assertEqual(self.state(self.b)["settings"]["searches"], ["Books"])
+        self.assertNotIn("layout", self.state(self.a)["settings"])
+        self.change(self.b, "settings", searches=["Books", "Labs"])
+        for bad in [
+            {"order": ["unknown"]}, {"order": ["stats", "stats"]},
+            {"pinned": ["posts"], "hidden": ["posts"]}, {"hidden": [{}]},
+        ]:
+            self.change(self.b, "layout", 422, **bad)
+        self.assertEqual(self.state(self.b)["settings"]["layout"], layout)
+        self.change(self.b, "layout")
+        self.assertEqual(self.state(self.b)["settings"]["layout"]["hidden"], [])
+        self.assertEqual(self.state(self.b)["settings"]["searches"], ["Books", "Labs"])
