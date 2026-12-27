@@ -4,7 +4,7 @@
 
 Verified baseline **25/100** from B1, W1, W2, T1 and S1. All 13 backend checks and both browser flows passed locally on Python 3.12. Physical mobile testing remains open. Implementation and verification are tracked separately.
 
-Current score **60/100**. B2 passed for rental conflicts and package pricing. F4 passed for responsive galleries and 320px demo checkout. W4 passed for storefront through pickup and review in exchange_browser.py. B3 passed in test_filtered_cursor, test_auction and test_reserve. F3 passed for command selection, page reload and browser history. F2 passed for three entry points, six categories and retained search after signup. F1 passed in tests/design_browser.py across eight widths, with a reload and a second tab.
+Current score **65/100**. T2 passed in test_simultaneous_assignment and the Chromium socket recovery flow. B2 passed for rental conflicts and package pricing. F4 passed for responsive galleries and 320px demo checkout. W4 passed for storefront through pickup and review in exchange_browser.py. B3 passed in test_filtered_cursor, test_auction and test_reserve. F3 passed for command selection, page reload and browser history. F2 passed for three entry points, six categories and retained search after signup. F1 passed in tests/design_browser.py across eight widths, with a reload and a second tab.
 
 | ID | Feature | Priority | Frontend | Backend | Database | Mobile | Coverage | Implementation | Evidence | Source | Remaining |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -38,7 +38,8 @@ Current score **60/100**. B2 passed for rental conflicts and package pricing. F4
 | 06b | Rental returns | P0 | Condition images and moderation case | Private evidence and due reminders | return_proof, rental_cases, return_reminders | Emulated | 27 backend, exchange and project Chromium | IMPLEMENTED | VERIFIED | [a9fe192](https://github.com/ompatil279/Campusly/commit/a9fe192d4e15186e2126d4f90c263819e4932776) | Retention policy before production |
 | 06c | Service tiers | P0 | Basic, Standard, Premium, Custom and extras | Server total and demo checkout | service_orders | Emulated | 28 backend, mobile checkout and design suite | IMPLEMENTED | VERIFIED | [cb23ed1](https://github.com/ompatil279/Campusly/commit/cb23ed1b811ae170e69c118a3cbe7cc68fde0d95) | One extra per tier |
 | 07a | Proposal expiry and personal notes | P0 | Validity editor, deadline and member notes | Locked expiry check and author-only read | offer_limits and negotiation_notes | Emulated | 29 backend and two-party Chromium | IMPLEMENTED | VERIFIED | [e9658d4](https://github.com/ompatil279/Campusly/commit/e9658d4c3ab0bf847008b9f74d9ef41b2e11bed5) | Comparison and timeline |
-| 07b | Deal Room | P0 | Discussion, price timeline, comparison and agreement preview | Existing version endpoints | Existing versions and approvals | Emulated | Chromium 320px to 1440px and two approvals | IMPLEMENTED | TESTED | Current change | Reconnect and race tests |
+| 07b | Deal Room | P0 | Discussion, price timeline, comparison and agreement preview | Existing version endpoints | Existing versions and approvals | Emulated | Chromium 320px to 1440px and two approvals | IMPLEMENTED | VERIFIED | [fc9a2ad](https://github.com/ompatil279/Campusly/commit/fc9a2addc714f26da9ab679a13d4d48a36117ebf) | Reconnect and race tests |
+| 07c | Exclusive assignment and reconnect | P0 | Two real browser sessions | Concurrent approval test | Single workspace assertion | Emulated | 30 backend, socket reconnection and draft recovery | IMPLEMENTED | TESTED | Current change | Physical handover between networks |
 
 ## Findings
 

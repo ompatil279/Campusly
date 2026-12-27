@@ -53,3 +53,10 @@ test_service_packages checks four tiers, invalid prices, immutable snapshots
 and duplicate demo checkouts. The Chromium flow books a three-hour rental at
 INR 225, submits a return photo and opens a case. A separate Premium booking
 includes INR 100 of extras and records INR 850 in a simulated checkout.
+
+### Deal Room
+30 backend tests passed. Two contributors raced to finalize an exclusive
+project after the creator approved both proposals. One workspace was created.
+A Chromium client closed its WebSocket while holding a draft. Its peer sent a
+message before reconnect. Both the draft and missed message appeared after
+reconnection. Comparison and preview passed from 320 to 1440 pixels.

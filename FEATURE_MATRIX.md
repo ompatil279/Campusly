@@ -9,7 +9,7 @@
 | 04 | Personalized Smart Home | Order, pins and suggestions | Touch testing on devices |
 | 05 | Next-Generation Marketplace | Galleries, filters, saved sets, alerts, bundles, flash sales, auctions and member stores | Physical swipe testing, custom collections |
 | 06 | Rental And Booking Engine | Hourly and daily windows, condition evidence, reminders, disputes, package bookings and demo checkout | Physical device testing and retention policy |
-| 07 | Live Deal Room | Versioned approvals, deadlines, notes, comparison and preview | Concurrent approval and reconnect |
+| 07 | Live Deal Room | Versioned approvals, deadlines, notes, comparison and preview | Real network handover |
 | 08 | Campusly Studio | Tasks and delivery | Task dependencies |
 | 09 | Premium Messaging Experience | Live messages | Receipts and organization |
 | 10 | Campusly Passport | Public member profiles | Visibility and export |

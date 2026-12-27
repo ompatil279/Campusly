@@ -94,6 +94,32 @@ class Flow(unittest.TestCase):
             self.post(a,"offer",r=r,v=v["id"],terms=self.t)
             self.assertEqual(b.get(path).json()["versions"][1]["status"],"Pending")
 
+    def test_simultaneous_assignment(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        p = self.post(self.a, "publish", terms=self.t)["p"]
+        pending = []
+        for client in (self.b, self.c):
+            r = self.post(client, "discuss", p=p)["r"]
+            self.post(client, "offer", r=r, terms=self.t)
+            v = client.get(f"/room/{r}").json()["versions"][0]["id"]
+            self.post(self.a, "approve", r=r, v=v)
+            pending.append((client,r,v))
+        barrier = Barrier(2, timeout=5)
+        def approve(triple):
+            client,r,v = triple
+            barrier.wait()
+            return client.post("/do/approve", json={"r":r,"v":v}).status_code
+        with ThreadPoolExecutor(2) as pool:
+            results = list(pool.map(approve, pending))
+        self.assertEqual(sorted(results), [200,403])
+        _, winner, selected = pending[results.index(200)]
+        with self.s.db() as q:
+            self.assertEqual(q("SELECT r,v FROM spaces").fetchall(),[dict(r=winner,v=selected)])
+            self.assertEqual(sorted(v["status"] for v in q("SELECT status FROM versions")),
+                             ["Agreed","Closed"])
+            self.assertEqual(len(q("SELECT u FROM approvals WHERE v=?", (selected,)).fetchall()),2)
+
     def test_negotiation(self):
         a, b, c = self.a, self.b, self.c
         p = self.post(a, "publish", terms=self.t)["p"]

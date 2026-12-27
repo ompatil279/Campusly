@@ -143,6 +143,17 @@ with serve() as url, sync_playwright() as pw:
         click(c, "Private notes")
         assert c.locator("#privateNote textarea").input_value() == ""
         click(c, "Close dialog")
+        # Drop the real socket, send during the gap and check catch-up without a reload.
+        a.locator("#message input").fill("Unsaved reply")
+        a.evaluate("() => new Promise(resolve => { socket.addEventListener('close', () => resolve(true), {once:true}); socket.close(); })")
+        c.locator("#message input").fill("Updated route during reconnect")
+        click(c, "Send")
+        c.get_by_text("Updated route during reconnect", exact=True).wait_for()
+        assert a.evaluate("socket.readyState") == 3
+        a.get_by_text("Updated route during reconnect", exact=True).wait_for()
+        assert a.evaluate("socket.readyState") == 1
+        assert a.locator("#message input").input_value() == "Unsaved reply"
+        a.locator("#message input").fill("")
         shot(a, "negotiation")
         click(a, "Counteroffer")
         a.locator("dialog [name=budget]").fill("6800")
