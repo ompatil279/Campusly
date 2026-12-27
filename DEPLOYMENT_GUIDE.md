@@ -23,3 +23,10 @@ Require a backup restoration drill, moderator coverage, privacy and retention de
 ### V2 title previews
 
 Apply the backup procedure above. Restart once to create previews from 001.sql. Confirm the showcase arrays at /options are empty before enabling the first public title. Test publication and withdrawal with a second, signed-out browser. To disable previews before reverting, withdraw shared titles. Earlier versions ignore the extra table. Restore the prior database only if an actual data rollback is necessary.
+
+### V2 storefronts and auctions
+Set ORIGIN to the exact browser origin so store and listing QR links resolve.
+Back up before startup. The application adds store, image, auction and bid tables
+and starts the deadline sweep. Keep the single worker running and check its
+clock. During downtime deadlines still apply. The next startup settles overdue
+auctions. Validate a private store link with a second test member after upgrade.

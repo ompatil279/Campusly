@@ -32,3 +32,9 @@ and closure. A 15-second sweep and marketplace requests settle due auctions.
 A qualifying high bid becomes one offer awaiting seller confirmation. Both
 sides can cancel before the first handoff confirmation. Cancelled stock stays
 closed. Back up before upgrading and settle outstanding auctions before rollback.
+
+### Member stores
+One store per owner. Store visits count non-owner opens, including repeats,
+without a visitor log. Completed order totals are owner-only. Reviews come
+from completed deals. Collections follow listing category, type and availability.
+Unpublishing cascades to store images only. JPEG conversion removes metadata.

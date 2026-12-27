@@ -57,7 +57,7 @@ function recordRoute() {
   if (location.hash !== hash) history.pushState(null, "", hash);
 }
 window.addEventListener("popstate", () => {
-  if (!S || location.hash.startsWith("#listing-") || location.hash === "#main") return;
+  if (!S || /^#(listing|store)-/.test(location.hash) || location.hash === "#main") return;
   const next = linkedPage() || "Home";
   if (next !== page || sheet.open) go(next, 0, false).catch((e) => toast(e.message));
 });

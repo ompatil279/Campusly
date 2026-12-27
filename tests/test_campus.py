@@ -61,6 +61,29 @@ class Exchange(unittest.TestCase):
     def state(self, c):
         return c.get("/state").json()["campus"]
 
+    def test_storefront(self):
+        data = dict(name="Books", description="Second hand", availability="Monday", policies="Pickup")
+        self.change(self.a, "store", owner=1, **data)
+        self.assertEqual(self.b.get("/stores/1").status_code, 403)
+        self.assertNotIn("visits", self.b.get("/stores/2").json())
+        self.change(self.a, "store", **data)
+        self.assertEqual(self.a.get("/stores/2").json()["visits"], 1)
+        self.assertEqual(self.b.get("/stores/2/qr").headers["content-type"], "image/png")
+        buf = io.BytesIO()
+        Image.new("RGB", (12, 12)).save(buf, "PNG")
+        for slot in ("cover", "logo"):
+            path = "/file/store/image/" + slot
+            self.assertEqual(self.a.post(path, files={"file": b"bad"}).status_code, 422)
+            self.assertEqual(self.a.post(path, files={"file": buf.getvalue()}).status_code, 200)
+            self.assertEqual(self.b.get("/stores/2/" + slot).headers["content-type"], "image/jpeg")
+        self.a.post("/do/block", json={"id": 1})
+        for path in ("", "/logo", "/cover", "/qr"):
+            self.assertEqual(self.b.get("/stores/2" + path).status_code, 403)
+        self.change(self.a, "unpublish")
+        self.assertEqual(self.a.get("/stores/2").status_code, 403)
+        with self.s.db() as q:
+            self.assertFalse(q("SELECT * FROM store_images").fetchall())
+
     def test_auction(self):
         from concurrent.futures import ThreadPoolExecutor
         i = self.post(self.a, "Sale", auction_minutes=20, increment=10, reserve=510)

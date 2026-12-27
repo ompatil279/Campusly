@@ -36,3 +36,11 @@ The backend suite passed 13 tests. Starlette emitted a TestClient deprecation wa
 A passing test covers only the asserted cases. Physical devices, Safari, Firefox, hosted CI, load testing, live providers, payment settlement and public deployment are outside this evidence.
 
 Both browser scripts passed locally. The offline test reached the reconnect page without account text and returned to the signed-in dashboard after reconnection.
+
+## V2 · 28 December 2026
+
+24 backend tests passed. Three Chromium suites passed locally. The exchange
+flow published a store, visited it from a phone viewport, opened the product,
+agreed pickup, confirmed both sides, then verified the review from the store
+URL. Auction testing includes simultaneous bids, deadline settlement and
+duplicate sweeps. See [acceptance gates](ACCEPTANCE_TESTS.md) for scoring.

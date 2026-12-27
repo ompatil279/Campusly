@@ -181,6 +181,7 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
             "SELECT settings FROM campus_preferences WHERE u=?", (u,)
         ).fetchone()
         return dict(
+            store=bool(q("SELECT 1 FROM stores WHERE owner=?", (u,)).fetchone()),
             filters=q("SELECT id,name,criteria FROM product_filters WHERE u=? ORDER BY id DESC", (u,)).fetchall(),
             items=items,
             deals=deals,
@@ -199,6 +200,7 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
             auctions.settle(q, now(), blocked, notify)
             a = listing(q, u, i, me["admin"])
             return dict(
+                store=bool(q("SELECT 1 FROM stores WHERE owner=?", (a["owner"],)).fetchone()),
                 auction=auctions.info(q, i, u),
                 comments=q(
                     "SELECT * FROM responses WHERE l=? ORDER BY id DESC LIMIT 100", (i,)
@@ -255,23 +257,78 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
         qrcode.make(origin + "/#listing-" + str(i)).save(buf, format="PNG")
         return Response(buf.getvalue(), media_type="image/png")
 
-    @app.post("/file/listing/photo/{i}")
-    def photo(i: int, req: Request, file: UploadFile):
-        with db() as q:
-            u = user(q, req)["id"]
-            allow(listing(q, u, i)["owner"] == u)
-            throttle("picture" + str(u), 20)
+    def normalize(file):
         try:
             with Image.open(file.file, formats=["JPEG", "PNG", "WEBP"]) as im:
                 if im.width * im.height > 12000000:
                     raise ValueError()
                 im.thumbnail((1280, 1280))
                 buf = io.BytesIO()
-                ImageOps.exif_transpose(im).convert("RGB").save(
-                    buf, format="JPEG", quality=84
-                )
+                layer = ImageOps.exif_transpose(im).convert("RGBA")
+                canvas = Image.new("RGB", layer.size, "#eef4ff")
+                canvas.paste(layer, mask=layer.getchannel("A"))
+                canvas.save(buf, format="JPEG", quality=84)
         except (ValueError, OSError, Image.DecompressionBombError, SyntaxError):
             raise HTTPException(422, "Upload a JPEG, PNG or WebP under 12 megapixels")
+        return buf
+
+    def store_access(q, u, i):
+        allow(not blocked(q, u, i) and q(
+            "SELECT 1 FROM stores s JOIN users a ON s.owner=a.id WHERE owner=? AND NOT a.suspended",
+            (i,)).fetchone())
+
+    @app.get("/stores/{i}")
+    def store(i: int, req: Request):
+        with db() as q:
+            u = user(q, req)["id"]
+            store_access(q, u, i)
+            record = q("SELECT * FROM stores WHERE owner=?", (i,)).fetchone()
+            if i != u:
+                q("UPDATE stores SET visits=visits+1 WHERE owner=?", (i,))
+                del record["visits"]
+            else:
+                record["completed"] = q("""SELECT count(*) n FROM deals d JOIN listings l ON d.l=l.id
+                    WHERE l.owner=? AND l.kind IN ('Sale','Rental','Service') AND d.stage='Completed'""",
+                    (i,)).fetchone()["n"]
+            record["images"] = [r["slot"] for r in q("SELECT slot FROM store_images WHERE owner=?", (i,))]
+            record["reviews"] = q("""SELECT d.stars,d.feedback,l.title FROM deals d JOIN listings l ON d.l=l.id
+                WHERE l.owner=? AND NOT l.hidden AND l.kind IN ('Sale','Rental','Service')
+                AND d.stage='Completed' AND d.stars IS NOT NULL ORDER BY d.id DESC LIMIT 20""", (i,)).fetchall()
+            return record
+
+    @app.get("/stores/{i}/{slot}")
+    def branding(i: int, slot: str, req: Request):
+        with db() as q:
+            store_access(q, user(q, req)["id"], i)
+            if slot != "qr":
+                image = q("SELECT content FROM store_images WHERE owner=? AND slot=?", (i,slot)).fetchone()
+                allow(image)
+                return Response(image["content"], media_type="image/jpeg")
+        buf = io.BytesIO()
+        qrcode.make(origin + "/#store-" + str(i)).save(buf, format="PNG")
+        return Response(buf.getvalue(), media_type="image/png")
+
+    @app.post("/file/store/image/{slot}")
+    def brand(slot: str, req: Request, file: UploadFile):
+        valid(slot in ("cover", "logo"))
+        with db() as q:
+            u = user(q, req)["id"]
+            store_access(q, u, u)
+            throttle("picture" + str(u), 20)
+        buf = normalize(file)
+        with db() as q:
+            allow(user(q, req)["id"] == u)
+            store_access(q, u, u)
+            q("INSERT OR REPLACE INTO store_images VALUES(?,?,?)", (u,slot,buf.getvalue()))
+        return {}
+
+    @app.post("/file/listing/photo/{i}")
+    def photo(i: int, req: Request, file: UploadFile):
+        with db() as q:
+            u = user(q, req)["id"]
+            allow(listing(q, u, i)["owner"] == u)
+            throttle("picture" + str(u), 20)
+        buf = normalize(file)
         with db() as q:
             allow(user(q, req)["id"] == u and listing(q, u, i)["owner"] == u)
             valid(
@@ -296,6 +353,17 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
             def alert(who, body):
                 ids.add(who)
                 notify(q, [who], None, body)
+
+            if action == "store":
+                q("""INSERT INTO stores(owner,name,description,availability,policies) VALUES(?,?,?,?,?)
+                     ON CONFLICT(owner) DO UPDATE SET name=excluded.name,description=excluded.description,
+                     availability=excluded.availability,policies=excluded.policies""",
+                  (u, text(d,"name",60), text(d,"description",600), text(d,"availability",120),
+                   text(d,"policies",600)))
+                return {}
+            if action == "unpublish":
+                q("DELETE FROM stores WHERE owner=?", (u,))
+                return {}
 
             if action == "search":
                 return discovery.search(q, u, d)

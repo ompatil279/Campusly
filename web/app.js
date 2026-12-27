@@ -268,7 +268,7 @@ forms.auth = async (d) => {
   rid = 0;
   afterLogin = "Home";
   await sync();
-  if (!location.hash.startsWith("#listing-")) history.replaceState(null, "", page === "Home" ? location.pathname : pageLink(page));
+  if (!/^#(listing|store)-/.test(location.hash)) history.replaceState(null, "", page === "Home" ? location.pathname : pageLink(page));
   if (selling) actions.newItem("Sale");
   connect();
 };

@@ -56,7 +56,7 @@ def fill(p, **kw):
 def shot(p, name):
     assert p.evaluate("document.body.scrollWidth<=innerWidth"), name
     p.screenshot(
-        path="build/" + name + ".png", animations="disabled", full_page=name not in ("mobile", "create")
+        path="build/" + name + ".png", animations="disabled", full_page=name not in ("mobile", "create", "store")
     )
 
 
@@ -118,6 +118,14 @@ with serve() as url, sync_playwright() as pw:
         assert seller.evaluate(
             "profileFields.every(k => !!JSON.parse(S.me.profile)[k])"
         )
+        click(seller, "Create store")
+        fill(seller, name="Isha Books", availability="Weekdays after 3 pm",
+             description="Used books for the next semester", policies="Inspect at pickup")
+        seller.locator("[name=cover]").set_input_files("web/study.webp")
+        seller.locator("[name=logo]").set_input_files("web/study-small.webp")
+        click(seller, "Publish store")
+        seller.locator(".store-logo").wait_for()
+        click(seller, "Close dialog")
         click(seller, "Create")
         click(seller, "Sell an item")
         fill(
@@ -224,6 +232,12 @@ with serve() as url, sync_playwright() as pw:
         buyer.get_by_text("Remove price alert").wait_for()
         click(buyer, "Remove price alert")
         buyer.get_by_text("Set price alert", exact=True).wait_for(state="attached")
+        click(buyer, "Visit store")
+        buyer.locator(".store-cover").wait_for()
+        assert not buyer.get_by_text("Edit store").count()
+        shot(buyer, "store")
+        buyer.locator(".storefront button.card").click()
+        buyer.locator("#bid").wait_for()
         fill(buyer, note="Meet after lectures", price="400")
         click(buyer, "Make offer")
         buyer.locator("#talk").wait_for()
@@ -250,6 +264,13 @@ with serve() as url, sync_playwright() as pw:
         click(seller, "Refresh order")
         seller.get_by_text("Completed", exact=True).wait_for()
         shot(seller, "handoff")
+        buyer.goto("about:blank")
+        buyer.goto(url + "/#store-1")
+        buyer.get_by_text("Customer reviews", exact=True).click()
+        buyer.get_by_text("Received in good condition", exact=False).wait_for()
+        click(buyer, "Close dialog")
+        click(buyer, "Marketplace")
+        buyer.wait_for_url("**/#/Market")
         buyer.evaluate("navigator.serviceWorker.ready.then(() => true)")
         buyer.reload()
         buyer.get_by_role("heading", name="Marketplace", exact=True).wait_for()

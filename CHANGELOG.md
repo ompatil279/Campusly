@@ -1,5 +1,11 @@
 # Changes
 
+## 28 December 2026 · V2 draft
+
+- Added saved appearance and dashboard layouts, landing categories and keyboard navigation.
+- Added filtered paging, galleries, price targets, bundled sales and timed discounts.
+- Added auctions with seller approval and member storefronts with branding, grouped inventory, QR links, reviews and owner analytics.
+
 ## 27 December 2026 · Evaluation build
 
 - Added a responsive white and blue homepage, search entry, account screens, dashboard sections and dark theme refinements.

@@ -1,13 +1,13 @@
 # Feature matrix
 
-| ID | Area | Baseline | Missing or unverified |
+| ID | Area | Implemented | Missing or unverified |
 |---|---|---|---|
 | 00 | Repository Inspection And Baseline | Repository review | Physical review |
-| 01 | Complete Visual Design System | Light and dark themes | Density and tokens |
-| 02 | Cinematic Landing Page | Notebook hero | Selling entry and sections |
-| 03 | New Navigation And Application Shell | Header and mobile tabs | Command palette and history |
-| 04 | Personalized Smart Home | Configurable sections | Order and pin controls |
-| 05 | Next-Generation Marketplace | Listings, search, offers | Auction and storefronts |
+| 01 | Complete Visual Design System | Appearance tokens, density and saved themes | Physical phones |
+| 02 | Cinematic Landing Page | Landing actions, category search and previews | Live imagery review |
+| 03 | New Navigation And Application Shell | Mobile tabs, keyboard launcher and history | Cross-browser checks |
+| 04 | Personalized Smart Home | Order, pins and suggestions | Touch testing on devices |
+| 05 | Next-Generation Marketplace | Galleries, filters, saved sets, alerts, bundles, flash sales, auctions and member stores | Physical swipe testing, custom collections and response metrics |
 | 06 | Rental And Booking Engine | Exclusive reservations | Multiple date windows and packages |
 | 07 | Live Deal Room | Versioned terms and approvals | Expiry and notes |
 | 08 | Campusly Studio | Tasks and delivery | Task dependencies |

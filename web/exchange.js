@@ -662,6 +662,7 @@ actions.item = async (id) => {
       esc(x.description) +
       "</p>" +
       btn("member:" + x.owner, person(x.owner).name, "user", "active") +
+      (d.store ? btn("store:" + x.owner, "Visit store", "store", "active") : "") +
       (d.auction ? auctionPanel(id, d.auction, own) : "") +
       (x.flash_end ? "<p>Regular price " + inr(x.regular) +
         " · Discount ends " + stamp(x.flash_end) + "</p>" : "") +
@@ -986,6 +987,7 @@ views.Profile = () => {
     '"></progress>' +
     btn("print", "Print or save PDF", "printer") +
     "</div>" +
+    btn(campus().store ? "store:" + S.me.id : "editStore", campus().store ? "My store" : "Create store", "store", "active") +
     accountView()
   );
 };
@@ -1014,10 +1016,10 @@ views.Payments = () =>
   ) +
   btn("go:Orders", "View orders", "package");
 function openLink() {
-  const m = location.hash.match(/^#listing-(\d+)$/);
+  const m = location.hash.match(/^#(listing|store)-(\d+)$/);
   if (m && S) {
     history.replaceState(null, "", location.pathname);
-    actions.item(+m[1]).catch((e) => toast(e.message));
+    actions[m[1] === "store" ? "store" : "item"](+m[2]).catch((e) => toast(e.message));
   }
 }
 window.addEventListener("hashchange", openLink);
