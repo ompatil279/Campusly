@@ -51,7 +51,7 @@ function pageLink(name) {
 }
 function recordRoute() {
   // Do not expose conversation identifiers, form values or search terms in URLs.
-  const name = {Conversation: "Messages", Team: "Workspace", Search: "Explore"}[page] || page;
+  const name = {Conversation: "Messages", Team: "Workspace", Search: "Explore", Products: "Market"}[page] || page;
   if (!destinations().includes(name)) return;
   const hash = pageLink(name);
   if (location.hash !== hash) history.pushState(null, "", hash);

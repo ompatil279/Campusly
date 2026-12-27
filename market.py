@@ -7,6 +7,7 @@ from fastapi import Request, UploadFile, HTTPException
 from fastapi.responses import Response
 from PIL import Image, ImageOps
 import qrcode
+import discovery
 
 TRADE = {
     "Sale",
@@ -263,6 +264,9 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
             def alert(who, body):
                 ids.add(who)
                 notify(q, [who], None, body)
+
+            if action == "search":
+                return discovery.search(q, u, d)
 
             if action == "post":
                 kind = text(d, "kind")

@@ -432,6 +432,7 @@ function discover(n) {
     btn("compose", "Create", "plus", "primary") +
     "</div>" +
     row(
+      n === "Market" ? btn("advanced", "Product filters", "sliders-horizontal", "active") : "",
       btn("clearItems", "Clear", "rotate-ccw"),
       searchText
         ? btn(

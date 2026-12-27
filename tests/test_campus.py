@@ -195,3 +195,21 @@ class Exchange(unittest.TestCase):
         self.assertEqual(self.a.post("/do/block", json={"id": 1}).status_code, 200)
         self.assertNotIn(2, eligible(self.b))
         self.assertNotIn(1, eligible(self.a))
+
+    def test_filtered_cursor(self):
+        for index in range(14):
+            self.change(self.a, "post", kind="Sale", title=f"Book {index}",
+                        description="Maths", category="Books", condition="Good",
+                        price=300+index, location="Library", expires="2099-01-01")
+        filters = dict(query="book", category="Books", condition="Good",
+                       maximum=312, minimum=300, pickup="library")
+        first = self.change(self.b, "search", filters=filters)
+        self.assertEqual(first["ids"], list(range(13, 1, -1)))
+        second = self.change(self.b, "search", filters=filters, before=first["next"])
+        self.assertEqual(second, dict(ids=[1], next=None))
+        self.change(self.b, "search", 422, filters={"maximum": 1, "minimum": 2})
+        self.change(self.b, "search", 422, before=-1)
+        self.change(self.m, "hide", id=13)
+        self.assertNotIn(13, self.change(self.b, "search", filters=filters)["ids"])
+        self.a.post("/do/block", json={"id": 1})
+        self.assertEqual(self.change(self.b, "search")["ids"], [])
