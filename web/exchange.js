@@ -854,35 +854,6 @@ actions.savedItems = async () => {
   section = "Saved";
   render();
 };
-actions.customize = () =>
-  modal(
-    "Dashboard sections",
-    '<form id="preferences">' +
-      Object.entries({
-        stats: "Project metrics",
-        recent: "Recently viewed",
-        suggest: "Matching listings",
-        activity: "Activity",
-      })
-        .map(
-          ([k, t]) =>
-            '<label class="row"><input style="width:auto" name="' +
-            k +
-            '" type="checkbox" ' +
-            (sections().includes(k) ? "checked" : "") +
-            ">" +
-            t +
-            "</label>",
-        )
-        .join("") +
-      submit("Save preferences") +
-      "</form>",
-  );
-forms.preferences = async (d) => {
-  await action("settings", { ...d, searches: settings().searches });
-  sheet.close();
-  await sync();
-};
 const adminView = views.Admin,
   inbox = views.Messages,
   accountView = views.Profile,

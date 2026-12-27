@@ -70,7 +70,7 @@ function homeBlocks() {
 }
 
 views.Home = () => {
-  const blocks = homeBlocks();
+  const blocks = homeBlocks(), layout = homeLayout();
   return '<section class="hero"><div class="stack"><h1>Hello, <em>' +
     esc(S.me.name.split(" ")[0]) +
     "</em></h1><p>What would you like to work on?</p>" +
@@ -83,8 +83,85 @@ views.Home = () => {
     row(btn("go:Orders", "My offers & orders", "package", "active"),
         btn("savedItems", "Saved items", "heart"),
         btn("go:Opportunities", "Deadlines", "calendar")) +
-    Object.keys(modules)
-      .filter(key => blocks[key] && (!optionsList.includes(key) || sections().includes(key)))
+    layout.order
+      .filter(key => blocks[key] && !layout.hidden.includes(key))
       .map(key => '<section class="stack home-block" data-section="' + key + '">' +
-        title(modules[key]) + blocks[key] + "</section>").join("");
+        title(modules[key]) + (layout.pinned.includes(key) ? tag("Pinned") : "") + blocks[key] + "</section>").join("");
+};
+
+function homeLayout() {
+  const saved = settings().layout || {
+    order: [], pinned: [], hidden: optionsList.filter(k => !sections().includes(k))
+  };
+  const order = [...new Set([...saved.order, ...Object.keys(modules)])]
+    .filter(key => Object.hasOwn(modules, key));
+  order.sort((a,b) => Number(saved.pinned.includes(b)) - Number(saved.pinned.includes(a)));
+  return {order, pinned: [...saved.pinned], hidden: [...saved.hidden]};
+}
+let draftLayout;
+actions.customize = () => {
+  draftLayout = homeLayout();
+  modal("Customize home", '<p>Drag a section or move it with the arrows. Pinned sections come first. Empty sections stay hidden.</p>' +
+    densityControl() + '<form id="preferences"><div id="organize"></div>' +
+    row(btn("defaults", "Restore defaults"), submit("Save preferences")) + '</form>');
+  drawLayout();
+};
+function drawLayout(focusKey, op) {
+  const {order, pinned, hidden} = draftLayout;
+  const control = (key, name, symbol, label) =>
+    '<button type="button" class="plain" data-act="layout:' + key + ':' + name +
+    '" aria-label="' + esc(label + " " + modules[key]) + '" title="' + label +
+    '">' + icon(symbol) + '</button>';
+  const list = $("#organize");
+  list.innerHTML = order.map(key => {
+    const pin = pinned.includes(key), hide = hidden.includes(key);
+    return '<div draggable="true" data-block="' + key + '" class="arrange">' +
+      '<span>' + esc(modules[key]) + (pin ? " · Pinned" : hide ? " · Hidden" : "") + '</span>' +
+      control(key, "up", "arrow-up", "Move up") +
+      control(key, "down", "arrow-down", "Move down") +
+      control(key, "pin", pin ? "pin-off" : "pin", pin ? "Unpin" : "Pin") +
+      control(key, "hide", hide ? "eye-off" : "eye", hide ? "Show" : "Hide") + '</div>';
+  }).join("");
+  icons();
+  if (focusKey) list.querySelector('[data-act="layout:' + focusKey + ':' + op + '"]').focus();
+  list.ondragstart = (e) => e.dataTransfer.setData("text/plain", e.target.closest("[data-block]").dataset.block);
+  list.ondragover = (e) => e.preventDefault();
+  list.ondrop = (e) => {
+    e.preventDefault();
+    const key = e.dataTransfer.getData("text/plain");
+    const target = e.target.closest("[data-block]")?.dataset.block;
+    if (order.includes(key) && order.includes(target)) moveBlock(key, order.indexOf(target), "up");
+  };
+}
+function moveBlock(key, pos, op) {
+  const {order, pinned} = draftLayout;
+  if (!order[pos] || pinned.includes(key) !== pinned.includes(order[pos])) {
+    toast("Move within the same group or change the pin first.");
+    return;
+  }
+  order.splice(order.indexOf(key), 1);
+  order.splice(pos, 0, key);
+  drawLayout(key, op);
+}
+actions.layout = (key, op) => {
+  const {order, pinned, hidden} = draftLayout;
+  if (op === "up" || op === "down")
+    return moveBlock(key, order.indexOf(key) + (op === "up" ? -1 : 1), op);
+  const field = op === "pin" ? "pinned" : "hidden";
+  const enable = !draftLayout[field].includes(key);
+  draftLayout.pinned = pinned.filter(x => x !== key);
+  draftLayout.hidden = hidden.filter(x => x !== key);
+  if (enable) draftLayout[field].push(key);
+  const rank = x => Number(draftLayout.pinned.includes(x));
+  order.sort((a,b) => rank(b) - rank(a));
+  drawLayout(key, op);
+};
+actions.defaults = () => {
+  draftLayout = {order: Object.keys(modules), pinned: [], hidden: []};
+  drawLayout();
+};
+forms.preferences = async () => {
+  await action("layout", draftLayout);
+  sheet.close();
+  await sync();
 };

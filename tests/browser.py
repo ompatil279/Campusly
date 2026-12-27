@@ -154,6 +154,23 @@ with serve() as url, sync_playwright() as pw:
         a.locator("[data-section=deadlines]").wait_for()
         assert a.locator("[data-section=ledger]").count() == 0
         shot(a, "dashboard")
+        click(a, "Customize")
+        click(a, "Pin Project deadlines")
+        click(a, "Hide Project metrics")
+        a.locator("[data-block=resume]").drag_to(a.locator("[data-block=pending]"))
+        assert a.locator(".arrange").nth(1).get_attribute("data-block") == "pending"
+        a.get_by_role("button", name="Move up Continue where you left off").press("Enter")
+        assert a.locator(".arrange").nth(1).get_attribute("data-block") == "resume"
+        click(a, "Save preferences")
+        a.locator(".home-block > .tag").wait_for()
+        a.reload()
+        a.locator(".home-block").first.wait_for()
+        assert a.locator(".home-block").first.get_attribute("data-section") == "deadlines"
+        assert not a.locator("[data-section=stats]").count()
+        click(a, "Customize")
+        click(a, "Restore defaults")
+        click(a, "Save preferences")
+        a.locator("[data-section=stats]").wait_for()
         a.locator(".rail").get_by_role("button", name="Saved").click()
         a.get_by_text("Saved projects", exact=True).wait_for()
         a.locator(".rail").get_by_role("button", name="Home").click()

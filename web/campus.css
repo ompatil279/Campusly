@@ -675,3 +675,20 @@ html {
     background: var(--edge);
   }
 }
+
+.arrange {
+  display: grid;
+  grid-template-columns: 1fr repeat(4, 42px);
+  align-items: center;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--edge);
+  cursor: grab;
+}
+.arrange button {
+  padding: 6px;
+}
+.home-block > .tag { justify-self: start; }
+@media (max-width: 480px) {
+  .arrange { grid-template-columns: repeat(4, 1fr); }
+  .arrange span { grid-column: 1/-1; }
+}

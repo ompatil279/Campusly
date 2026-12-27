@@ -22,7 +22,8 @@ Current score **40/100**. F3 passed for command selection, page reload and brows
 | 03c | Keyboard navigation and history | P0 | Ctrl+K, breadcrumbs and named page links | N/A | N/A | Emulated | Three Chromium suites including Back and Forward | IMPLEMENTED | VERIFIED | [7417c83](https://github.com/ompatil279/Campusly/commit/7417c838c52b682acc9e0f4419953f771a3ad044) | Gesture support |
 | 03d | Recent pages and mobile navigation | P0 | Per-account browser history and swipe dismissal | N/A | N/A | Emulated | Project and trade flows | IMPLEMENTED | VERIFIED | [ab4c7b7](https://github.com/ompatil279/Campusly/commit/ab4c7b7da65c2b29ea123ec21ee7d0d0958157af) | Physical touch testing |
 | 04a | Personal dashboard | P0 | Conditional account and campus modules | Existing state | Existing tables | Emulated | Project and marketplace browsers | IMPLEMENTED | VERIFIED | [87ff163](https://github.com/ompatil279/Campusly/commit/87ff163aee2fbd0f85cc866884e16112d18c624e) | Ordering and pins |
-| 04b | Dashboard preference storage | P0 | Controls pending | Validated partial updates | campus_preferences | Emulated | 15 backend tests including isolation and invalid inputs | IMPLEMENTED | TESTED | Current change | Editor |
+| 04b | Dashboard preference storage | P0 | Controls pending | Validated partial updates | campus_preferences | Emulated | 15 backend tests including isolation and invalid inputs | IMPLEMENTED | VERIFIED | [f9bd18a](https://github.com/ompatil279/Campusly/commit/f9bd18a908f6d642339f611e2db7e02c1e3ff6de) | Editor |
+| 04c | Dashboard customization | P0 | Drag, keyboard move, pin, hide and reset | Layout endpoint | Per-user settings | Emulated | Browser drag, Enter, save, reload and restore | IMPLEMENTED | TESTED | Current change | Device confirmation |
 
 ## Findings
 
