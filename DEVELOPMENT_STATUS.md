@@ -15,7 +15,8 @@ Current score **35/100**. F2 passed for three entry points, six categories and r
 | 01d | Mobile spacing and keyboard access | P0 | Skip link, mobile theme and touch sizing | N/A | N/A | Emulated | design_browser | IMPLEMENTED | VERIFIED | [243b1c2](https://github.com/ompatil279/Campusly/commit/243b1c2fc49c21982de0c2a080dba3eaeb6f0e26) | Screen reader audit |
 | 02a | Hero and selling entry | P0 | Registration routes and original WebP | N/A | N/A | Emulated | Three signup paths | IMPLEMENTED | VERIFIED | [bbb96de](https://github.com/ompatil279/Campusly/commit/bbb96de02618eb926ef8661904caa50fe9336c3a) | OAuth return path |
 | 02b | Category discovery | P0 | Topic menus and search suggestions | N/A | N/A | Emulated | 6 menus and 4 signup paths | IMPLEMENTED | VERIFIED | [99b8436](https://github.com/ompatil279/Campusly/commit/99b84362fd5ccfa0f948dc792b7bc2277bd7db3c) | Search refinement |
-| 02c | Public discovery | P0 | Opt-in title cards, safety and CTA | Owner consent and bounded public feed | previews table | Emulated | 14 backend tests and 3 Chromium suites | IMPLEMENTED | TESTED | Current change | Storefront previews after Step 05 |
+| 02c | Public discovery | P0 | Opt-in title cards, safety and CTA | Owner consent and bounded public feed | previews table | Emulated | 14 backend tests and 3 Chromium suites | IMPLEMENTED | VERIFIED | [efc14e2](https://github.com/ompatil279/Campusly/commit/efc14e25267598dd37996f76daa244742ded46a9) | Storefront previews after Step 05 |
+| 02d | Hero performance | P0 | Responsive image and frame-limited tilt | N/A | N/A | Emulated | Small asset, pointer reset, reduced motion | IMPLEMENTED | TESTED | Current change | Field performance measurement |
 
 ## Findings
 

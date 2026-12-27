@@ -17,6 +17,8 @@ def check(page):
     page.locator(".intro").wait_for()
     assert page.locator(".study").evaluate("el => el.complete && el.naturalWidth > 0")
     assert page.locator("h1").inner_text() == "Everything your campus needs."
+    page.locator(".scene").hover()
+    assert page.locator(".scene").evaluate("el => !el.style.transform")
     page.keyboard.press("Tab")
     assert page.evaluate("document.activeElement.matches('.skip')")
     page.keyboard.press("Enter")
@@ -82,6 +84,13 @@ def landing_actions(browser):
         tab.set_default_timeout(10000)
         tab.goto(URL)
         tab.locator(".intro").wait_for()
+        if index == 1:
+            assert tab.locator(".study").evaluate("el => el.currentSrc.endsWith('/study-small.webp')")
+        if index == 0:
+            tab.locator(".scene").hover()
+            tab.wait_for_function("!!document.querySelector('.scene').style.transform", timeout=3000)
+            tab.mouse.move(0, 0)
+            tab.wait_for_function("!document.querySelector('.scene').style.transform", timeout=3000)
         if index < 2:
             tab.screenshot(path=f"build/hero-{index}.png", animations="disabled")
         if index == 3:

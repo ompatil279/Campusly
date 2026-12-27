@@ -160,7 +160,7 @@ function landing() {
       btn("enter:Create", "Post a Project", "plus", "link"),
     ) +
     '</div><div class="scene" aria-hidden="true"><div class="halo"></div>' +
-    '<img src="/study.webp" width="840" height="840" class="study" alt="" fetchpriority="high">' +
+    '<img src="/study.webp" srcset="/study-small.webp 420w, /study.webp 840w" sizes="(max-width: 800px) 360px, 500px" decoding="async" width="840" height="840" class="study" alt="" fetchpriority="high">' +
     [
       ["one", "file-text", "Project proposal", "Campus map · ₹1,200"],
       ["two", "message-circle", "Message", "Meet at the library?"],
@@ -233,23 +233,31 @@ function landing() {
     "</footer></main>"
   );
 }
-document.addEventListener("pointermove", (e) => {
-  const el = e.target.closest?.(".intro"),
-    scene = el?.querySelector(".scene");
-  if (
-    !scene ||
-    e.pointerType !== "mouse" ||
-    matchMedia("(prefers-reduced-motion: reduce)").matches
-  )
-    return;
-  const rect = el.getBoundingClientRect();
-  scene.style.transform =
-    "perspective(950px) rotateY(" +
-    ((e.clientX - rect.left) / rect.width - 0.5) * 9 +
-    "deg) rotateX(" +
-    (0.5 - (e.clientY - rect.top) / rect.height) * 6 +
-    "deg)";
-});
+function animateHero() {
+  const intro = $(".intro");
+  const scene = intro.querySelector(".scene");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let frame = 0;
+  const reset = () => {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    scene.style.removeProperty("transform");
+  };
+  intro.addEventListener("pointerleave", reset);
+  intro.addEventListener("pointercancel", reset);
+  intro.addEventListener("pointermove", (event) => {
+    if (reduced.matches || event.pointerType !== "mouse") return reset();
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (!intro.isConnected || reduced.matches) return;
+      const rect = intro.getBoundingClientRect();
+      const x = (event.clientX - rect.left) / rect.width - 0.5;
+      const y = (event.clientY - rect.top) / rect.height - 0.5;
+      scene.style.transform = `perspective(950px) rotateY(${x * 9}deg) rotateX(${-y * 6}deg)`;
+    });
+  });
+}
 
 if ("serviceWorker" in navigator && window.isSecureContext) {
   navigator.serviceWorker.register("/sw.js").catch(() => {

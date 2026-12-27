@@ -186,6 +186,7 @@ document.addEventListener("submit", (e) => {
 function auth() {
   if (mode === "welcome") {
     root.innerHTML = landing();
+    animateHero();
     return;
   }
   const login = mode === "login",

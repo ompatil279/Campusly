@@ -530,3 +530,9 @@ html {
 .landing section.row h2 {
   margin: 0;
 }
+@media (prefers-reduced-motion: reduce) {
+  .scene {
+    transform: none !important;
+    transition: none;
+  }
+}
