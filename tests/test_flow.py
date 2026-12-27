@@ -71,6 +71,29 @@ class Flow(unittest.TestCase):
         self.assertEqual(b.post("/auth/logout", json={}).status_code, 200)
         self.assertEqual(b.get("/state").status_code, 401)
 
+    def test_offer_deadline_and_notes(self):
+        a,b,c = self.a,self.b,self.c
+        p = self.post(a,"publish",terms=self.t)["p"]
+        r = self.post(b,"discuss",p=p)["r"]
+        self.post(b,"offer",422,r=r,terms=self.t,hours=721)
+        self.post(b,"offer",r=r,terms=self.t,hours=1)
+        self.post(a,"private_note",r=r,body="Private ceiling")
+        self.post(c,"private_note",403,r=r,body="No")
+        path = f"/room/{r}"
+        self.assertEqual(a.get(path).json()["note"],"Private ceiling")
+        self.assertNotIn("Private ceiling",b.get(path).text)
+        self.assertNotIn("Private ceiling",b.get("/state").text)
+        self.post(a,"private_note",r=r,body="")
+        self.assertEqual(a.get(path).json()["note"],"")
+        v = b.get(path).json()["versions"][0]
+        self.post(b,"approve",r=r,v=v["id"])
+        with patch.object(self.s,"now",return_value=v["expires"]):
+            self.post(a,"approve",409,r=r,v=v["id"])
+            self.s.settle_due()
+            self.assertEqual(a.get(path).json()["versions"][0]["status"],"Expired")
+            self.post(a,"offer",r=r,v=v["id"],terms=self.t)
+            self.assertEqual(b.get(path).json()["versions"][1]["status"],"Pending")
+
     def test_negotiation(self):
         a, b, c = self.a, self.b, self.c
         p = self.post(a, "publish", terms=self.t)["p"]

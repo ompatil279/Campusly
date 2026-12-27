@@ -19,9 +19,23 @@ from reportlab.pdfgen.canvas import Canvas
 from textwrap import wrap
 
 
+def expire_offers(q):
+    ids = set()
+    due = q("""SELECT v.id,v.r,r.c,p.owner FROM offer_limits e JOIN versions v ON v.id=e.v
+               JOIN rooms r ON r.id=v.r JOIN projects p ON p.id=r.p
+               WHERE e.deadline<=? AND v.status='Pending'""", (now(),)).fetchall()
+    for offer in due:
+        q("UPDATE versions SET status='Expired' WHERE id=?", (offer["id"],))
+        q("""UPDATE rooms SET status=CASE WHEN EXISTS(SELECT 1 FROM spaces WHERE r=?)
+             THEN 'Agreed' ELSE 'Expired' END WHERE id=?""", (offer["r"], offer["r"]))
+        ids.update(parties(offer))
+        notify(q, parties(offer), offer["r"], f"Offer #{offer['id']} expired")
+    return ids
+
+
 def settle_due():
     with db() as q:
-        return auctions.settle(q, now(), blocked, notify) | rentals.remind(q, notify)
+        return auctions.settle(q, now(), blocked, notify) | rentals.remind(q, notify) | expire_offers(q)
 
 
 async def market_timer():
@@ -355,6 +369,7 @@ def state(req: Request):
         def rows(sql, *args):
             return q(sql, args).fetchall()
 
+        expire_offers(q)
         rooms = rows(
             """SELECT rooms.*,v,(SELECT json_extract(terms,'$.deadline') FROM versions WHERE id=spaces.v) due,(SELECT count(*) FROM messages m WHERE m.r=rooms.id AND m.u!=? AND m.id>coalesce(receipts.last,0)) unread,receipts.archived FROM rooms JOIN projects ON projects.id=rooms.p LEFT JOIN spaces ON rooms.id=spaces.r LEFT JOIN receipts ON receipts.r=rooms.id AND receipts.u=? WHERE owner=? OR c=? ORDER BY rooms.id DESC""",
             u,
@@ -426,6 +441,9 @@ def detail(r: int, req: Request):
         u = user(q, req)["id"]
         a = room(q, u, r)
 
+        expire_offers(q)
+        note = q("SELECT body FROM negotiation_notes WHERE r=? AND u=?", (r,u)).fetchone()
+
         def rows(table, fields="*"):
             return q(
                 f"SELECT {fields} FROM {table} WHERE r=? ORDER BY rowid", (r,)
@@ -433,7 +451,9 @@ def detail(r: int, req: Request):
 
         return dict(
             messages=rows("messages"),
-            versions=rows("versions"),
+            note=note["body"] if note else "",
+            versions=q("""SELECT v.*,e.deadline expires FROM versions v
+                          LEFT JOIN offer_limits e ON e.v=v.id WHERE v.r=? ORDER BY v.id""", (r,)).fetchall(),
             approvals=q(
                 "SELECT approvals.* FROM approvals JOIN versions ON v=id WHERE r=?",
                 (r,),
@@ -728,6 +748,14 @@ async def execute(action: str, d: dict, req: Request):
             if action not in ("read", "archive", "dispute", "review") and not a["v"]:
                 check(not blocked(q, u, other), "Conversation blocked")
             event = None
+            if action == "private_note":
+                body = d.get("body")
+                require(isinstance(body,str) and len(body)<=3000)
+                if body.strip():
+                    q("INSERT OR REPLACE INTO negotiation_notes VALUES(?,?,?)", (r,u,body.strip()))
+                else:
+                    q("DELETE FROM negotiation_notes WHERE r=? AND u=?", (r,u))
+                return {}
             if action in ("read", "archive"):
                 q("INSERT OR IGNORE INTO receipts(r,u,last) VALUES(?,?,0)", (r, u))
                 if action == "archive":
@@ -785,7 +813,13 @@ async def execute(action: str, d: dict, req: Request):
                     "Terms changed. Refresh and review.",
                     409,
                 )
+                if last and last["status"] == "Pending":
+                    limit = q("SELECT deadline FROM offer_limits WHERE v=?", (last["id"],)).fetchone()
+                    if limit and limit["deadline"] <= now():
+                        check(action == "offer", "Proposal expired. Refresh the room.", 409)
+                        expire_offers(q)
                 if action == "offer":
+                    hours = number(d.get("hours",72), 720)
                     check(not owner or last or a["v"])
                     raw = terms(d.get("terms"))
                     orig = json.loads(a["terms"])
@@ -807,6 +841,7 @@ async def execute(action: str, d: dict, req: Request):
                         "INSERT INTO versions(r,author,terms,created,status) VALUES(?,?,?,?,'Pending')",
                         (r, u, raw, now()),
                     ).lastrowid
+                    q("INSERT INTO offer_limits VALUES(?,?)", (v, now()+3600*hours))
                     event = "New offer #" + str(v)
                     status = "Pending"
                 else:

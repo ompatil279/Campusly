@@ -680,7 +680,7 @@ function editor(t = {}, offer = false) {
       .join("") +
     "</div>" +
     (offer
-      ? submit("Send proposal")
+      ? offerDuration() + submit("Send proposal")
       : '<label>Visibility<select name="invite"><option value="">Public</option>' +
         S.people
           .filter((x) => x.id !== S.me.id)
@@ -1025,6 +1025,16 @@ actions.discuss = async (p, type) => {
   await go("Conversation", r);
   if (type && !last()) actions.offer(type);
 };
+const offerDuration = () => input("hours", "Proposal valid for · hours (1–720)", 72, "number", true);
+actions.myNotes = () => modal("Private notes",
+  '<form id="privateNote" data-room="' + rid + '">' +
+  input("body", "Only you can see these notes. Clear to delete.", R.note, "area") +
+  submit("Save private notes") + "</form>");
+forms.privateNote = async (d, form) => {
+  await act("private_note", {r: Number(form.dataset.room), body: d.body});
+  if (rid === Number(form.dataset.room)) R.note = d.body.trim();
+  sheet.close();
+};
 actions.offer = (type) => {
   const v = last(),
     t = termsOf(v?.status === "Pending" ? v : version(room().v));
@@ -1033,14 +1043,14 @@ actions.offer = (type) => {
     type === "accept"
       ? '<form id="original">' +
           termsView(listing().t) +
-          submit("Send original terms") +
+          offerDuration() + submit("Send original terms") +
           "</form>"
       : editor({ ...t, reason: "" }, true),
   );
 };
-forms.original = () => forms.offer(listing().t);
-forms.offer = async (terms) => {
-  await act("offer", { r: rid, v: last()?.id, terms });
+forms.original = d => forms.offer({...listing().t, hours: d.hours});
+forms.offer = async ({hours, ...terms}) => {
+  await act("offer", { r: rid, v: last()?.id, hours, terms });
   sheet.close();
   await sync();
 };
@@ -1068,7 +1078,8 @@ function negotiation() {
   const approved = R.approvals.some((x) => x.u === S.me.id && x.v === v?.id);
   return (
     '<div class="card stack">' +
-    row(tag(listing().state), tag(room().status)) +
+    row(tag(listing().state), tag(room().status), btn("myNotes", "Private notes", "lock")) +
+    (pending && v.expires ? "<small>Proposal expires " + stamp(v.expires) + "</small>" : "") +
     "<h3>" +
     esc(t.title) +
     '</h3><b class="money">' +

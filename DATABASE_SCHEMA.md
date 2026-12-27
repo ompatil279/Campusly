@@ -62,3 +62,11 @@ paid extra. service_orders freezes the selected terms at offer time. The deal
 price includes the extra. Only the buyer can record one simulated checkout on
 a reserved booking. It uses the stored price and never contacts a processor.
 Legacy services without tiers keep their offer flow.
+
+### Negotiation privacy and expiry
+offer_limits stores the server expiry of each new proposal. Default 72 hours,
+range 1 to 720. Existing versions retain their prior project deadline rules.
+The sweep and room reads expire pending offers. Approval checks time again
+under the write lock. negotiation_notes is keyed by room and author. Reads
+filter by the authenticated author. Blank saves delete notes. Notes never
+enter the agreement, shared event history or notifications.
