@@ -145,6 +145,8 @@ with serve() as url, sync_playwright() as pw:
         click(seller, "Close dialog")
         register(buyer, "Vihaan")
         click(buyer, "Marketplace")
+        buyer.locator("#college").select_option(label="Sample College")
+        assert buyer.locator("#college").input_value() == "Sample College"
         buyer.locator(".shop article").wait_for()
         shot(buyer, "shop")
         click(buyer, "Details")

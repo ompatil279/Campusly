@@ -285,7 +285,7 @@ function people(words = []) {
   const data = S.people
     .filter(
       (p) =>
-        p.id !== S.me.id &&
+        p.id !== S.me.id && onCampus(p.id) &&
         words.every((w) =>
           (p.name + " " + p.profile).toLowerCase().includes(w),
         ),
@@ -327,7 +327,7 @@ actions.follow = async (id) => {
   await action("follow", { id: +id });
   await sync();
 };
-views.People = () => title("Discover people") + campusSearch() + people();
+views.People = () => title("Discover people") + people();
 views.Projects = views.Explore;
 const optionsList = ["stats", "suggest", "recent", "activity"];
 const settings = () => campus().settings,
@@ -391,6 +391,7 @@ function discover(n) {
         : +price > +cut[2].replaceAll(",", "")));
   const arr = items().filter(
     (x) =>
+      (section === "Mine" || onCampus(x.owner)) &&
       (global ||
         feeds[n].includes(x.kind) ||
         ["Mine", "Saved", "Recent", "Applied"].includes(section)) &&
@@ -422,7 +423,6 @@ function discover(n) {
     title(n === "Market" ? "Marketplace" : global ? "Search Campusly" : n) +
     btn("compose", "Create", "plus", "primary") +
     "</div>" +
-    campusSearch() +
     row(
       btn("clearItems", "Clear", "rotate-ccw"),
       searchText
@@ -850,7 +850,7 @@ function dashboardExtras() {
       .slice(0, 3),
     skills = termsIn(JSON.parse(S.me.profile).skills || "");
   const suggested = items()
-    .filter((x) => available(x) && !owned(x))
+    .filter((x) => available(x) && !owned(x) && onCampus(x.owner))
     .sort((a, b) => score(b) - score(a))
     .slice(0, 3);
   function score(x) {

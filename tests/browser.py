@@ -152,6 +152,10 @@ with serve() as url, sync_playwright() as pw:
         click(a, "Home")
         a.locator(".hero").wait_for()
         shot(a, "dashboard")
+        a.locator(".rail").get_by_role("button", name="Saved").click()
+        a.get_by_text("Saved projects", exact=True).wait_for()
+        a.locator(".rail").get_by_role("button", name="Home").click()
+        a.locator(".hero").wait_for()
         for width in (320, 390, 768, 1024, 1051, 1280):
             a.set_viewport_size({"width": width, "height": 844})
             assert a.evaluate("document.body.scrollWidth<=innerWidth"), width

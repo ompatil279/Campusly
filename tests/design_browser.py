@@ -75,10 +75,10 @@ def check(page):
 
 def landing_actions(browser):
     for index, (label, selector) in enumerate([
-        ("Explore Campusly", "main .universal"),
+        ("Explore Campusly", ".member .universal"),
         ("Start Selling", '#publishItem[data-kind="Sale"]'),
         ("Post a Project", "#listing"),
-        ("Calculator under ₹700", "main .universal"),
+        ("Calculator under ₹700", ".member .universal"),
     ]):
         tab = browser.new_page(viewport={"width": 390 if index == 1 else 1440, "height": 900})
         tab.set_default_timeout(10000)

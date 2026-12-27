@@ -281,6 +281,8 @@ const densityControl = () =>
   btn("density", "Compact spacing", "list", "plain density");
 const nav = {
   Market: "shopping-bag",
+  Projects: "folders",
+  Saved: "bookmark",
   Services: "briefcase-business",
   Orders: "package",
   Opportunities: "calendar",
@@ -304,7 +306,7 @@ function links(all = false) {
     .map((n) =>
       btn(
         n === "Create" ? "compose" : "go:" + n,
-        n,
+        channelName(n),
         nav[n],
         (page === n ? "active" : "plain") +
           (!all &&
@@ -323,15 +325,11 @@ function render() {
   }
   const alerts = S.events.filter((x) => !x.seen).length;
   root.innerHTML =
-    '<header><div class="bar">' +
+    '<header class="member"><div class="bar">' +
     '<button type="button" class="brand plain" data-act="go:Home" aria-label="Campusly home">' +
     icon("layers-3") +
     "Campusly</button>" +
-    '<nav class="wide" aria-label="Main">' +
-    ["Home", "Explore", "Market", "Orders", "Messages", "Workspace", "Services"]
-      .map((n) => btn("go:" + n, n, "", n === page ? "active" : "plain"))
-      .join("") +
-    "</nav>" +
+    discoveryBar() +
     '<div class="tools">' +
     btn("compose", "Create", "plus", "primary quick") +
     themeControl() +
@@ -347,10 +345,11 @@ function render() {
     '<nav class="dock" aria-label="Mobile">' +
     links() +
     "</nav>" +
+    '<div class="shell">' + sidebar() +
     '<main id="main" tabindex="-1" class="stack content">' +
     views[page]() +
     (S.ai ? assistant() : "") +
-    "</main>";
+    "</main></div>";
   icons();
   openLink();
   if ($(".chat")) $(".chat").scrollTop = $(".chat").scrollHeight;
@@ -777,7 +776,7 @@ function cards(items) {
       );
 }
 const openProjects = () =>
-  S.projects.filter((p) => p.state === "Published" && p.t.deadline >= today());
+  S.projects.filter((p) => onCampus(p.owner) && p.state === "Published" && p.t.deadline >= today());
 const match = (p) =>
   (JSON.parse(S.me.profile).skills || "")
     .toLowerCase()
@@ -1633,7 +1632,6 @@ views.Home = () => {
     "</div>" +
     art +
     "</section>" +
-    campusSearch() +
     dashboardExtras() +
     '<div class="grid stats" ' +
     (!sections().includes("stats") ? 'style="display:none"' : "") +
