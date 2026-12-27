@@ -1126,6 +1126,7 @@ function negotiation() {
               )
             : "<small>Waiting for a contributor proposal</small>",
         )) +
+    (current ? btn("previewTerms:" + current.id, "Preview agreement", "file-text", "active") : "") +
     historyView() +
     "</div>"
   );
@@ -1135,11 +1136,7 @@ views.Conversation = () =>
   btn("go:Messages", "Inbox", "arrow-left") +
   btn("member:" + other(room()), person(other(room())).name, "user") +
   btn("chat:archive", room().archived ? "Restore" : "Archive", "archive") +
-  '</div><div class="two"><div class="stack">' +
-  chat() +
-  "</div>" +
-  negotiation() +
-  "</div>" +
+  "</div>" + dealRoom() +
   (room().v ? workspace() : "");
 function chat() {
   const peer = other(room()),

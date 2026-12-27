@@ -754,3 +754,40 @@ html {
   border: 3px solid white;
   border-radius: 16px;
 }
+
+.deal-room, .term-pair {
+  display: grid;
+  gap: var(--space);
+  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow-wrap: anywhere;
+}
+.deal-room > *, .deal-room .card, .deal-room form { min-width: 0; }
+.deal-history { grid-column: 1 / -1; }
+.price-log { padding: 0; margin: 0; list-style: none; }
+.price-log li { border-left: 2px solid var(--edge); padding: 5px 12px 14px; }
+.price-log li:last-child { border-color: var(--action); }
+.price-log strong { display: block; font-size: 1.2rem; }
+.price-log button { padding-inline: 0; }
+.term-diff { padding: 10px; border-radius: var(--field-radius); }
+.term-diff.revised { background: var(--tint); }
+.term-diff.revised small { color: var(--accent); font-weight: 600; }
+.term-pair span { white-space: pre-wrap; }
+@media (min-width: 1240px) {
+  .deal-room { grid-template-columns: minmax(180px, .55fr) minmax(0, 1.25fr) minmax(0, 1fr); }
+  .deal-history { grid-column: auto; }
+}
+@media (max-width: 1239px) {
+  .deal-history { grid-row: 2; }
+  .price-log { display: flex; flex-wrap: wrap; }
+}
+@media (max-width: 800px) {
+  .deal-room { grid-template-columns: minmax(0, 1fr); }
+  .deal-history { grid-row: 3; }
+}
+.deal-terms details[open] { max-height: 36vh; overflow: auto; }
+.deal-terms summary { position: sticky; top: 0; background: var(--paper); }
+.deal-room .money { font-size: 1.2rem; }
+@media (min-width: 1240px) {
+  .deal-history { max-height: 75vh; overflow: auto; }
+}

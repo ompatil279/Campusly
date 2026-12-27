@@ -148,6 +148,20 @@ with serve() as url, sync_playwright() as pw:
         a.locator("dialog [name=budget]").fill("6800")
         click(a, "Send proposal")
         c.get_by_text("Version #2", exact=True).wait_for()
+        click(c, "Compare #2")
+        assert "7500" in " ".join(c.locator(".term-diff.revised").all_inner_texts())
+        assert "6800" in c.locator("#sheet").inner_text()
+        c.locator("#baseline").select_option("0")
+        assert c.evaluate("document.querySelector('#sheet').scrollWidth <= innerWidth")
+        click(c, "Close dialog")
+        click(a, "Preview agreement")
+        a.get_by_text("Agreement preview · #2", exact=True).wait_for()
+        click(a, "Close dialog")
+        for width in (320, 768, 1024, 1280, 1440):
+            a.set_viewport_size({"width":width,"height":900})
+            assert a.evaluate("document.body.scrollWidth<=innerWidth"), width
+        a.evaluate("window.scrollTo({top:0, behavior:'instant'})")
+        a.screenshot(path="build/deal-room.png", animations="disabled")
         for p in [a, c]:
             p.on("dialog", lambda d: d.accept())
             click(p, "Approve #2")
