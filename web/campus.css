@@ -791,3 +791,10 @@ html {
 @media (min-width: 1240px) {
   .deal-history { max-height: 75vh; overflow: auto; }
 }
+
+.studio [data-lane] { min-height: 155px; min-width: 0; padding: 16px; }
+.studio [data-task] { overflow-wrap: anywhere; }
+.studio [draggable="true"] { cursor: grab; }
+.studio [draggable="true"]:active { cursor: grabbing; }
+#task select { max-width: 100%; min-width: 0; }
+#task label { min-width: 0; }

@@ -1386,50 +1386,14 @@ function workspace() {
           ),
         ),
     ) +
+    studioProgress(t.deadline, state) +
     (active
       ? '<form id="task"><div class="row"><input class="grow" name="body" placeholder="New task" required aria-label="Task">' +
         input("due", "Due date", "", "date") +
-        submit("Add task") +
+        taskOptions() + submit("Add task") +
         "</div></form>"
       : "") +
-    '<div class="board">' +
-    ["To do", "Doing", "Done"]
-      .map(
-        (status) =>
-          '<div class="card stack"><b>' +
-          status +
-          "</b>" +
-          R.tasks
-            .filter((x) => x.status === status)
-            .sort((a, b) => a.due.localeCompare(b.due))
-            .map(
-              (x) =>
-                '<div class="line">' +
-                esc(x.body) +
-                "<p>" +
-                esc(x.due) +
-                "</p>" +
-                (active
-                  ? row(
-                      ...["To do", "Doing", "Done"]
-                        .filter((n) => n !== status)
-                        .map((n) =>
-                          btn(
-                            "move:" + x.id + ":" + n,
-                            n,
-                            "arrow-right",
-                            "active",
-                          ),
-                        ),
-                    )
-                  : "") +
-                "</div>",
-            )
-            .join("") +
-          "</div>",
-      )
-      .join("") +
-    "</div>" +
+    studioBoard(active) +
     btn("go:Team:" + rid, "Team chat & members", "users", "active") +
     ledger() +
     reviewForm() +

@@ -128,3 +128,10 @@ CREATE TABLE IF NOT EXISTS offer_limits(v INTEGER PRIMARY KEY REFERENCES version
 CREATE INDEX IF NOT EXISTS offer_deadline ON offer_limits(deadline);
 CREATE TABLE IF NOT EXISTS negotiation_notes(
  r INTEGER REFERENCES rooms,u INTEGER REFERENCES users,body TEXT NOT NULL,PRIMARY KEY(r,u));
+
+CREATE TABLE IF NOT EXISTS task_plan(
+ task INTEGER PRIMARY KEY REFERENCES tasks, priority TEXT NOT NULL,
+ parent INTEGER REFERENCES tasks, prerequisite INTEGER REFERENCES tasks,
+ milestone INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS task_children ON task_plan(parent);
+CREATE INDEX IF NOT EXISTS task_dependents ON task_plan(prerequisite);

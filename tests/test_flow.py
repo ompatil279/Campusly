@@ -120,6 +120,32 @@ class Flow(unittest.TestCase):
                              ["Agreed","Closed"])
             self.assertEqual(len(q("SELECT u FROM approvals WHERE v=?", (selected,)).fetchall()),2)
 
+    def test_studio_tasks(self):
+        a,b = self.a,self.b
+        p = self.post(a,"publish",terms=self.t)["p"]
+        r = self.post(b,"discuss",p=p)["r"]
+        self.post(b,"offer",r=r,terms=self.t)
+        for user in (b,a):
+            self.post(user,"approve",r=r,v=1)
+        first = self.post(a,"task",r=r,body="Plan",priority="High")["task"]
+        second = self.post(a,"task",r=r,body="Build",prerequisite=first,
+                           milestone="Yes",due="2099-01-01")["task"]
+        sub = self.post(b,"task",r=r,body="Test",parent=second)["task"]
+        self.post(a,"task",422,r=r,body="Phantom",parent=999)
+        self.post(a,"task",422,r=r,body="Loop",parent=second,prerequisite=second)
+        self.post(b,"move",409,r=r,id=sub,status="Doing")
+        self.post(a,"move",r=r,id=first,status="Done")
+        self.post(b,"move",409,r=r,id=second,status="Done")
+        self.post(b,"move",r=r,id=sub,status="Done")
+        self.post(a,"move",409,r=r,id=first,status="Doing")
+        self.post(a,"move",r=r,id=second,status="Done")
+        self.post(b,"move",409,r=r,id=sub,status="Doing")
+        self.post(self.c,"move",403,r=r,id=second,status="To do")
+        tasks = a.get(f"/room/{r}").json()["tasks"]
+        self.assertEqual(tasks[0]["priority"],"High")
+        self.assertEqual(tasks[1]["milestone"],1)
+        self.assertTrue(all(t["status"]=="Done" for t in tasks))
+
     def test_negotiation(self):
         a, b, c = self.a, self.b, self.c
         p = self.post(a, "publish", terms=self.t)["p"]

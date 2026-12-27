@@ -1,7 +1,7 @@
 import os, sqlite3, time, secrets, hashlib, json, re, asyncio, io, smtplib, ssl
 from collections import defaultdict, deque
 from contextlib import contextmanager, asynccontextmanager, suppress
-import auctions, rentals, logging
+import auctions, rentals, logging, studio
 from datetime import date
 from email.message import EmailMessage
 from pathlib import Path
@@ -460,7 +460,7 @@ def detail(r: int, req: Request):
             ).fetchall(),
             files=rows("files", "id,name,u,created"),
             receipts=rows("receipts"),
-            tasks=rows("tasks"),
+            tasks=studio.board(q,r),
             reactions=q(
                 "SELECT reactions.* FROM reactions JOIN messages ON m=id WHERE r=?",
                 (r,),
@@ -928,20 +928,12 @@ async def execute(action: str, d: dict, req: Request):
                 active = state in ("In progress", "Revision requested")
                 if action == "task":
                     check(active)
-                    q(
-                        "INSERT INTO tasks(r,body,due,status) VALUES(?,?,?,'To do')",
-                        (r, field(d, "body"), str(d.get("due") or "")[:10]),
-                    )
-                    event = "Task added"
+                    result["task"] = studio.add(q,r,d,field(d,"body"),number,require)
+                    event = f"Task #{result['task']} added"
                 elif action == "move":
                     check(active and d.get("status") in ("To do", "Doing", "Done"))
-                    check(
-                        q(
-                            "UPDATE tasks SET status=? WHERE r=? AND id=?",
-                            (d["status"], r, i),
-                        ).rowcount
-                    )
-                    event = "Task moved to " + d["status"]
+                    studio.move(q,r,i,d["status"],check)
+                    event = f"Task #{i} moved to " + d["status"]
                 elif action in ("submit", "revise", "complete", "close", "dispute"):
                     new, allowed = {
                         "submit": (

@@ -70,3 +70,9 @@ The sweep and room reads expire pending offers. Approval checks time again
 under the write lock. negotiation_notes is keyed by room and author. Reads
 filter by the authenticated author. Blank saves delete notes. Notes never
 enter the agreement, shared event history or notifications.
+
+### Studio
+task_plan adds optional metadata to existing tasks. Unplanned tasks default
+to normal priority. A top-level task may depend on one earlier top-level
+task in the same workspace. A subtask inherits its parent's prerequisite.
+Relationships are fixed on creation and task moves validate both directions.
