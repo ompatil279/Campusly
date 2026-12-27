@@ -692,3 +692,46 @@ html {
   .arrange { grid-template-columns: repeat(4, 1fr); }
   .arrange span { grid-column: 1/-1; }
 }
+
+.shop .photo {
+  position: relative;
+  aspect-ratio: 1.5;
+}
+.photo .count {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 18px;
+  color: white;
+  background: #101828ce;
+}
+.photo .count svg { width: 16px; height: 16px; }
+.quick-photo { max-height: 35dvh; width: 100%; object-fit: contain; }
+#viewer[open] {
+  width: 100vw;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  align-items: center;
+  gap: 10px;
+}
+#large {
+  min-height: 0;
+  object-fit: contain;
+  height: 100%;
+  touch-action: pan-y pinch-zoom;
+}
+#viewer .controls:not([hidden]) {
+  width: min(360px, 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}

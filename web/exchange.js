@@ -219,7 +219,7 @@ function itemGrid(arr) {
         const m = meta(x),
           pic = photos(x)[0];
         return (
-          '<article class="card stack"><button class="photo" data-act="item:' +
+          '<article class="card stack"><button class="photo" data-act="quickLook:' +
           x.id +
           '" aria-label="Open ' +
           esc(x.title) +
@@ -227,6 +227,7 @@ function itemGrid(arr) {
           (pic
             ? '<img loading="lazy" src="/picture/' + pic + '" alt="">'
             : icon(typesOfPost[x.kind][1])) +
+          (pic ? '<span class="count">' + icon("images") + photos(x).length + '</span>' : "") +
           '</button><div class="stack pad"><div class="row between">' +
           row(
             tag(x.kind),
@@ -500,11 +501,55 @@ actions.compare = (id) => {
       "</div><p>Open another listing to add it.</p>",
   );
 };
-actions.zoom = (i) => {
-  $("#large").src = "/picture/" + Number(i);
+actions.quickLook = (id) => {
+  const x = listingById(id);
+  if (!x) throw Error("Listing unavailable");
+  const first = photos(x)[0];
+  modal(x.title, '<div class="stack">' +
+    (first ? '<img class="quick-photo" src="/picture/' + first + '" alt="Listing cover">' : "") +
+    row(tag(x.kind), tag(x.state), "<strong>" + priceText(x) + "</strong>") +
+    "<p>" + esc(x.description.slice(0, 200)) + "</p>" +
+    row(btn("item:" + id, "View details", "arrow-right", "primary"),
+      btn("compare:" + id, "Compare", "columns-2")) + "</div>");
+};
+let galleryImages = [], currentPhoto = 0;
+function displayPhoto() {
+  $("#large").src = "/picture/" + galleryImages[currentPhoto];
+  $("#position").textContent = (currentPhoto + 1) + " / " + galleryImages.length;
+  $("#viewer .controls").hidden = galleryImages.length < 2;
+}
+actions.zoom = (id, index) => {
+  galleryImages = photos(listingById(id));
+  currentPhoto = +index;
+  displayPhoto();
   $("#viewer").showModal();
 };
+actions.cycle = (by) => {
+  currentPhoto = (currentPhoto + Number(by) + galleryImages.length) % galleryImages.length;
+  displayPhoto();
+};
 actions.unzoom = () => $("#viewer").close();
+$("#viewer").addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    e.preventDefault();
+    actions.cycle(e.key === "ArrowLeft" ? -1 : 1);
+  }
+});
+let touchStart;
+$("#large").addEventListener("touchstart", e => {
+  touchStart = e.touches.length === 1 ? e.touches[0] : null;
+}, {passive: true});
+$("#large").addEventListener("touchend", e => {
+  if (!touchStart || !e.changedTouches.length) return;
+  const dx = e.changedTouches[0].clientX - touchStart.clientX;
+  const dy = e.changedTouches[0].clientY - touchStart.clientY;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2) actions.cycle(dx > 0 ? -1 : 1);
+  touchStart = null;
+});
+$("#viewer").addEventListener("close", () => {
+  galleryImages = [];
+  $("#large").removeAttribute("src");
+});
 function offerForm(x) {
   const rental = x.kind === "Rental";
   return (
@@ -563,12 +608,10 @@ actions.item = async (id) => {
         ? '<div class="gallery">' +
           pics
             .map(
-              (i) =>
-                '<button class="plain" data-act="zoom:' +
-                i +
-                '"><img alt="Enlarge listing photo" src="/picture/' +
-                i +
-                '"></button>',
+              (i, index) =>
+                '<button class="plain" data-act="zoom:' + id + ":" + index +
+                '"><img loading="lazy" alt="Enlarge photo ' + (index + 1) +
+                '" src="/picture/' + i + '"></button>',
             )
             .join("") +
           "</div>"

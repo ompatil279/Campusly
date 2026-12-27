@@ -28,6 +28,11 @@
     <dialog id="viewer" aria-label="Listing photo">
       <button data-act="unzoom">Close preview</button
       ><img id="large" alt="Listing photo" />
+      <div class="controls">
+        <button data-act="cycle:-1">Previous</button>
+        <span id="position" role="status"></span>
+        <button data-act="cycle:1">Next</button>
+      </div>
     </dialog>
     <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
     <dialog id="decision" aria-labelledby="question">

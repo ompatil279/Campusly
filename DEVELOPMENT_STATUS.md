@@ -24,7 +24,8 @@ Current score **40/100**. F3 passed for command selection, page reload and brows
 | 04a | Personal dashboard | P0 | Conditional account and campus modules | Existing state | Existing tables | Emulated | Project and marketplace browsers | IMPLEMENTED | VERIFIED | [87ff163](https://github.com/ompatil279/Campusly/commit/87ff163aee2fbd0f85cc866884e16112d18c624e) | Ordering and pins |
 | 04b | Dashboard preference storage | P0 | Controls pending | Validated partial updates | campus_preferences | Emulated | 15 backend tests including isolation and invalid inputs | IMPLEMENTED | VERIFIED | [f9bd18a](https://github.com/ompatil279/Campusly/commit/f9bd18a908f6d642339f611e2db7e02c1e3ff6de) | Editor |
 | 04c | Dashboard customization | P0 | Drag, keyboard move, pin, hide and reset | Layout endpoint | Per-user settings | Emulated | Browser drag, Enter, save, reload and restore | IMPLEMENTED | VERIFIED | [2c71b5f](https://github.com/ompatil279/Campusly/commit/2c71b5ffcd22232e3b80ceb4ac0dcee069afa06a) | Device confirmation |
-| 04d | Contextual recommendations | P0 | Shared interests and listing match reasons | Exclude blocked collaborators | Profiles and blocks | Emulated | 16 tests and two browser flows | IMPLEMENTED | TESTED | Current change | No semantic matching |
+| 04d | Contextual recommendations | P0 | Shared interests and listing match reasons | Exclude blocked collaborators | Profiles and blocks | Emulated | 16 tests and two browser flows | IMPLEMENTED | VERIFIED | [92afae7](https://github.com/ompatil279/Campusly/commit/92afae725bbcbd0b8cfa472a589543d3ee4b773d) | No semantic matching |
+| 05a | Product previews and gallery | P0 | Quick look, swipe and keyboard viewing | Existing authorized photos | pictures | Emulated | 2 uploads, 4 widths, offer and handoff | IMPLEMENTED | TESTED | Current change | Physical swipe and checkout checks |
 
 ## Findings
 

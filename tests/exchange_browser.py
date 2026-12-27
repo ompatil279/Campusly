@@ -128,6 +128,7 @@ with serve() as url, sync_playwright() as pw:
             expires="2099-12-30",
             location="Library entrance",
         )
+        seller.locator("[name=images]").set_input_files(["web/study.webp", "web/study-small.webp"])
         click(seller, "Publish listing")
         seller.locator("#picture").wait_for()
         click(seller, "Show title on homepage")
@@ -175,7 +176,21 @@ with serve() as url, sync_playwright() as pw:
         assert buyer.locator("#college").input_value() == "Sample College"
         buyer.locator(".shop article").wait_for()
         shot(buyer, "shop")
-        click(buyer, "Details")
+        buyer.locator(".photo").first.click()
+        buyer.locator(".quick-photo").wait_for()
+        click(buyer, "View details")
+        click(buyer, "Enlarge photo 1")
+        buyer.wait_for_function("document.querySelector('#large').naturalWidth > 0")
+        assert buyer.locator("#position").inner_text() == "1 / 2"
+        click(buyer, "Next")
+        assert buyer.locator("#position").inner_text() == "2 / 2"
+        buyer.keyboard.press("ArrowLeft")
+        assert buyer.locator("#position").inner_text() == "1 / 2"
+        for width in [320, 390, 768, 1440]:
+            buyer.set_viewport_size({"width": width, "height": 844})
+            assert buyer.evaluate("document.querySelector('#viewer').scrollWidth <= innerWidth")
+        buyer.set_viewport_size({"width": 390, "height": 844})
+        click(buyer, "Close preview")
         fill(buyer, note="Meet after lectures", price="400")
         click(buyer, "Make offer")
         buyer.locator("#talk").wait_for()
