@@ -79,7 +79,10 @@ const themeControl = () =>
   icon("moon") +
   icon("sun") +
   "</button>";
-const icons = () => lucide.createIcons();
+const icons = () => {
+  lucide.createIcons();
+  appearance.apply();
+};
 const person = (id) =>
   S.people.find((x) => x.id === id) || {
     name: "Unavailable member",
@@ -269,15 +272,10 @@ actions.logout = async () => {
   location.reload();
 };
 actions.dismiss = () => sheet.close();
-actions.theme = () => {
-  localStorage.theme = document.documentElement.classList.toggle("dark")
-    ? "dark"
-    : "light";
-};
-document.documentElement.classList.toggle(
-  "dark",
-  localStorage.theme === "dark",
-);
+actions.theme = () => appearance.toggle("theme");
+actions.density = () => appearance.toggle("density");
+const densityControl = () =>
+  btn("density", "Compact spacing", "list", "plain density");
 const nav = {
   Market: "shopping-bag",
   Services: "briefcase-business",
@@ -354,7 +352,7 @@ function render() {
   openLink();
   if ($(".chat")) $(".chat").scrollTop = $(".chat").scrollHeight;
 }
-actions.menu = () => modal("Navigate", "<nav>" + links(true) + "</nav>");
+actions.menu = () => modal("Navigate", densityControl() + "<nav>" + links(true) + "</nav>");
 async function go(n, id = 0) {
   sheet.close();
   if (

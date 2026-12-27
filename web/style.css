@@ -569,8 +569,8 @@ em {
 .card,
 details,
 .empty {
-  padding: 22px;
-  border-radius: 20px;
+  padding: var(--panel);
+  border-radius: var(--card-radius);
 }
 .card,
 details {
@@ -881,4 +881,16 @@ article {
     padding: 8px 12px;
     font-size: 13px;
   }
+}
+
+:root.compact {
+  --panel: 16px;
+  --space: 10px;
+}
+.compact .content {
+  gap: var(--space);
+}
+.density[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--accent);
 }

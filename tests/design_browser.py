@@ -24,6 +24,21 @@ def check(page):
             assert page.evaluate("document.body.scrollWidth <= innerWidth"), width
 
 
+    other = page.context.new_page()
+    other.goto(URL)
+    other.locator(".intro").wait_for()
+    page.get_by_role("button", name="Compact spacing").click()
+    other.wait_for_selector("html.dark.compact", state="attached", timeout=5000)
+    page.reload()
+    page.locator(".intro").wait_for()
+    assert page.locator(".density").get_attribute("aria-pressed") == "true"
+    assert page.locator(".theme").get_attribute("aria-pressed") == "true"
+    for width in WIDTHS:
+        page.set_viewport_size(dict(width=width, height=850))
+        assert page.evaluate("document.body.scrollWidth <= innerWidth"), width
+    page.get_by_role("button", name="Toggle dark mode").click()
+    other.wait_for_selector("html.compact:not(.dark)", state="attached", timeout=5000)
+    other.close()
     page.get_by_role("button", name="Search", exact=True).wait_for()
     for key, accepted in [("Escape", False), ("Enter", True), ("Escape", False)]:
         page.evaluate("void (window.choice = ask('Confirm change?', 'Confirm'))")
@@ -58,7 +73,8 @@ if __name__ == "__main__":
                 executable_path=os.getenv("CHROME") or shutil.which("chromium")
             )
             errors = []
-            page = browser.new_page(reduced_motion="reduce")
+            context = browser.new_context(reduced_motion="reduce", color_scheme="light")
+            page = context.new_page()
             page.set_default_timeout(6000)
             page.on("pageerror", lambda error: errors.append(str(error)))
             check(page)

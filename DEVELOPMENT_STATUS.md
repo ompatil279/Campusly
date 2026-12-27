@@ -4,11 +4,14 @@
 
 Verified baseline **25/100** from B1, W1, W2, T1 and S1. All 13 backend checks and both browser flows passed locally on Python 3.12. Physical mobile testing remains open. Implementation and verification are tracked separately.
 
+Current score **30/100**. F1 passed in tests/design_browser.py across eight widths, with a reload and a second tab.
+
 | ID | Feature | Priority | Frontend | Backend | Database | Mobile | Coverage | Implementation | Evidence | Source | Remaining |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 00 | Baseline | P0 | Reviewed | Reviewed | SQLite | Emulated | 13 tests, 2 flows | IMPLEMENTED | VERIFIED | [4e4fb8a](https://github.com/ompatil279/Campusly/commit/4e4fb8a230439b12ebb0f3fd298412700e4c79da) | Device testing |
 | 01a | Shared tokens | P0 | CSS palette and scale | N/A | N/A | 320 to 1920 | design_browser | IMPLEMENTED | VERIFIED | [fc20c37](https://github.com/ompatil279/Campusly/commit/fc20c373fb63af45b2cd84ea149acf550f368786) | Check authenticated pages |
-| 01b | Shared dialogs | P0 | Keyboard confirmation and icon labels | N/A | N/A | Emulated | design_browser and user flows | IMPLEMENTED | TESTED | Current change | Other native prompts |
+| 01b | Shared dialogs | P0 | Keyboard confirmation and icon labels | N/A | N/A | Emulated | design_browser and user flows | IMPLEMENTED | VERIFIED | [6e5d960](https://github.com/ompatil279/Campusly/commit/6e5d96000b94aad03ed397de740703aba94a10d8) | Other native prompts |
+| 01c | Appearance preferences | P0 | OS default, tab sync and density | N/A | N/A | Emulated | design_browser | IMPLEMENTED | TESTED | Current change | Device verification |
 
 ## Findings
 

@@ -153,6 +153,7 @@ function landing() {
       .join("") +
     '</section><footer class="row between">' +
     brand +
+    densityControl() +
     btn("mode:register", "Create account", "arrow-right", "link") +
     "</footer></main>"
   );
