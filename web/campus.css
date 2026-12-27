@@ -640,3 +640,21 @@ html {
     from { transform: translateY(40px); opacity: 0; }
   }
 }
+
+.crumbs {
+  gap: 8px;
+  color: var(--soft);
+  font-size: 14px;
+}
+.crumbs .link { padding: 4px; }
+.crumbs svg { width: 15px; }
+#results {
+  gap: 4px;
+  overflow: auto;
+  max-height: 48dvh;
+  padding: 6px;
+}
+#results button {
+  justify-content: flex-start;
+  border-radius: var(--field-radius);
+}

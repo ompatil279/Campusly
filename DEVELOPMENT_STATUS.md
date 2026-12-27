@@ -4,7 +4,7 @@
 
 Verified baseline **25/100** from B1, W1, W2, T1 and S1. All 13 backend checks and both browser flows passed locally on Python 3.12. Physical mobile testing remains open. Implementation and verification are tracked separately.
 
-Current score **35/100**. F2 passed for three entry points, six categories and retained search after signup. F1 passed in tests/design_browser.py across eight widths, with a reload and a second tab.
+Current score **40/100**. F3 passed for command selection, page reload and browser history. F2 passed for three entry points, six categories and retained search after signup. F1 passed in tests/design_browser.py across eight widths, with a reload and a second tab.
 
 | ID | Feature | Priority | Frontend | Backend | Database | Mobile | Coverage | Implementation | Evidence | Source | Remaining |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -18,7 +18,8 @@ Current score **35/100**. F2 passed for three entry points, six categories and r
 | 02c | Public discovery | P0 | Opt-in title cards, safety and CTA | Owner consent and bounded public feed | previews table | Emulated | 14 backend tests and 3 Chromium suites | IMPLEMENTED | VERIFIED | [efc14e2](https://github.com/ompatil279/Campusly/commit/efc14e25267598dd37996f76daa244742ded46a9) | Storefront previews after Step 05 |
 | 02d | Hero performance | P0 | Responsive image and frame-limited tilt | N/A | N/A | Emulated | Small asset, pointer reset, reduced motion | IMPLEMENTED | VERIFIED | [f8d3415](https://github.com/ompatil279/Campusly/commit/f8d3415aa693654d231beac093aa9cba200697d8) | Field performance measurement |
 | 03a | Member navigation | P0 | Sidebar, saved hub, global search and campus filter | N/A | N/A | Emulated | 3 browser suites | IMPLEMENTED | VERIFIED | [9635467](https://github.com/ompatil279/Campusly/commit/9635467283d7a8aea94dea961d44b62266b341a8) | Campus is self-reported |
-| 03b | Universal Create menu | P0 | Grouped actions and mobile sheet | N/A | N/A | Emulated | 13 actions, sale and team forms | IMPLEMENTED | TESTED | Current change | Physical gesture checks |
+| 03b | Universal Create menu | P0 | Grouped actions and mobile sheet | N/A | N/A | Emulated | 13 actions, sale and team forms | IMPLEMENTED | VERIFIED | [f8c3bfc](https://github.com/ompatil279/Campusly/commit/f8c3bfcba930d82b0cfd37a3921d36608695cbe1) | Physical gesture checks |
+| 03c | Keyboard navigation and history | P0 | Ctrl+K, breadcrumbs and named page links | N/A | N/A | Emulated | Three Chromium suites including Back and Forward | IMPLEMENTED | TESTED | Current change | Gesture support |
 
 ## Findings
 

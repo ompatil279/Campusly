@@ -113,8 +113,7 @@ with serve() as url, sync_playwright() as pw:
         click(seller, "Save changes")
         seller.get_by_text("Sample College", exact=True).wait_for()
         seller.reload()
-        seller.locator(".hero").wait_for()
-        click(seller, "Your profile")
+        assert seller.url.endswith("#/Profile")
         seller.get_by_text("Sample College", exact=True).wait_for()
         assert seller.evaluate(
             "profileFields.every(k => !!JSON.parse(S.me.profile)[k])"
@@ -186,7 +185,8 @@ with serve() as url, sync_playwright() as pw:
         shot(seller, "handoff")
         buyer.evaluate("navigator.serviceWorker.ready.then(() => true)")
         buyer.reload()
-        buyer.locator(".hero").wait_for()
+        buyer.get_by_role("heading", name="Marketplace", exact=True).wait_for()
+        assert buyer.url.endswith("#/Market")
         assert buyer.evaluate("!!navigator.serviceWorker.controller")
         assert buyer.evaluate("caches.keys()") == []
         buyer.context.set_offline(True)

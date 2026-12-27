@@ -263,15 +263,18 @@ forms.auth = async (d) => {
   }
   mode = "welcome";
   const selling = afterLogin === "Sell";
+  if (afterLogin === "Home") afterLogin = linkedPage() || "Home";
   page = selling ? "Market" : views[afterLogin] ? afterLogin : "Home";
   rid = 0;
   afterLogin = "Home";
   await sync();
+  if (!location.hash.startsWith("#listing-")) history.replaceState(null, "", page === "Home" ? location.pathname : pageLink(page));
   if (selling) actions.newItem("Sale");
   connect();
 };
 actions.logout = async () => {
   await api("auth/logout", {});
+  history.replaceState(null, "", location.pathname);
   location.reload();
 };
 actions.dismiss = () => sheet.close();
@@ -347,7 +350,7 @@ function render() {
     "</nav>" +
     '<div class="shell">' + sidebar() +
     '<main id="main" tabindex="-1" class="stack content">' +
-    views[page]() +
+    breadcrumbs() + views[page]() +
     (S.ai ? assistant() : "") +
     "</main></div>";
   icons();
@@ -355,7 +358,7 @@ function render() {
   if ($(".chat")) $(".chat").scrollTop = $(".chat").scrollHeight;
 }
 actions.menu = () => modal("Navigate", densityControl() + "<nav>" + links(true) + "</nav>");
-async function go(n, id = 0) {
+async function go(n, id = 0, push = true) {
   sheet.close();
   if (
     ["Market", "Opportunities", "Services", "Community", "Search"].includes(n)
@@ -367,6 +370,7 @@ async function go(n, id = 0) {
   rid = Number(id);
   reply = 0;
   await sync();
+  if (push) recordRoute();
   scrollTo(0, 0);
 }
 actions.go = go;
@@ -580,6 +584,7 @@ let google = false;
 window.addEventListener("load", () =>
   api("options")
     .then((o) => {
+      page = linkedPage() || "Home";
       google = o.google;
       publicTitles = o.showcase || {};
       return sync();
