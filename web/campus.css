@@ -516,3 +516,20 @@ del {
     padding: 7px 10px;
   }
 }
+
+#decision {
+  max-width: min(440px, 100vw);
+  background: var(--raised);
+}
+#decision .row {
+  justify-content: flex-end;
+}
+#decision::backdrop {
+  background: #06102b66;
+}
+@media (max-width: 600px) {
+  #decision {
+    margin-inline: auto;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+}

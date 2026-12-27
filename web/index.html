@@ -20,12 +20,21 @@
     <script defer src="/exchange.js"></script>
   </head>
   <body>
-    <div id="app"><div class="skeleton">Opening Campusly…</div></div>
-    <dialog id="viewer">
+    <div id="app"><div class="skeleton" role="status">Opening Campusly…</div></div>
+    <dialog id="viewer" aria-label="Listing photo">
       <button data-act="unzoom">Close preview</button
       ><img id="large" alt="Listing photo" />
     </dialog>
-    <dialog id="sheet"></dialog>
+    <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+    <dialog id="decision" aria-labelledby="question">
+      <div class="stack">
+        <h2 id="question"></h2>
+        <div class="row">
+          <button autofocus type="button">Go back</button>
+          <button type="button" class="primary">Continue</button>
+        </div>
+      </div>
+    </dialog>
     <div id="toast" role="status"></div>
   </body>
 </html>

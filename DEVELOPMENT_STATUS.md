@@ -7,7 +7,8 @@ Verified baseline **25/100** from B1, W1, W2, T1 and S1. All 13 backend checks a
 | ID | Feature | Priority | Frontend | Backend | Database | Mobile | Coverage | Implementation | Evidence | Source | Remaining |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 00 | Baseline | P0 | Reviewed | Reviewed | SQLite | Emulated | 13 tests, 2 flows | IMPLEMENTED | VERIFIED | [4e4fb8a](https://github.com/ompatil279/Campusly/commit/4e4fb8a230439b12ebb0f3fd298412700e4c79da) | Device testing |
-| 01a | Shared tokens | P0 | CSS palette and scale | N/A | N/A | 320 to 1920 | design_browser | IMPLEMENTED | TESTED | Current change | Check authenticated pages |
+| 01a | Shared tokens | P0 | CSS palette and scale | N/A | N/A | 320 to 1920 | design_browser | IMPLEMENTED | VERIFIED | [fc20c37](https://github.com/ompatil279/Campusly/commit/fc20c373fb63af45b2cd84ea149acf550f368786) | Check authenticated pages |
+| 01b | Shared dialogs | P0 | Keyboard confirmation and icon labels | N/A | N/A | Emulated | design_browser and user flows | IMPLEMENTED | TESTED | Current change | Other native prompts |
 
 ## Findings
 

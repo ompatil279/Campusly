@@ -24,6 +24,17 @@ def check(page):
             assert page.evaluate("document.body.scrollWidth <= innerWidth"), width
 
 
+    page.get_by_role("button", name="Search", exact=True).wait_for()
+    for key, accepted in [("Escape", False), ("Enter", True), ("Escape", False)]:
+        page.evaluate("void (window.choice = ask('Confirm change?', 'Confirm'))")
+        page.get_by_role("dialog", name="Confirm change?").wait_for()
+        assert page.evaluate("document.activeElement.textContent") == "Go back"
+        if accepted:
+            page.keyboard.press("Tab")
+        page.keyboard.press(key)
+        assert page.evaluate("window.choice") is accepted
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         server = subprocess.Popen(

@@ -131,7 +131,7 @@ with serve() as url, sync_playwright() as pw:
         )
         click(seller, "Publish listing")
         seller.locator("#picture").wait_for()
-        click(seller, "x")
+        click(seller, "Close dialog")
         register(buyer, "Vihaan")
         click(buyer, "Marketplace")
         buyer.locator(".shop article").wait_for()

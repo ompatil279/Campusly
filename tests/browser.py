@@ -129,7 +129,7 @@ with serve() as url, sync_playwright() as pw:
         c.locator("dialog [name=budget]").fill("7500")
         click(c, "Send proposal")
         c.get_by_text("Version #1", exact=True).wait_for()
-        click(a, "x")
+        click(a, "Close dialog")
         click(a, "Messages")
         a.locator("main button.card").first.click()
         fill(c, body="Can we include the library entrance?")

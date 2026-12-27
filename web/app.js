@@ -15,13 +15,16 @@ let S,
 const esc = (x) =>
   String(x ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const icon = (n) => (n ? '<i data-lucide="' + n + '"></i>' : "");
+const iconNames = {searchNow: "Search", dismiss: "Close dialog", frontMenu: "Open menu"};
 const btn = (a, t, i = "", cl = "plain") =>
   '<button type="button" class="' +
   cl +
   '" data-act="' +
   esc(a) +
   '" aria-label="' +
-  esc(t || i) +
+  esc(t || iconNames[a] || i) +
+  '" title="' +
+  esc(t ? "" : iconNames[a] || i) +
   '">' +
   icon(i) +
   (t ? esc(t) : "") +
@@ -98,10 +101,25 @@ function toast(t) {
   el.textContent = t;
   timer = setTimeout(() => (el.textContent = ""), 6000);
 }
+// Keep the underlying sheet mounted so cancelling preserves unsaved fields.
+function ask(question, action) {
+  const dialog = $("#decision");
+  if (dialog.open) return Promise.resolve(false);
+  const [back, proceed] = dialog.querySelectorAll("button");
+  $("#question").textContent = question;
+  proceed.textContent = action;
+  dialog.returnValue = "";
+  back.onclick = () => dialog.close("cancel");
+  proceed.onclick = () => dialog.close("yes");
+  return new Promise((resolve) => {
+    dialog.onclose = () => resolve(dialog.returnValue === "yes");
+    dialog.showModal();
+  });
+}
 function modal(t, html) {
   sheet.innerHTML =
     '<div class="stack"><div class="row between">' +
-    title(t) +
+    '<h2 id="sheet-title">' + esc(t) + "</h2>" +
     btn("dismiss", "", "x") +
     '</div><div id="feedback" role="alert" class="error"></div>' +
     html +
@@ -945,7 +963,7 @@ actions.details = async (id) => {
   );
 };
 actions.cancel = async (id) => {
-  if (confirm("Cancel this project and all pending offers?")) {
+  if (await ask("Cancel this project and all pending offers?", "Cancel project")) {
     await act("cancel", { p: +id });
     sheet.close();
     await sync();
@@ -1252,7 +1270,7 @@ actions.chat = async (n, id) => {
     body = prompt("Edit message", R.messages.find((x) => x.id === +id).body);
     if (!body) return;
   }
-  if (n === "delete" && !confirm("Delete this message?")) return;
+  if (n === "delete" && !(await ask("Delete this message?", "Delete message"))) return;
   await act(n, { r: rid, id: id ? +id : undefined, body });
   await sync();
 };
@@ -1834,7 +1852,7 @@ forms.message = async (d) => {
   await sync();
 };
 forms.addMember = async (d) => {
-  if (confirm("Share the group chat history with this member?")) {
+  if (await ask("Share the group chat history with this member?", "Add member")) {
     await api("team/" + rid + "/add", d);
     await sync();
   }
