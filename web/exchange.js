@@ -156,6 +156,7 @@ actions.newItem = (k) => {
             "Needs repair",
           ]) + input("original", "Original price · INR", "", "number")
         : "") +
+      (k === "Rental" ? input("hourly", "Optional fixed hourly rate · INR", "", "number") : "") +
       (k === "Service"
         ? input("standard", "Standard · INR", "", "number") +
           input("premium", "Premium · INR", "", "number") +
@@ -592,15 +593,14 @@ function offerForm(x) {
     (x.price
       ? input(
           "price",
-          rental ? "Daily offer · INR" : "Offer · INR",
+          rental ? "Rate per unit · INR" : "Offer · INR",
           x.price,
           "number",
           true,
         )
       : "") +
     (rental
-      ? input("starts", "Pickup date", "", "date", true) +
-        input("ends", "Return date", "", "date", true)
+      ? rentalDates(x)
       : "") +
     input(
       "note",
@@ -767,6 +767,7 @@ actions.item = async (id) => {
               : "",
           )
         : "") +
+      (k === "Rental" ? calendarPanel(x, d, own) : "") +
       orders.map(orderLink).join("") +
       (!d.auction && live &&
       !own &&
@@ -811,6 +812,7 @@ actions.item = async (id) => {
       ) +
       "</div>",
   );
+  if (k === "Rental") bindCalendar(x, d);
   if (!x.hidden) await action("view", { id });
 };
 actions.modify = async (n, id) => {
@@ -898,19 +900,21 @@ actions.order = async (id) => {
       row(
         tag(o.stage),
         tag(o.kind),
-        tag(o.price ? inr(o.price) + (o.starts ? " / day" : "") : "No cash"),
+        tag(o.price ? inr(o.price) + (o.unit ? " total" : o.starts ? " / day" : "") : "No cash"),
       ) +
       "<p>" +
       esc(o.note) +
       "</p>" +
-      info({ From: person(o.u).name, Pickup: o.starts, Return: o.ends }) +
+      (o.unit ? row(tag(o.units + " × " + inr(o.rate) + " per " + o.unit)) : "") +
+      info({ From: person(o.u).name, Pickup: o.unit === "Hour" ? o.begins : o.starts,
+        Return: o.unit === "Hour" ? o.until_at : o.ends }) +
       "<small>Confirm only after the exchange or delivery. This records a handoff, not payment.</small>" +
       row(
         owner && o.stage === "Offered" ? op("accept", "Accept & reserve") : "",
-        ["Offered", "Reserved"].includes(o.stage) && !o.buyer_ok && !o.seller_ok
+        ["Offered", "Booked", "Reserved"].includes(o.stage) && !o.buyer_ok && !o.seller_ok
           ? op("cancel", "Cancel offer")
           : "",
-        ["Reserved", "Returning"].includes(o.stage)
+        ["Booked", "Reserved", "Returning"].includes(o.stage)
           ? confirmed
             ? tag("Waiting for the other person")
             : op(

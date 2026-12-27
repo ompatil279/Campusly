@@ -102,3 +102,12 @@ CREATE TABLE IF NOT EXISTS stores(
 CREATE TABLE IF NOT EXISTS store_images(
  owner INTEGER REFERENCES stores ON DELETE CASCADE, slot TEXT CHECK(slot IN ('cover','logo')),
  content BLOB NOT NULL, PRIMARY KEY(owner,slot));
+
+-- Half-open campus-local intervals. Booked is a reservation, separate from physical custody.
+CREATE TABLE IF NOT EXISTS rental_terms(
+ d INTEGER PRIMARY KEY REFERENCES deals, begins TEXT NOT NULL, until_at TEXT NOT NULL,
+ units INTEGER NOT NULL, rate INTEGER NOT NULL, unit TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS rental_stages ON deals(l,stage);
+CREATE TABLE IF NOT EXISTS rental_blocks(
+ id INTEGER PRIMARY KEY,l INTEGER NOT NULL REFERENCES listings,begins TEXT NOT NULL,
+ until_at TEXT NOT NULL, UNIQUE(l,begins,until_at));

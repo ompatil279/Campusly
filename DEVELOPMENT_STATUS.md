@@ -33,7 +33,8 @@ Current score **50/100**. W4 passed for storefront through pickup and review in 
 | 05f | Timed discounts | P0 | Price, expiry and quote awareness | Server time and stale quote checks | flash_deals | Emulated | 21 tests and browser sale | IMPLEMENTED | VERIFIED | [22b8c03](https://github.com/ompatil279/Campusly/commit/22b8c03ccdaff43867f7863d1650d7ae5e5c7dd2) | Open tabs refresh on next sync |
 | 05g | Auction lifecycle | P0 | Create, bid, history and confirmation | Atomic competition and timed settlement | auctions and bids | Emulated | 23 backend and Chromium flow | IMPLEMENTED | VERIFIED | [9a3ee16](https://github.com/ompatil279/Campusly/commit/9a3ee16e002009efc7a31bbe84f0d46b6c1c7944) | Cross-browser timing |
 | 05h | Member storefronts | P0 | Branding, collections, reviews and QR | Member access and owner analytics | stores and store_images | Emulated | 24 backend and 3 Chromium suites | IMPLEMENTED | VERIFIED | [51bd666](https://github.com/ompatil279/Campusly/commit/51bd666aa6afc97424156b69cca49f14746dbda9) | Collections automatic by category |
-| 05i | Product discovery | P0 | Swipe and arrow controls, reply estimates | Average first reply after three conversations | Read-only aggregation | Emulated | 25 backend and browser gestures | IMPLEMENTED | TESTED | Current change | Physical phone swipe |
+| 05i | Product discovery | P0 | Swipe and arrow controls, reply estimates | Average first reply after three conversations | Read-only aggregation | Emulated | 25 backend and browser gestures | IMPLEMENTED | VERIFIED | [c71b3c8](https://github.com/ompatil279/Campusly/commit/c71b3c8e35e91a6da4fd160b013f0d7b76ac8ea7) | Physical phone swipe |
+| 06a | Rental availability | P0 | Date and hour pickers, blackout and totals | Serialized overlap checks and expiry | rental_terms and rental_blocks | Emulated | 26 backend and Chromium booking | IMPLEMENTED | TESTED | Current change | Return evidence and reminders |
 
 ## Findings
 

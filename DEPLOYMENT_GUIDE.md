@@ -30,3 +30,9 @@ Back up before startup. The application adds store, image, auction and bid table
 and starts the deadline sweep. Keep the single worker running and check its
 clock. During downtime deadlines still apply. The next startup settles overdue
 auctions. Validate a private store link with a second test member after upgrade.
+
+Choose the campus server time zone before accepting rentals. The schedule
+uses local wall time with fixed hourly billing, intended for campuses without
+daylight saving time. Keep the zone stable. Set TZ=Asia/Kolkata for Pune on
+hosts with the time zone database installed. Check the label in the calendar.
+Complete or cancel scheduled bookings before rolling back to pre-calendar code.

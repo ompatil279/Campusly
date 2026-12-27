@@ -1,3 +1,4 @@
+from datetime import date
 import os, tempfile, unittest, io
 from unittest.mock import patch
 from fastapi.testclient import TestClient
@@ -180,6 +181,41 @@ class Exchange(unittest.TestCase):
         self.assertEqual(self.state(b)["deals"][0]["stage"], "Completed")
         self.assertEqual(self.state(b)["items"][0]["saved"], 1)
 
+    def test_rental_calendar(self):
+        from concurrent.futures import ThreadPoolExecutor
+        i = self.post(self.a, "Rental", hourly=50, pricing="Fixed")
+        def offer(c, first, last, status=200):
+            return self.change(c, "offer", status, id=i, price=500, note="Campus",
+                               starts="2099-01-01", ends="2099-01-01",
+                               unit="Hour", pickup_hour=first, return_hour=last)
+        one = offer(self.b, 9, 12)["deal"]
+        two = offer(self.c, 10, 12)["deal"]
+        def approve(d):
+            return self.a.post("/campus/accept", json=dict(id=i, deal=d)).status_code
+        with ThreadPoolExecutor(2) as pool:
+            result = list(pool.map(approve, [one,two]))
+        self.assertEqual(sorted(result), [200,409])
+        winner = [one,two][result.index(200)]
+        self.assertEqual(self.state(self.b)["deals"][0]["price"], 150)
+        offer(self.p, 11, 13, 409)
+        third = offer(self.p, 12, 15)["deal"]
+        self.change(self.a, "accept", id=i, deal=third)
+        self.change(self.a, "confirm", 422, id=i, deal=third)
+        self.change(self.a, "close", 409, id=i)
+        self.change(self.a, "blackout", 409, id=i, starts="2099-01-01", ends="2099-01-02")
+        self.change(self.a, "blackout", id=i, starts="2099-01-02", ends="2099-01-02")
+        cal = self.b.get(f"/campus/{i}").json()["calendar"]
+        self.assertEqual(len(cal), 3)
+        self.assertNotIn("u", cal[0])
+        self.change(self.b, "unblock_date", 403, id=i, block=1)
+        self.change(self.a, "unblock_date", id=i, block=1)
+        self.change(self.a, "cancel", id=i, deal=winner)
+        with self.s.db() as q:
+            q("UPDATE rental_terms SET until_at='2000-01-01T00:00' WHERE d=?", (third,))
+        self.assertEqual(self.state(self.p)["deals"][0]["stage"], "Expired")
+        self.change(self.p, "offer", id=i, note="Days", starts="2099-01-01", ends="2099-01-02", price=500)
+        self.assertEqual(self.state(self.p)["deals"][0]["price"], 1000)
+
     def test_modes(self):
         b = self.b
         for kind in ["Wanted", "Service", "Rental", "Skill swap", "Exchange", "Found"]:
@@ -192,8 +228,8 @@ class Exchange(unittest.TestCase):
                     "offer",
                     id=i,
                     note="Campus gate",
-                    starts="2099-04-01",
-                    ends="2099-04-02",
+                    starts=date.today().isoformat(),
+                    ends=date.today().isoformat(),
                     price=0 if free else 400,
                 )["deal"]
                 if kind == "Wanted":

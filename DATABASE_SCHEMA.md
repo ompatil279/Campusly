@@ -38,3 +38,11 @@ One store per owner. Store visits count non-owner opens, including repeats,
 without a visitor log. Completed order totals are owner-only. Reviews come
 from completed deals. Collections follow listing category, type and availability.
 Unpublishing cascades to store images only. JPEG conversion removes metadata.
+
+### Scheduled rentals
+rental_terms records the unit, rate, quantity and half-open interval of each
+new offer. Its deal price is the total in INR. Legacy daily offers without a
+snapshot retain the day rate until approval converts them to a total.
+rental_blocks excludes owner downtime. Request, approval and blackout checks
+share BEGIN IMMEDIATE. Booked holds a window. The exclusive_deal index still
+limits physical custody. A missed pickup expires on the next marketplace sync.

@@ -46,7 +46,7 @@ function homeBlocks() {
   const chats = S.rooms.filter(x => !x.archived && x.status !== "Closed")
     .sort((a, b) => b.unread - a.unread);
   const orders = campus().deals.filter(o =>
-    ["Offered", "Reserved", "Returning", "Borrowed"].includes(o.stage));
+    ["Offered", "Booked", "Reserved", "Returning", "Borrowed"].includes(o.stage));
   const recent = items().filter(x => x.viewed && !x.hidden)
     .sort((a, b) => b.viewed - a.viewed).slice(0, 3);
   const posted = S.projects.filter(p => p.owner === S.me.id && p.state !== "Draft");

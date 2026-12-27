@@ -312,6 +312,31 @@ with serve() as url, sync_playwright() as pw:
         assert seller.locator("#sheet-title").inner_text() == "Engineering mathematics"
         click(seller, "Previous item")
         assert seller.locator("#sheet-title").inner_text() == "Vintage calculator"
+        click(seller, "Close dialog")
+        click(seller, "Create")
+        click(seller, "Rent an item")
+        fill(seller, title="Camera", description="Includes a lens", price="500",
+             hourly="75", expires="2099-12-30", location="Library")
+        click(seller, "Publish listing")
+        seller.get_by_text("Block dates").click()
+        fill(seller, starts="2099-01-01", ends="2099-01-01")
+        click(seller, "Block selected dates")
+        seller.get_by_text("Remove block").wait_for()
+        buyer.goto("about:blank")
+        buyer.goto(url + "/#listing-3")
+        fill(buyer, starts="2099-01-01", ends="2099-01-02")
+        buyer.get_by_text("Dates unavailable", exact=True).wait_for()
+        fill(buyer, starts="2099-01-02", note="Library")
+        buyer.locator("#bid select[name=unit]").select_option(label="Hour")
+        buyer.get_by_text("3 h · Total ₹225").wait_for()
+        click(buyer, "Make offer")
+        buyer.get_by_text("₹225 total").wait_for()
+        click(seller, "Close dialog")
+        click(seller, "Orders")
+        seller.locator("main button.card").filter(has_text="Camera").first.click()
+        click(seller, "Accept & reserve")
+        seller.get_by_text("Booked", exact=True).wait_for()
+        seller.get_by_text("₹225 total").wait_for()
         assert not errors, errors
         print("Exchange browser flow passed")
     except Exception:

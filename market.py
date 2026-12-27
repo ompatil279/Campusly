@@ -1,5 +1,5 @@
 """Campus exchange. Mutations and inventory transitions share the server transaction."""
-import auctions
+import auctions, rentals
 
 import io, json, re
 from datetime import date
@@ -122,6 +122,8 @@ def details(d, kind):
         if meta[k]:
             amount(meta[k])
     if kind == "Rental":
+        if d.get("hourly"):
+            meta["hourly"] = amount(d["hourly"])
         valid(meta["condition"], "Record the starting condition")
     return json.dumps(meta)
 
@@ -155,6 +157,7 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
 
     def index(q, me):
         expire_discounts(q, now())
+        rentals.expire(q)
         auctions.settle(q, now(), blocked, notify)
         u = me["id"]
         items = q(
@@ -173,7 +176,8 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
             (u, u, u, me["admin"], u, u),
         ).fetchall()
         deals = q(
-            """SELECT d.*,l.title,l.owner,l.kind FROM deals d JOIN listings l ON d.l=l.id
+            """SELECT d.*,l.title,l.owner,l.kind,t.unit,t.units,t.rate,t.begins,t.until_at
+        FROM deals d JOIN listings l ON d.l=l.id LEFT JOIN rental_terms t ON t.d=d.id
         WHERE d.u=? OR l.owner=? ORDER BY d.id DESC""",
             (u, u),
         ).fetchall()
@@ -197,6 +201,7 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
             me = user(q, req)
             u = me["id"]
             expire_discounts(q, now())
+            rentals.expire(q)
             auctions.settle(q, now(), blocked, notify)
             a = listing(q, u, i, me["admin"])
             return dict(
@@ -206,6 +211,8 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                           WHERE l.owner=? AND NOT l.hidden AND l.kind IN ('Sale','Rental','Service')
                           GROUP BY d.id ORDER BY d.id DESC LIMIT 30)""", (a["owner"],)).fetchone()["hours"],
                 store=bool(q("SELECT 1 FROM stores WHERE owner=?", (a["owner"],)).fetchone()),
+                zone=rentals.datetime.now().astimezone().tzname(), server_day=date.today().isoformat(),
+                calendar=rentals.calendar(q, i) if a["kind"] == "Rental" else [],
                 auction=auctions.info(q, i, u),
                 comments=q(
                     "SELECT * FROM responses WHERE l=? ORDER BY id DESC LIMIT 100", (i,)
@@ -352,6 +359,7 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
             ids = {u}
             result = {}
             expire_discounts(q, now())
+            rentals.expire(q)
             auctions.settle(q, now(), blocked, notify)
             throttle("campus" + str(u), 100)
 
@@ -482,7 +490,15 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                     if action == "close":
                         allow(mine and active and not auction["history"])
                         q("UPDATE auctions SET status='Cancelled' WHERE l=?", (i,))
-                if action == "bid":
+                if action in ("blackout", "unblock_date"):
+                    allow(kind == "Rental" and mine)
+                    if action == "blackout":
+                        first, last, _, _ = rentals.window(d, a["expires"], day, valid)
+                        rentals.available(q, i, first, last, valid)
+                        q("INSERT INTO rental_blocks(l,begins,until_at) VALUES(?,?,?)", (i,first,last))
+                    else:
+                        q("DELETE FROM rental_blocks WHERE l=? AND id=?", (i,amount(d.get("block"))))
+                elif action == "bid":
                     allow(auction and active and not mine)
                     auctions.bid(q, auction, d, u, now(), amount, valid)
                     ids.add(owner)
@@ -584,6 +600,8 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                     q("DELETE FROM previews WHERE listing=?", (i,))
                     q("DELETE FROM price_targets WHERE l=?", (i,))
                     if action == "close":
+                        valid(not q("SELECT 1 FROM deals WHERE l=? AND stage='Booked'", (i,)).fetchone(),
+                              "Cancel scheduled bookings first", 409)
                         q("UPDATE listings SET state='Closed' WHERE id=?", (i,))
                         q(
                             "UPDATE deals SET stage='Declined' WHERE l=? AND stage='Offered'",
@@ -599,16 +617,18 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                     price = amount(d.get("price") or 0, 1 if a["price"] else 0)
                     if d.get("quote") is not None:
                         valid(amount(d["quote"], 0) == a["price"], "Price changed. Reopen this listing.", 409)
-                    if meta["pricing"] == "Fixed":
-                        valid(price == a["price"], "Price is fixed")
                     start = end = ""
                     if kind == "Rental":
-                        start = day(d.get("starts"))
-                        end = day(d.get("ends"))
-                        valid(
-                            start <= end <= a["expires"],
-                            "Dates outside the listing window",
-                        )
+                        first, last, units, unit = rentals.window(d, a["expires"], day, valid)
+                        rentals.available(q, i, first, last, valid)
+                        start, end = day(d["starts"]), day(d["ends"])
+                        rate = meta.get("hourly") if unit == "Hour" else price
+                        valid(rate, "Hourly rentals unavailable")
+                        if unit == "Day" and meta["pricing"] == "Fixed":
+                            valid(rate == a["price"], "Price is fixed")
+                        price = amount(rate * units)
+                    elif meta["pricing"] == "Fixed":
+                        valid(price == a["price"], "Price is fixed")
                     valid(
                         not q(
                             "SELECT 1 FROM deals WHERE l=? AND u=? AND stage='Offered'",
@@ -620,6 +640,9 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                         "INSERT INTO deals(l,u,price,note,starts,ends,stamp) VALUES(?,?,?,?,?,?,?)",
                         (i, u, price, text(d, "note", 1500), start, end, now()),
                     ).lastrowid
+                    if kind == "Rental":
+                        q("INSERT INTO rental_terms VALUES(?,?,?,?,?,?)",
+                          (result["deal"], first, last, units, rate, unit))
                     alert(owner, "New offer · " + subject)
                 else:
                     j = amount(d.get("deal"))
@@ -641,17 +664,30 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                             q("UPDATE auctions SET status='Confirmed' WHERE l=?", (i,))
                         if kind == "Rental":
                             day(o["starts"])
-                        new = "Reserved"
-                        q("DELETE FROM previews WHERE listing=?", (i,))
-                        q("DELETE FROM price_targets WHERE l=?", (i,))
-                        q(
-                            "UPDATE deals SET stage='Declined' WHERE l=? AND id!=? AND stage='Offered'",
-                            (i, j),
-                        )
-                        q("UPDATE listings SET state='Reserved' WHERE id=?", (i,))
+                            term = q("SELECT * FROM rental_terms WHERE d=?", (j,)).fetchone()
+                            if not term:
+                                first, last, units, unit = rentals.window(o, a["expires"], day, valid)
+                                q("INSERT INTO rental_terms VALUES(?,?,?,?,?,?)",
+                                  (j,first,last,units,o["price"],unit))
+                                q("UPDATE deals SET price=? WHERE id=?", (amount(o["price"]*units),j))
+                            else:
+                                first, last = term["begins"], term["until_at"]
+                                if term["unit"] == "Hour":
+                                    valid(first >= rentals.datetime.now().isoformat(), "Pickup has passed")
+                            rentals.available(q, i, first, last, valid)
+                            new = "Booked"
+                        else:
+                            new = "Reserved"
+                            q("DELETE FROM previews WHERE listing=?", (i,))
+                            q("DELETE FROM price_targets WHERE l=?", (i,))
+                            q(
+                                "UPDATE deals SET stage='Declined' WHERE l=? AND id!=? AND stage='Offered'",
+                                (i, j),
+                            )
+                            q("UPDATE listings SET state='Reserved' WHERE id=?", (i,))
                     elif action == "cancel":
                         allow(
-                            stage in ("Offered", "Reserved")
+                            stage in ("Offered", "Reserved", "Booked")
                             and not o["seller_ok"]
                             and not o["buyer_ok"]
                         )
@@ -662,14 +698,19 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                         elif stage == "Reserved":
                             q("UPDATE listings SET state='Open' WHERE id=?", (i,))
                     elif action == "confirm":
-                        allow(stage in ("Reserved", "Returning"))
+                        allow(stage in ("Booked", "Reserved", "Returning"))
+                        if stage == "Booked":
+                            allow(not q("SELECT 1 FROM deals WHERE l=? AND stage IN ('Borrowed','Returning','Reserved')", (i,)).fetchone())
+                            term = q("SELECT * FROM rental_terms WHERE d=?", (j,)).fetchone()
+                            valid(term["begins"] <= rentals.datetime.now().isoformat() < term["until_at"],
+                                  "Confirm during the booking window")
                         key = "seller_ok" if mine else "buyer_ok"
                         allow(not o[key])
                         q(f"UPDATE deals SET {key}=1 WHERE id=?", (j,))
                         if o["buyer_ok" if mine else "seller_ok"]:
                             new = (
                                 "Borrowed"
-                                if kind == "Rental" and stage == "Reserved"
+                                if kind == "Rental" and stage in ("Booked","Reserved")
                                 else "Completed"
                             )
                             state = (
