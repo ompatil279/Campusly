@@ -4,7 +4,7 @@
 
 Verified baseline **25/100** from B1, W1, W2, T1 and S1. All 13 backend checks and both browser flows passed locally on Python 3.12. Physical mobile testing remains open. Implementation and verification are tracked separately.
 
-Current score **40/100**. F3 passed for command selection, page reload and browser history. F2 passed for three entry points, six categories and retained search after signup. F1 passed in tests/design_browser.py across eight widths, with a reload and a second tab.
+Current score **45/100**. B3 passed in test_filtered_cursor, test_auction and test_reserve. F3 passed for command selection, page reload and browser history. F2 passed for three entry points, six categories and retained search after signup. F1 passed in tests/design_browser.py across eight widths, with a reload and a second tab.
 
 | ID | Feature | Priority | Frontend | Backend | Database | Mobile | Coverage | Implementation | Evidence | Source | Remaining |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -30,7 +30,8 @@ Current score **40/100**. F3 passed for command selection, page reload and brows
 | 05c | Saved filter sets | P0 | Name, reapply and remove criteria | Owner-only save and delete | product_filters | Emulated | 18 tests and browser reload | IMPLEMENTED | VERIFIED | [ae1e29a](https://github.com/ompatil279/Campusly/commit/ae1e29a03dc2b5b2b1001a24e232aea5cbbdd10c) | Scheduled alerts later |
 | 05d | Price tracking | P0 | Price chart and one-time target controls | Atomic threshold alerts | price_targets and prices | Emulated | 19 tests and mobile alert set and removal | IMPLEMENTED | VERIFIED | [13e45ca](https://github.com/ompatil279/Campusly/commit/13e45ca5a2818c0ded5fb4b8f2596615cf07b45e) | Push alerts later |
 | 05e | Discounted bundles | P0 | Itemized savings, shared reservation | Validate prices and edits | Listing details | Emulated | 20 backend and mobile handoff | IMPLEMENTED | VERIFIED | [6d1d47f](https://github.com/ompatil279/Campusly/commit/6d1d47f03676dff02b36f9d7539af554d88a7b26) | Separately listed stock stays independent |
-| 05f | Timed discounts | P0 | Price, expiry and quote awareness | Server time and stale quote checks | flash_deals | Emulated | 21 tests and browser sale | IMPLEMENTED | TESTED | Current change | Open tabs refresh on next sync |
+| 05f | Timed discounts | P0 | Price, expiry and quote awareness | Server time and stale quote checks | flash_deals | Emulated | 21 tests and browser sale | IMPLEMENTED | VERIFIED | [22b8c03](https://github.com/ompatil279/Campusly/commit/22b8c03ccdaff43867f7863d1650d7ae5e5c7dd2) | Open tabs refresh on next sync |
+| 05g | Auction lifecycle | P0 | Create, bid, history and confirmation | Atomic competition and timed settlement | auctions and bids | Emulated | 23 backend and Chromium flow | IMPLEMENTED | TESTED | Current change | Cross-browser timing |
 
 ## Findings
 

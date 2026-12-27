@@ -24,3 +24,11 @@ product_filters stores up to twenty named filter sets per account. Criteria use 
 price_targets stores at most one private limit per account and listing. A matching price drop creates one in-app alert and clears that limit in the same transaction. Hiding, relisting, closing or reserving the listing also clears limits.
 
 flash_deals retains the regular price and absolute server expiry. Inventory reads and mutations restore expired prices in the same write transaction. Existing offers retain their submitted amount.
+
+### Auctions
+Startup creates auctions and bids. Each listing has at most one auction. The
+deadline uses server epoch seconds. BEGIN IMMEDIATE serializes bid versions
+and closure. A 15-second sweep and marketplace requests settle due auctions.
+A qualifying high bid becomes one offer awaiting seller confirmation. Both
+sides can cancel before the first handoff confirmation. Cancelled stock stays
+closed. Back up before upgrading and settle outstanding auctions before rollback.

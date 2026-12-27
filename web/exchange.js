@@ -53,7 +53,7 @@ const action = (name, d) => api("campus/" + name, d),
   owned = (x) => x.owner === S.me.id;
 const inr = (n) => "₹" + Number(n).toLocaleString("en-IN"),
   priceText = (x) =>
-    x.price ? (x.flash_end ? "Deal · " : "") + inr(x.price) + (x.kind === "Rental" ? " / day" : "") : "";
+    x.price ? (x.auction ? "Auction · " : x.flash_end ? "Deal · " : "") + inr(x.price) + (x.kind === "Rental" ? " / day" : "") : "";
 const info = (obj) =>
   Object.entries(obj)
     .filter(([, v]) => v)
@@ -176,7 +176,12 @@ actions.newItem = (k) => {
       input("skills", "Skills or keywords") +
       input("urgent", "Priority", "", ["Normal", "Urgent"]) +
       "</div>" +
-      (k === "Sale" ? '<details><summary>Sell a bundle</summary>' +
+      (k === "Sale" ? '<details><summary>Run an auction</summary>' +
+        '<p>Use the selling price as your starting bid. List one item. Leave all three fields blank for a regular sale.</p>' +
+        input("auction_minutes", "Minutes from publication · up to 10,080", "", "number") +
+        input("increment", "Minimum increase · INR", "", "number") +
+        input("reserve", "Public reserve · defaults to starting bid", "", "number") +
+        '</details><details><summary>Sell a bundle</summary>' +
         '<p>List two to ten items together. Enter one per line, for example Notebook | 120. Set the selling price below their combined value.</p>' +
         input("bundle", "Item name | separate price in INR", "", "area") + "</details>" : "") +
       '<label>Up to five photos · 5 MB each<input type="file" name="images" accept="image/png,image/jpeg,image/webp" multiple></label><small>Visible to members. Keep private details out of listings. Only offer permitted academic help.</small>' +
@@ -593,6 +598,29 @@ function offerForm(x) {
     "</form>"
   );
 }
+function auctionPanel(id, sale, own) {
+  const top = sale.history[0];
+  const minimum = top ? top.price + sale.increment : sale.opening;
+  const live = sale.status === "Live";
+  return '<section class="stack"><h3>Auction · ' + esc(sale.status) + '</h3>' +
+    info({Deadline: stamp(sale.deadline), Starting: inr(sale.opening),
+      Reserve: inr(sale.reserve), Increment: inr(sale.increment)}) +
+    '<p>Only the highest bid at or above reserve wins. Bids are final. The seller can close before the first bid. Either party can cancel the winning order before handoff starts. Cancellation ends the sale.</p>' +
+    (live && !own ? top?.mine ? '<strong>You lead this auction</strong>' :
+      '<form id="auctionBid" data-id="' + id + '" data-version="' + (top?.id || 0) + '">' +
+      input("price", "Bid at least " + inr(minimum), minimum, "number", true) +
+      submit("Place bid") + '</form>' : "") +
+    (live ? btn("item:" + id, "Refresh bids") : "") +
+    '<details><summary>Latest bids · up to 50</summary>' +
+    (sale.history.map(b => row(inr(b.price), stamp(b.stamp), b.mine ? "Your bid" : "")).join("") ||
+    "<p>No bids yet</p>") + "</details></section>";
+}
+forms.auctionBid = async (d, f) => {
+  const id = Number(f.dataset.id);
+  await action("bid", {id, version: f.dataset.version, price: d.price});
+  await sync();
+  await actions.item(id);
+};
 actions.item = async (id) => {
   id = +id;
   const x = listingById(id);
@@ -634,13 +662,14 @@ actions.item = async (id) => {
       esc(x.description) +
       "</p>" +
       btn("member:" + x.owner, person(x.owner).name, "user", "active") +
+      (d.auction ? auctionPanel(id, d.auction, own) : "") +
       (x.flash_end ? "<p>Regular price " + inr(x.regular) +
         " · Discount ends " + stamp(x.flash_end) + "</p>" : "") +
       (bundle ? '<section class="stack"><h3>Sold together</h3>' +
         bundle.map(part => row(esc(part.label), tag(inr(part.price)))).join("") +
         "<strong>Save " + inr(bundle.reduce((sum, part) => sum + part.price, 0) - x.price) +
         " on the listed separate prices</strong></section>" : "") +
-      info({ ...m, Expires: x.expires }) +
+      info({ ...m, pricing: d.auction ? "Auction" : m.pricing, Expires: x.expires }) +
       (own && live && ["Sale", "Team", "Opportunity", "Service"].includes(k)
         ? publicControl("listing", id) : "") +
       (link
@@ -680,14 +709,14 @@ actions.item = async (id) => {
             .join("") +
           "</details>"
         : "") +
-      (!own && live && ["Sale", "Rental", "Service"].includes(k) && x.price > 1
+      (!d.auction && !own && live && ["Sale", "Rental", "Service"].includes(k) && x.price > 1
         ? watchForm(id, d.watch) : "") +
       (own
         ? row(
-            live && x.price && !x.flash_end ? op("price", "Change price") : "",
-            live && k === "Sale" && !x.flash_end ? btn("discount:" + id, "Timed discount", "clock") : "",
-            x.state === "Open" ? op("close", "Close listing") : "",
-            !live && ["Sold", "Closed", "Open"].includes(x.state)
+            live && x.price && !x.flash_end && !d.auction ? op("price", "Change price") : "",
+            live && k === "Sale" && !x.flash_end && !d.auction ? btn("discount:" + id, "Timed discount", "clock") : "",
+            x.state === "Open" && (!d.auction || (d.auction.status === "Live" && !d.auction.history.length)) ? op("close", "Close listing") : "",
+            !d.auction && !live && ["Sold", "Closed", "Open"].includes(x.state)
               ? op("relist", "Relist")
               : "",
           ) +
@@ -711,7 +740,7 @@ actions.item = async (id) => {
           )
         : "") +
       orders.map(orderLink).join("") +
-      (live &&
+      (!d.auction && live &&
       !own &&
       !["Post", "Opportunity", "Group buy", "Team"].includes(k) &&
       !orders.some((y) => y.stage === "Offered")

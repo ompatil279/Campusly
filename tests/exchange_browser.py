@@ -263,6 +263,23 @@ with serve() as url, sync_playwright() as pw:
         buyer.context.set_offline(False)
         buyer.get_by_text("Try again").click()
         buyer.locator(".hero").wait_for()
+        click(seller, "Close dialog")
+        click(seller, "Create")
+        click(seller, "Sell an item")
+        seller.get_by_text("Run an auction", exact=True).click()
+        fill(seller, title="Vintage calculator", description="Working keys",
+             price="320", expires="2099-12-30", location="Library",
+             auction_minutes="30", increment="20", reserve="340")
+        click(seller, "Publish listing")
+        seller.get_by_text("Auction · Live", exact=True).wait_for()
+        buyer.goto("about:blank")
+        buyer.goto(url + "/#listing-2")
+        buyer.locator("#auctionBid").wait_for()
+        assert not buyer.locator("#bid").count()
+        click(buyer, "Place bid")
+        buyer.get_by_text("You lead this auction").wait_for()
+        assert buyer.evaluate("document.querySelector('#sheet').scrollWidth <= innerWidth")
+        shot(buyer, "auction")
         assert not errors, errors
         print("Exchange browser flow passed")
     except Exception:

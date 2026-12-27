@@ -1,6 +1,7 @@
 import os, sqlite3, time, secrets, hashlib, json, re, asyncio, io, smtplib, ssl
 from collections import defaultdict, deque
-from contextlib import contextmanager
+from contextlib import contextmanager, asynccontextmanager, suppress
+import auctions, logging
 from datetime import date
 from email.message import EmailMessage
 from pathlib import Path
@@ -17,7 +18,35 @@ from fastapi.staticfiles import StaticFiles
 from reportlab.pdfgen.canvas import Canvas
 from textwrap import wrap
 
-app = FastAPI(title="Campusly", version="0.1")
+
+def settle_due():
+    with db() as q:
+        return auctions.settle(q, now(), blocked, notify)
+
+
+async def auction_timer():
+    while True:
+        try:
+            ids = await asyncio.to_thread(settle_due)
+            if ids:
+                await signal(ids)
+        except sqlite3.Error:
+            logging.exception("Auction settlement will retry")
+        await asyncio.sleep(15)
+
+
+@asynccontextmanager
+async def lifespan(app):
+    timer = asyncio.create_task(auction_timer())
+    try:
+        yield
+    finally:
+        timer.cancel()
+        with suppress(asyncio.CancelledError):
+            await timer
+
+
+app = FastAPI(title="Campusly", version="0.1", lifespan=lifespan)
 origin = os.getenv("ORIGIN", "http://localhost:8000").rstrip("/")
 secure = origin.startswith("https:")
 now = lambda: int(time.time())

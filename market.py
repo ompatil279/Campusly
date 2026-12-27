@@ -1,4 +1,5 @@
 """Campus exchange. Mutations and inventory transitions share the server transaction."""
+import auctions
 
 import io, json, re
 from datetime import date
@@ -154,9 +155,10 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
 
     def index(q, me):
         expire_discounts(q, now())
+        auctions.settle(q, now(), blocked, notify)
         u = me["id"]
         items = q(
-            """SELECT l.*,(SELECT ends FROM flash_deals WHERE l=l.id) flash_end,
+            """SELECT l.*,(SELECT status FROM auctions WHERE l=l.id) auction,(SELECT ends FROM flash_deals WHERE l=l.id) flash_end,
         (SELECT regular FROM flash_deals WHERE l=l.id) regular,
         EXISTS(SELECT 1 FROM favorites WHERE l=l.id AND u=?) saved,
         (SELECT stamp FROM viewed WHERE l=l.id AND u=?) viewed,
@@ -194,8 +196,10 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
             me = user(q, req)
             u = me["id"]
             expire_discounts(q, now())
+            auctions.settle(q, now(), blocked, notify)
             a = listing(q, u, i, me["admin"])
             return dict(
+                auction=auctions.info(q, i, u),
                 comments=q(
                     "SELECT * FROM responses WHERE l=? ORDER BY id DESC LIMIT 100", (i,)
                 ).fetchall(),
@@ -286,6 +290,7 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
             ids = {u}
             result = {}
             expire_discounts(q, now())
+            auctions.settle(q, now(), blocked, notify)
             throttle("campus" + str(u), 100)
 
             def alert(who, body):
@@ -344,6 +349,8 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                     ),
                 ).lastrowid
                 q("INSERT INTO prices VALUES(?,?,?)", (i, price, now()))
+                if any(d.get(key) for key in ("auction_minutes", "increment", "reserve")):
+                    auctions.create(q, i, d, price, now(), amount, valid)
                 result["id"] = i
                 for f in q("SELECT u FROM following WHERE target=?", (u,)).fetchall():
                     if not blocked(q, u, f["u"]):
@@ -396,10 +403,20 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                     a["state"] == "Open" and a["expires"] >= date.today().isoformat()
                 )
                 subject = a["title"]
-                if action == "view":
+                auction = auctions.info(q, i, u)
+                if auction:
+                    allow(action not in ("offer", "price", "flash", "relist", "watch"))
+                    if action == "close":
+                        allow(mine and active and not auction["history"])
+                        q("UPDATE auctions SET status='Cancelled' WHERE l=?", (i,))
+                if action == "bid":
+                    allow(auction and active and not mine)
+                    auctions.bid(q, auction, d, u, now(), amount, valid)
+                    ids.add(owner)
+                elif action == "view":
                     q("INSERT OR REPLACE INTO viewed VALUES(?,?,?)", (u, i, now()))
                     return {}
-                if action == "watch":
+                elif action == "watch":
                     allow(not mine and active and kind in ("Sale", "Rental", "Service"))
                     target = amount(d.get("target"), 0)
                     valid(target < a["price"], "Choose a target below the current price")
@@ -544,7 +561,11 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                             (j, u, text(d, "body", 1500), now()),
                         )
                     elif action == "accept":
-                        allow(mine and active and stage == "Offered")
+                        allow(mine and stage == "Offered" and (
+                            a["state"] == "Awaiting seller" if auction else active))
+                        if auction:
+                            allow(not q("SELECT suspended FROM users WHERE id=?", (o["u"],)).fetchone()["suspended"])
+                            q("UPDATE auctions SET status='Confirmed' WHERE l=?", (i,))
                         if kind == "Rental":
                             day(o["starts"])
                         new = "Reserved"
@@ -562,7 +583,10 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                             and not o["buyer_ok"]
                         )
                         new = "Cancelled"
-                        if stage == "Reserved":
+                        if auction:
+                            q("UPDATE auctions SET status='Cancelled' WHERE l=?", (i,))
+                            q("UPDATE listings SET state='Closed' WHERE id=?", (i,))
+                        elif stage == "Reserved":
                             q("UPDATE listings SET state='Open' WHERE id=?", (i,))
                     elif action == "confirm":
                         allow(stage in ("Reserved", "Returning"))

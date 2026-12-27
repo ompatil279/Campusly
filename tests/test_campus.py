@@ -61,6 +61,48 @@ class Exchange(unittest.TestCase):
     def state(self, c):
         return c.get("/state").json()["campus"]
 
+    def test_auction(self):
+        from concurrent.futures import ThreadPoolExecutor
+        i = self.post(self.a, "Sale", auction_minutes=20, increment=10, reserve=510)
+        def info():
+            return self.b.get(f"/campus/{i}").json()["auction"]
+        self.change(self.a, "bid", 403, id=i, price=500, version=0)
+        self.change(self.b, "offer", 403, id=i, price=500)
+        self.change(self.a, "flash", 403, id=i, price=400, minutes=5)
+        def compete(c):
+            return c.post("/campus/bid", json=dict(id=i, price=500, version=0)).status_code
+        with ThreadPoolExecutor(2) as pool:
+            results = list(pool.map(compete, [self.b, self.c]))
+        self.assertEqual(sorted(results), [200, 409])
+        leader = [self.b, self.c][results.index(200)]
+        v = info()["history"][0]["id"]
+        self.change(leader, "bid", 409, id=i, price=510, version=v)
+        self.change(self.a, "close", 403, id=i)
+        self.change(self.p, "bid", 422, id=i, price=509, version=v)
+        self.change(self.p, "bid", id=i, price=510, version=v)
+        self.assertNotIn("u", info()["history"][0])
+        with patch("time.time", return_value=info()["deadline"]):
+            self.s.settle_due()
+            self.s.settle_due()
+            self.change(leader, "bid", 403, id=i, price=550, version=v)
+            self.assertEqual(info()["status"], "Awaiting seller")
+            deals = self.state(self.p)["deals"]
+            self.assertEqual([o["price"] for o in deals], [510])
+            with self.s.db() as q:
+                self.assertEqual(len(q("SELECT * FROM events WHERE u=3 AND body LIKE 'You won%'").fetchall()), 1)
+            self.change(self.a, "accept", id=i, deal=deals[0]["id"])
+            self.change(self.p, "cancel", id=i, deal=deals[0]["id"])
+            self.assertEqual(info()["status"], "Cancelled")
+            self.change(self.a, "relist", 403, id=i, expires="2099-05-05")
+
+    def test_reserve(self):
+        i = self.post(self.a, "Sale", auction_minutes=20, increment=10, reserve=600)
+        self.change(self.b, "bid", id=i, price=500, version=0)
+        with self.s.db() as q:
+            q("UPDATE auctions SET deadline=0")
+        self.assertFalse(self.state(self.b)["deals"])
+        self.assertEqual(self.b.get(f"/campus/{i}").json()["auction"]["status"], "Reserve not met")
+
     def test_order(self):
         b, a, c = self.b, self.a, self.c
         i = self.post(a, "Sale")
