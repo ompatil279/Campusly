@@ -17,7 +17,8 @@ Current score **35/100**. F2 passed for three entry points, six categories and r
 | 02b | Category discovery | P0 | Topic menus and search suggestions | N/A | N/A | Emulated | 6 menus and 4 signup paths | IMPLEMENTED | VERIFIED | [99b8436](https://github.com/ompatil279/Campusly/commit/99b84362fd5ccfa0f948dc792b7bc2277bd7db3c) | Search refinement |
 | 02c | Public discovery | P0 | Opt-in title cards, safety and CTA | Owner consent and bounded public feed | previews table | Emulated | 14 backend tests and 3 Chromium suites | IMPLEMENTED | VERIFIED | [efc14e2](https://github.com/ompatil279/Campusly/commit/efc14e25267598dd37996f76daa244742ded46a9) | Storefront previews after Step 05 |
 | 02d | Hero performance | P0 | Responsive image and frame-limited tilt | N/A | N/A | Emulated | Small asset, pointer reset, reduced motion | IMPLEMENTED | VERIFIED | [f8d3415](https://github.com/ompatil279/Campusly/commit/f8d3415aa693654d231beac093aa9cba200697d8) | Field performance measurement |
-| 03a | Member navigation | P0 | Sidebar, saved hub, global search and campus filter | N/A | N/A | Emulated | 3 browser suites | IMPLEMENTED | TESTED | Current change | Campus is self-reported |
+| 03a | Member navigation | P0 | Sidebar, saved hub, global search and campus filter | N/A | N/A | Emulated | 3 browser suites | IMPLEMENTED | VERIFIED | [9635467](https://github.com/ompatil279/Campusly/commit/9635467283d7a8aea94dea961d44b62266b341a8) | Campus is self-reported |
+| 03b | Universal Create menu | P0 | Grouped actions and mobile sheet | N/A | N/A | Emulated | 13 actions, sale and team forms | IMPLEMENTED | TESTED | Current change | Physical gesture checks |
 
 ## Findings
 

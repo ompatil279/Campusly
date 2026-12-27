@@ -69,16 +69,23 @@ const info = (obj) =>
 let comparing = [],
   take = 12,
   sortMode = "Newest";
-actions.compose = () =>
-  modal(
-    "Create",
-    '<div class="chooser">' +
-      btn("go:Create", "Post a project", "folder-plus", "active") +
-      Object.entries(typesOfPost)
-        .map(([k, [label, i]]) => btn("newItem:" + k, label, i))
-        .join("") +
-      "</div>",
-  );
+const createGroups = [
+  ["Marketplace", ["Sale", "Wanted", "Rental", "Exchange", "Group buy"]],
+  ["Work together", ["Project", "Service", "Team", "Skill swap"]],
+  ["Campus life", ["Opportunity", "Post", "Lost", "Found"]],
+];
+actions.compose = () => {
+  const groups = createGroups.map(([heading, kinds]) => {
+    const controls = kinds.map((kind) => {
+      if (kind === "Project") return btn("go:Create", "Post a project", "folder-plus");
+      const [label, icon] = typesOfPost[kind];
+      return btn("newItem:" + kind, label, icon);
+    });
+    return "<section><h3>" + heading + '</h3><div class="chooser">' +
+      controls.join("") + "</div></section>";
+  });
+  modal("Create", '<div class="stack creation">' + groups.join("") + "</div>");
+};
 actions.newItem = (k) => {
   const paid = ["Sale", "Service", "Rental", "Group buy", "Wanted"].includes(k);
   const cat =

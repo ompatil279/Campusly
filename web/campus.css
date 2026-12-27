@@ -606,3 +606,37 @@ html {
   #college { padding-inline: 5px; font-size: 13px; }
   html:has(.member) { scroll-padding-top: 130px; }
 }
+
+.creation h3 {
+  margin-bottom: 10px;
+  font-size: 15px;
+  color: var(--soft);
+}
+.creation button {
+  text-align: left;
+}
+.creation button:is(:focus-visible, :hover) {
+  background: var(--tint);
+  color: var(--accent);
+}
+@media (max-width: 800px) {
+  #sheet:has(.creation) {
+    max-height: 88dvh;
+    overscroll-behavior: contain;
+  }
+  #sheet:has(.creation) > .stack > .row:first-child {
+    position: sticky;
+    top: -20px;
+    padding-block: 8px;
+    background: var(--paper);
+    z-index: 2;
+  }
+}
+@media (max-width: 800px) and (prefers-reduced-motion: no-preference) {
+  #sheet[open]:has(.creation) {
+    animation: rise 180ms ease-out;
+  }
+  @keyframes rise {
+    from { transform: translateY(40px); opacity: 0; }
+  }
+}

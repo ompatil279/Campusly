@@ -56,7 +56,7 @@ def fill(p, **kw):
 def shot(p, name):
     assert p.evaluate("document.body.scrollWidth<=innerWidth"), name
     p.screenshot(
-        path="build/" + name + ".png", animations="disabled", full_page=name != "mobile"
+        path="build/" + name + ".png", animations="disabled", full_page=name not in ("mobile", "create")
     )
 
 
@@ -144,6 +144,14 @@ with serve() as url, sync_playwright() as pw:
         assert buyer.locator(".showcase").count() == 0
         click(seller, "Close dialog")
         register(buyer, "Vihaan")
+        buyer.locator(".dock [data-act=compose]").click()
+        buyer.locator(".creation").wait_for()
+        assert buyer.locator(".creation button").count() == 13
+        assert buyer.evaluate("document.querySelector('#sheet').scrollWidth <= innerWidth")
+        shot(buyer, "create")
+        click(buyer, "Find a teammate")
+        buyer.locator('#publishItem[data-kind="Team"]').wait_for()
+        click(buyer, "Close dialog")
         click(buyer, "Marketplace")
         buyer.locator("#college").select_option(label="Sample College")
         assert buyer.locator("#college").input_value() == "Sample College"
