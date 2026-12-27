@@ -126,6 +126,17 @@ class Exchange(unittest.TestCase):
         self.assertFalse(self.state(self.b)["deals"])
         self.assertEqual(self.b.get(f"/campus/{i}").json()["auction"]["status"], "Reserve not met")
 
+    def test_reply_estimate(self):
+        i = self.post(self.a, "Sale")
+        for n, c in enumerate([self.b, self.c, self.p], 1):
+            self.assertIsNone(self.b.get(f"/campus/{i}").json()["response_hours"])
+            j = self.change(c, "offer", id=i, price=500, note="Pickup")["deal"]
+            with patch("time.time", return_value=self.s.now()+3600*n):
+                self.change(self.a, "talk", id=i, deal=j, body="Private")
+            with patch("time.time", return_value=self.s.now()+18000):
+                self.change(self.a, "talk", id=i, deal=j, body="Follow-up")
+        self.assertEqual(self.b.get(f"/campus/{i}").json()["response_hours"], 2)
+
     def test_order(self):
         b, a, c = self.b, self.a, self.c
         i = self.post(a, "Sale")

@@ -200,6 +200,11 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
             auctions.settle(q, now(), blocked, notify)
             a = listing(q, u, i, me["admin"])
             return dict(
+                response_hours=q("""SELECT CASE WHEN count(*)>=3 THEN round(avg(delay)/3600,1) END hours
+                    FROM (SELECT min(c.stamp)-d.stamp delay FROM listings l JOIN deals d ON d.l=l.id
+                          JOIN deal_chat c ON c.d=d.id AND c.u=l.owner
+                          WHERE l.owner=? AND NOT l.hidden AND l.kind IN ('Sale','Rental','Service')
+                          GROUP BY d.id ORDER BY d.id DESC LIMIT 30)""", (a["owner"],)).fetchone()["hours"],
                 store=bool(q("SELECT 1 FROM stores WHERE owner=?", (a["owner"],)).fetchone()),
                 auction=auctions.info(q, i, u),
                 comments=q(

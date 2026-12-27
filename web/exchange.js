@@ -515,12 +515,35 @@ actions.quickLook = (id) => {
   const x = listingById(id);
   if (!x) throw Error("Listing unavailable");
   const first = photos(x)[0];
-  modal(x.title, '<div class="stack">' +
+  const ids = [...new Set(Array.from(document.querySelectorAll("main .shop .photo"),
+    button => Number(button.dataset.act.split(":")[1])))];
+  const index = ids.indexOf(x.id);
+  const browse = ids.length > 1 && index >= 0;
+  const next = by => "quickLook:" + ids[(index + by + ids.length) % ids.length];
+  modal(x.title, '<div class="stack" id="product-preview">' +
+    (browse ? row(btn(next(-1), "Previous item", "arrow-left"),
+      tag((index + 1) + " / " + ids.length), btn(next(1), "Next item", "arrow-right")) : "") +
     (first ? '<img class="quick-photo" src="/picture/' + first + '" alt="Listing cover">' : "") +
     row(tag(x.kind), tag(x.state), "<strong>" + priceText(x) + "</strong>") +
     "<p>" + esc(x.description.slice(0, 200)) + "</p>" +
     row(btn("item:" + id, "View details", "arrow-right", "primary"),
       btn("compare:" + id, "Compare", "columns-2")) + "</div>");
+  if (!browse) return;
+  const panel = $("#product-preview");
+  let start;
+  panel.addEventListener("touchstart", e => {
+    start = e.touches.length === 1 ? e.touches[0] : null;
+  }, {passive: true});
+  panel.addEventListener("touchcancel", () => { start = null; });
+  panel.addEventListener("touchend", e => {
+    const from = start;
+    start = null;
+    if (!from || !e.changedTouches.length) return;
+    const dx = e.changedTouches[0].clientX - from.clientX;
+    const dy = e.changedTouches[0].clientY - from.clientY;
+    if (Math.abs(dx) > Math.max(60, 2 * Math.abs(dy)))
+      actions.quickLook(ids[(index + (dx < 0 ? 1 : -1) + ids.length) % ids.length]);
+  });
 };
 let galleryImages = [], currentPhoto = 0;
 function displayPhoto() {
@@ -662,6 +685,10 @@ actions.item = async (id) => {
       esc(x.description) +
       "</p>" +
       btn("member:" + x.owner, person(x.owner).name, "user", "active") +
+      (["Sale", "Rental", "Service"].includes(k) ?
+        "<small>" + (d.response_hours == null ? "No seller reply estimate yet" :
+        "Average first chat reply · " + (d.response_hours || "under 0.1") +
+        " h across up to 30 answered offers") + "</small>" : "") +
       (d.store ? btn("store:" + x.owner, "Visit store", "store", "active") : "") +
       (d.auction ? auctionPanel(id, d.auction, own) : "") +
       (x.flash_end ? "<p>Regular price " + inr(x.regular) +

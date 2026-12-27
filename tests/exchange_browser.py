@@ -301,6 +301,17 @@ with serve() as url, sync_playwright() as pw:
         buyer.get_by_text("You lead this auction").wait_for()
         assert buyer.evaluate("document.querySelector('#sheet').scrollWidth <= innerWidth")
         shot(buyer, "auction")
+        click(seller, "Close dialog")
+        seller.locator(".shop .photo").first.click()
+        seller.locator("#product-preview").evaluate("""el => {
+          for (const [type, clientX] of [["touchstart", 240], ["touchend", 70]]) {
+            const touch = new Touch({identifier: 1, target: el, clientX, clientY: 120});
+            el.dispatchEvent(new TouchEvent(type, {touches: [touch], changedTouches: [touch]}));
+          }
+        }""")
+        assert seller.locator("#sheet-title").inner_text() == "Engineering mathematics"
+        click(seller, "Previous item")
+        assert seller.locator("#sheet-title").inner_text() == "Vintage calculator"
         assert not errors, errors
         print("Exchange browser flow passed")
     except Exception:
