@@ -251,6 +251,33 @@ class Exchange(unittest.TestCase):
             self.change(c,"confirm",**data)
         self.assertEqual(upload(self.b),403)
 
+    def test_service_packages(self):
+        fields = {}
+        for n, tier in enumerate(["basic","standard","premium","custom"],1):
+            if n > 1:
+                fields[tier] = str(n*500)
+            fields.update({tier+"_delivery":f"{n} days",tier+"_scope":tier+" work",
+                           tier+"_revisions":str(n),tier+"_extra":"Source files",tier+"_fee":"90"})
+        i = self.post(self.a, "Service", **fields)
+        data = dict(id=i,package="Premium",extra="Yes",note="Design",price=1590)
+        self.change(self.b,"offer",409,**dict(data,price=500))
+        self.change(self.b,"offer",422,**dict(data,package="Unknown"))
+        for tier, price in [("Basic",590),("Standard",1090),("Custom",2090)]:
+            j = self.change(self.b,"offer",**dict(data,package=tier,price=price))["deal"]
+            self.change(self.b,"cancel",id=i,deal=j)
+        j = self.change(self.b,"offer",**data)["deal"]
+        self.change(self.a,"price",id=i,price=300)
+        self.change(self.a,"accept",id=i,deal=j)
+        checkout = dict(id=i,deal=j,price=1)
+        self.change(self.a,"demo_service",403,**checkout)
+        self.change(self.p,"demo_service",403,**checkout)
+        self.change(self.b,"demo_service",**checkout)
+        self.change(self.b,"demo_service",409,**checkout)
+        import json
+        o = self.state(self.a)["deals"][0]
+        self.assertEqual(o["demo_amount"],1590)
+        self.assertEqual(json.loads(o["service_terms"])["scope"],"premium work")
+
     def test_modes(self):
         b = self.b
         for kind in ["Wanted", "Service", "Rental", "Skill swap", "Exchange", "Found"]:

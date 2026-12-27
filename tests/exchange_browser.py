@@ -362,6 +362,38 @@ with serve() as url, sync_playwright() as pw:
         buyer.locator("#damage textarea").fill("Lens scratch")
         click(buyer, "Open dispute")
         buyer.get_by_text("Dispute · Open").wait_for()
+        click(seller, "Close dialog")
+        click(seller, "Create")
+        click(seller, "Offer a service")
+        seller.get_by_text("Premium", exact=True).click()
+        fill(seller, title="Design review", description="Portfolio feedback", price="200",
+             expires="2099-12-30", basic_scope="One page", basic_delivery="One day",
+             premium="750", premium_scope="Five pages", premium_delivery="Two days",
+             premium_revisions="2", premium_extra="Video notes", premium_fee="100")
+        click(seller, "Publish listing")
+        seller.locator("#picture").wait_for()
+        buyer.goto("about:blank")
+        buyer.goto(url + "/#listing-4")
+        buyer.locator("#bid select[name=package]").select_option(label="Premium")
+        buyer.locator("#bid select[name=extra]").select_option(label="Yes")
+        buyer.get_by_text("Booking total ₹850").wait_for()
+        fill(buyer, note="Portfolio")
+        click(buyer, "Request booking")
+        buyer.get_by_text("Five pages", exact=True).wait_for()
+        click(seller, "Close dialog")
+        click(seller, "Orders")
+        seller.locator("main button.card").filter(has_text="Design review").first.click()
+        click(seller, "Accept & reserve")
+        seller.get_by_text("Reserved", exact=True).wait_for()
+        click(buyer, "Refresh order")
+        buyer.set_viewport_size({"width":320,"height":844})
+        buyer.get_by_role("button", name="Demo checkout · ₹850").wait_for()
+        assert buyer.evaluate("document.querySelector('#sheet').scrollWidth <= innerWidth")
+        click(buyer, "Demo checkout · ₹850")
+        buyer.get_by_text("Demo checkout recorded · ₹850").wait_for()
+        for width in [320,390,768,1440]:
+            buyer.set_viewport_size({"width":width, "height":844})
+            assert buyer.evaluate("document.querySelector('#sheet').scrollWidth <= innerWidth")
         assert not errors, errors
         print("Exchange browser flow passed")
     except Exception:

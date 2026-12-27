@@ -144,7 +144,7 @@ actions.newItem = (k) => {
             "pricing",
             "Pricing",
             "",
-            k === "Service" ? ["Negotiable"] : ["Negotiable", "Fixed"],
+            k === "Service" ? ["Package"] : ["Negotiable", "Fixed"],
           )
         : "") +
       (["Sale", "Rental", "Exchange"].includes(k)
@@ -157,12 +157,6 @@ actions.newItem = (k) => {
           ]) + input("original", "Original price · INR", "", "number")
         : "") +
       (k === "Rental" ? input("hourly", "Optional fixed hourly rate · INR", "", "number") : "") +
-      (k === "Service"
-        ? input("standard", "Standard · INR", "", "number") +
-          input("premium", "Premium · INR", "", "number") +
-          input("duration", "Delivery time") +
-          input("revisions", "Revisions")
-        : "") +
       (k === "Opportunity"
         ? needed("organizer", "Organizer") +
           input("eligibility", "Eligibility") +
@@ -177,6 +171,7 @@ actions.newItem = (k) => {
       input("skills", "Skills or keywords") +
       input("urgent", "Priority", "", ["Normal", "Urgent"]) +
       "</div>" +
+      (k === "Service" ? serviceEditor() : "") +
       (k === "Sale" ? '<details><summary>Run an auction</summary>' +
         '<p>Use the selling price as your starting bid. List one item. Leave all three fields blank for a regular sale.</p>' +
         input("auction_minutes", "Minutes from publication · up to 10,080", "", "number") +
@@ -585,6 +580,7 @@ $("#viewer").addEventListener("close", () => {
   $("#large").removeAttribute("src");
 });
 function offerForm(x) {
+  if (meta(x).packages) return serviceForm(x);
   const rental = x.kind === "Rental";
   return (
     '<form id="bid" data-quote="' + x.price + '" data-id="' +
@@ -648,7 +644,7 @@ actions.item = async (id) => {
   id = +id;
   const x = listingById(id);
   if (!x) throw Error("Listing unavailable");
-  const { link, bundle, ...m } = meta(x),
+  const { link, bundle, packages, ...m } = meta(x),
     own = owned(x),
     live = available(x),
     d = await api("campus/" + id),
@@ -697,6 +693,9 @@ actions.item = async (id) => {
         bundle.map(part => row(esc(part.label), tag(inr(part.price)))).join("") +
         "<strong>Save " + inr(bundle.reduce((sum, part) => sum + part.price, 0) - x.price) +
         " on the listed separate prices</strong></section>" : "") +
+      (packages && own ? Object.entries(packages).map(([name,t]) =>
+        "<details><summary>" + esc(name) + " · " + inr(name === "Basic" ? x.price : t.price) +
+        "</summary>" + packageTerms(t) + "</details>").join("") : "") +
       info({ ...m, pricing: d.auction ? "Auction" : m.pricing, Expires: x.expires }) +
       (own && live && ["Sale", "Team", "Opportunity", "Service"].includes(k)
         ? publicControl("listing", id) : "") +
@@ -812,6 +811,7 @@ actions.item = async (id) => {
       ) +
       "</div>",
   );
+  if (packages) bindService(x);
   if (k === "Rental") bindCalendar(x, d);
   if (!x.hidden) await action("view", { id });
 };
@@ -925,6 +925,7 @@ actions.order = async (id) => {
         !owner && o.stage === "Borrowed" ? op("return", "Record return") : "",
         op("refresh", "Refresh order"),
       ) +
+      (o.service_terms ? serviceOrder(o, owner) : "") +
       (o.kind === "Rental" ? rentalReturn(o) : "") +
       (!owner && !o.stars && o.stage === "Completed"
         ? '<form id="rate" data-id="' +

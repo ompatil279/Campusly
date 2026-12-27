@@ -5,6 +5,7 @@
 - Added saved appearance and dashboard layouts, landing categories and keyboard navigation.
 - Added filtered paging, galleries, price targets, bundled sales and timed discounts.
 - Added auctions with seller approval and member storefronts with branding, grouped inventory, QR links, reviews and owner analytics.
+- Added calendar bookings, returns, private photo evidence, damage cases, priced service tiers and simulated service checkout.
 
 ## 27 December 2026 · Evaluation build
 

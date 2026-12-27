@@ -8,7 +8,7 @@
 | 03 | New Navigation And Application Shell | Mobile tabs, keyboard launcher and history | Cross-browser checks |
 | 04 | Personalized Smart Home | Order, pins and suggestions | Touch testing on devices |
 | 05 | Next-Generation Marketplace | Galleries, filters, saved sets, alerts, bundles, flash sales, auctions and member stores | Physical swipe testing, custom collections |
-| 06 | Rental And Booking Engine | Exclusive reservations | Multiple date windows and packages |
+| 06 | Rental And Booking Engine | Hourly and daily windows, condition evidence, reminders, disputes, package bookings and demo checkout | Physical device testing and retention policy |
 | 07 | Live Deal Room | Versioned terms and approvals | Expiry and notes |
 | 08 | Campusly Studio | Tasks and delivery | Task dependencies |
 | 09 | Premium Messaging Experience | Live messages | Receipts and organization |

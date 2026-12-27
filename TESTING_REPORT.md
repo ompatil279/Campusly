@@ -44,3 +44,12 @@ flow published a store, visited it from a phone viewport, opened the product,
 agreed pickup, confirmed both sides, then verified the review from the store
 URL. Auction testing includes simultaneous bids, deadline settlement and
 duplicate sweeps. See [acceptance gates](ACCEPTANCE_TESTS.md) for scoring.
+
+### Booking checks
+The backend suite now has 28 passing tests. test_rental_calendar races approvals
+and checks adjacent bookings, blocked dates, price totals and expiry.
+test_return_case checks access before, during and after a dispute.
+test_service_packages checks four tiers, invalid prices, immutable snapshots
+and duplicate demo checkouts. The Chromium flow books a three-hour rental at
+INR 225, submits a return photo and opens a case. A separate Premium booking
+includes INR 100 of extras and records INR 850 in a simulated checkout.

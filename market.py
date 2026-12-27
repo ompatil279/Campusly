@@ -1,5 +1,5 @@
 """Campus exchange. Mutations and inventory transitions share the server transaction."""
-import auctions, rentals
+import auctions, rentals, packages
 
 import io, json, re
 from datetime import date
@@ -125,6 +125,11 @@ def details(d, kind):
         if d.get("hourly"):
             meta["hourly"] = amount(d["hourly"])
         valid(meta["condition"], "Record the starting condition")
+    if kind == "Service" and (d.get("basic_scope") or meta["standard"] or meta["premium"] or d.get("custom")):
+        meta["packages"] = packages.build(d, text, amount, valid)
+        meta["pricing"] = "Package"
+        for key in ("standard", "premium", "duration", "revisions"):
+            meta.pop(key, None)
     return json.dumps(meta)
 
 
@@ -176,9 +181,9 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
             (u, u, u, me["admin"], u, u),
         ).fetchall()
         deals = q(
-            """SELECT d.*,l.title,l.owner,l.kind,t.unit,t.units,t.rate,t.begins,t.until_at,
+            """SELECT d.*,l.title,l.owner,l.kind,t.unit,t.units,t.rate,t.begins,t.until_at,svc.terms service_terms,svc.demo_amount,
         (SELECT status FROM rental_cases c JOIN reports r ON r.id=c.report WHERE c.d=d.id) dispute
-        FROM deals d JOIN listings l ON d.l=l.id LEFT JOIN rental_terms t ON t.d=d.id
+        FROM deals d JOIN listings l ON d.l=l.id LEFT JOIN rental_terms t ON t.d=d.id LEFT JOIN service_orders svc ON svc.d=d.id
         WHERE d.u=? OR l.owner=? ORDER BY d.id DESC""",
             (u, u),
         ).fetchall()
@@ -670,6 +675,8 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                         if unit == "Day" and meta["pricing"] == "Fixed":
                             valid(rate == a["price"], "Price is fixed")
                         price = amount(rate * units)
+                    elif kind == "Service" and meta.get("packages"):
+                        terms, price = packages.select(d, meta["packages"], a["price"], text, amount, valid)
                     elif meta["pricing"] == "Fixed":
                         valid(price == a["price"], "Price is fixed")
                     valid(
@@ -686,6 +693,9 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                     if kind == "Rental":
                         q("INSERT INTO rental_terms VALUES(?,?,?,?,?,?)",
                           (result["deal"], first, last, units, rate, unit))
+                    if kind == "Service" and meta.get("packages"):
+                        q("INSERT INTO service_orders(d,terms) VALUES(?,?)",
+                          (result["deal"], json.dumps(terms)))
                     alert(owner, "New offer · " + subject)
                 else:
                     j = amount(d.get("deal"))
@@ -694,7 +704,12 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                     other = o["u"] if mine else owner
                     stage = o["stage"]
                     new = stage
-                    if action == "damage":
+                    if action == "demo_service":
+                        allow(not mine and kind == "Service" and stage == "Reserved")
+                        valid(q("""UPDATE service_orders SET demo_amount=?,demo_stamp=?
+                                   WHERE d=? AND demo_amount IS NULL""", (o["price"],now(),j)).rowcount,
+                              "Demo checkout unavailable", 409)
+                    elif action == "damage":
                         allow(kind == "Rental" and stage in ("Borrowed", "Returning"))
                         valid(not q("SELECT 1 FROM rental_cases WHERE d=?", (j,)).fetchone(),
                               "This order already has a case", 409)
@@ -801,7 +816,7 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                         valid(False)
                     q("UPDATE deals SET stage=? WHERE id=?", (new, j))
                     event = {"talk": "New message", "review": "Review posted",
-                             "damage": "Rental dispute opened"}.get(
+                             "demo_service": "Demo checkout recorded", "damage": "Rental dispute opened"}.get(
                                  action, "Handoff confirmation" if new == stage else new)
                     alert(other, subject + " · " + event)
             if action not in ("view", "save", "like"):

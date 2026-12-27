@@ -4,7 +4,7 @@
 
 Verified baseline **25/100** from B1, W1, W2, T1 and S1. All 13 backend checks and both browser flows passed locally on Python 3.12. Physical mobile testing remains open. Implementation and verification are tracked separately.
 
-Current score **50/100**. W4 passed for storefront through pickup and review in exchange_browser.py. B3 passed in test_filtered_cursor, test_auction and test_reserve. F3 passed for command selection, page reload and browser history. F2 passed for three entry points, six categories and retained search after signup. F1 passed in tests/design_browser.py across eight widths, with a reload and a second tab.
+Current score **60/100**. B2 passed for rental conflicts and package pricing. F4 passed for responsive galleries and 320px demo checkout. W4 passed for storefront through pickup and review in exchange_browser.py. B3 passed in test_filtered_cursor, test_auction and test_reserve. F3 passed for command selection, page reload and browser history. F2 passed for three entry points, six categories and retained search after signup. F1 passed in tests/design_browser.py across eight widths, with a reload and a second tab.
 
 | ID | Feature | Priority | Frontend | Backend | Database | Mobile | Coverage | Implementation | Evidence | Source | Remaining |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -35,7 +35,8 @@ Current score **50/100**. W4 passed for storefront through pickup and review in 
 | 05h | Member storefronts | P0 | Branding, collections, reviews and QR | Member access and owner analytics | stores and store_images | Emulated | 24 backend and 3 Chromium suites | IMPLEMENTED | VERIFIED | [51bd666](https://github.com/ompatil279/Campusly/commit/51bd666aa6afc97424156b69cca49f14746dbda9) | Collections automatic by category |
 | 05i | Product discovery | P0 | Swipe and arrow controls, reply estimates | Average first reply after three conversations | Read-only aggregation | Emulated | 25 backend and browser gestures | IMPLEMENTED | VERIFIED | [c71b3c8](https://github.com/ompatil279/Campusly/commit/c71b3c8e35e91a6da4fd160b013f0d7b76ac8ea7) | Physical phone swipe |
 | 06a | Rental availability | P0 | Date and hour pickers, blackout and totals | Serialized overlap checks and expiry | rental_terms and rental_blocks | Emulated | 26 backend and Chromium booking | IMPLEMENTED | VERIFIED | [e9e594c](https://github.com/ompatil279/Campusly/commit/e9e594ca781a2ccad5161dcac981284c2ff363c9) | Return evidence and reminders |
-| 06b | Rental returns | P0 | Condition images and moderation case | Private evidence and due reminders | return_proof, rental_cases, return_reminders | Emulated | 27 backend, exchange and project Chromium | IMPLEMENTED | TESTED | Current change | Retention policy before production |
+| 06b | Rental returns | P0 | Condition images and moderation case | Private evidence and due reminders | return_proof, rental_cases, return_reminders | Emulated | 27 backend, exchange and project Chromium | IMPLEMENTED | VERIFIED | [a9fe192](https://github.com/ompatil279/Campusly/commit/a9fe192d4e15186e2126d4f90c263819e4932776) | Retention policy before production |
+| 06c | Service tiers | P0 | Basic, Standard, Premium, Custom and extras | Server total and demo checkout | service_orders | Emulated | 28 backend, mobile checkout and design suite | IMPLEMENTED | TESTED | Current change | One extra per tier |
 
 ## Findings
 

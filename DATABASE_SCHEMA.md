@@ -54,3 +54,11 @@ re-encoded condition images per party. rental_cases connects one order to one
 moderation report. Only parties and moderators handling an open case can read
 proof. Resolution restores return confirmation and revokes moderator access.
 Photos remain with the order. Set a retention policy before production use.
+
+### Package bookings
+For a packaged service the provider configures Basic and optional Standard,
+Premium and Custom tiers in listing details. Each tier allows one optional
+paid extra. service_orders freezes the selected terms at offer time. The deal
+price includes the extra. Only the buyer can record one simulated checkout on
+a reserved booking. It uses the stored price and never contacts a processor.
+Legacy services without tiers keep their offer flow.
