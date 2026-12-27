@@ -163,14 +163,19 @@ document.addEventListener("submit", (e) => {
   run(() => forms[f.id](Object.fromEntries(new FormData(f)), f));
 });
 function auth() {
- if(mode==="welcome"){root.innerHTML=landing();return}
+  if (mode === "welcome") {
+    root.innerHTML = landing();
+    return;
+  }
   const login = mode === "login",
     reg = mode === "register",
     reset = mode === "reset",
     recovery = mode === "recover";
   root.innerHTML =
     '<header><div class="bar">' +
-    '<button class="plain" type="button" data-act="front">'+brand+'</button>' +
+    '<button class="plain" type="button" data-act="front">' +
+    brand +
+    "</button>" +
     themeControl() +
     "</div></header>" +
     '<main class="auth"><div class="cover">' +
@@ -222,7 +227,9 @@ function auth() {
     "</section></main>";
 }
 actions.mode = (m) => {
-  sheet.close();mode = m;scrollTo(0,0);
+  sheet.close();
+  mode = m;
+  scrollTo(0, 0);
   render();
 };
 forms.auth = async (d) => {
@@ -233,7 +240,10 @@ forms.auth = async (d) => {
     return;
   }
   mode = "welcome";
-  page=views[afterLogin]?afterLogin:"Home";rid=0;afterLogin="Home";await sync();
+  page = views[afterLogin] ? afterLogin : "Home";
+  rid = 0;
+  afterLogin = "Home";
+  await sync();
   connect();
 };
 actions.logout = async () => {
@@ -251,6 +261,12 @@ document.documentElement.classList.toggle(
   localStorage.theme === "dark",
 );
 const nav = {
+  Market: "shopping-bag",
+  Services: "briefcase-business",
+  Orders: "package",
+  Opportunities: "calendar",
+  People: "users",
+  Community: "messages-square",
   Home: "house",
   Explore: "compass",
   Create: "circle-plus",
@@ -268,7 +284,7 @@ function links(all = false) {
     .filter((n) => n !== "Admin" || S.me.admin)
     .map((n) =>
       btn(
-        "go:" + n,
+        n === "Create" ? "compose" : "go:" + n,
         n,
         nav[n],
         (page === n ? "active" : "plain") +
@@ -293,20 +309,12 @@ function render() {
     icon("layers-3") +
     "Campusly</button>" +
     '<nav class="wide" aria-label="Main">' +
-    [
-      "Home",
-      "Explore",
-      "My projects",
-      "Proposals",
-      "Messages",
-      "Workspace",
-      "Payments",
-    ]
+    ["Home", "Explore", "Market", "Orders", "Messages", "Workspace", "Services"]
       .map((n) => btn("go:" + n, n, "", n === page ? "active" : "plain"))
       .join("") +
     "</nav>" +
     '<div class="tools">' +
-    btn("go:Create", "Create", "plus", "primary quick") +
+    btn("compose", "Create", "plus", "primary quick") +
     themeControl() +
     '<button type="button" data-act="go:Notifications" aria-label="Notifications" class="plain alerts">' +
     icon("bell") +
@@ -325,11 +333,18 @@ function render() {
     (S.ai ? assistant() : "") +
     "</main>";
   icons();
+  openLink();
   if ($(".chat")) $(".chat").scrollTop = $(".chat").scrollHeight;
 }
 actions.menu = () => modal("Navigate", "<nav>" + links(true) + "</nav>");
 async function go(n, id = 0) {
   sheet.close();
+  if (
+    ["Market", "Opportunities", "Services", "Community", "Search"].includes(n)
+  ) {
+    section = "All";
+    if (n !== "Search") searchText = "";
+  }
   page = n;
   rid = Number(id);
   reply = 0;
@@ -381,6 +396,17 @@ function connect() {
   );
   socket.onmessage = (e) => {
     if (e.data === "sync") {
+      const thread = $("#talk")?.dataset.id;
+      if (sheet.open && thread && !busy) {
+        api("thread/" + thread)
+          .then((msgs) => {
+            if ($("#talk")?.dataset.id === thread) {
+              $("#dealMessages").innerHTML = threadHTML(msgs);
+              $("#dealMessages").scrollTop = $("#dealMessages").scrollHeight;
+            }
+          })
+          .catch((e) => toast(e.message));
+      }
       if (!busy && !sheet.open) sync(true).catch((e) => toast(e.message));
     } else if (e.data === "typing:" + rid && $("#typing")) {
       $("#typing").textContent = "Typing…";
@@ -416,7 +442,8 @@ function bio(id) {
       u.verified ? tag("Verified") : "",
       tag(p.availability || "Member"),
     ) +
-    ["bio", "skills", "education", "experience", "portfolio"]
+    profileFields
+      .filter((k) => k !== "photo")
       .map((k) =>
         p[k]
           ? "<div><small>" +
@@ -491,7 +518,7 @@ actions.editProfile = () => {
     "Edit public profile",
     '<form id="profile">' +
       input("name", "Display name", S.me.name) +
-      ["bio", "skills", "education", "experience", "portfolio", "photo"]
+      profileFields
         .map((k) =>
           input(
             k,
@@ -594,7 +621,15 @@ const termsView = (t, base = {}) =>
     .filter(([k]) => t[k] || base[k])
     .map(
       ([k, l]) =>
-        '<div class="line"><small>' +
+        '<div class="line ' +
+        (Object.keys(base).length && base[k] !== t[k]
+          ? !base[k]
+            ? "added"
+            : !t[k]
+              ? "removed"
+              : "changed"
+          : "") +
+        '"><small>' +
         l +
         "</small>" +
         (k in base && base[k] !== t[k]
@@ -608,7 +643,7 @@ const termsView = (t, base = {}) =>
 let editing = 0;
 function editor(t = {}, offer = false) {
   return (
-    '<form id="' +
+    '<p>Use projects for permitted collaboration and mentoring. Never outsource graded work.</p><form id="' +
     (offer ? "offer" : "listing") +
     '"><div class="two">' +
     Object.entries(fields)
@@ -1486,7 +1521,7 @@ views.Payments = () =>
   title("Demo ledger") + demo + totals() + payments(S.payments);
 function assistant() {
   return (
-    "<details><summary>Writing assistant · " +
+    "<details><summary>Campusly AI · " +
     (S.ai ? "Review before sending" : "Provider offline") +
     "</summary><p>Paste only information you have permission to share. Your text goes to the configured AI provider. Suggestions never change project terms or payments.</p>" +
     (S.ai
@@ -1527,7 +1562,11 @@ views.Notifications = () =>
   (S.events
     .map((x) =>
       btn(
-        x.r ? "go:Conversation:" + x.r : "go:Explore",
+        x.r
+          ? "go:Conversation:" + x.r
+          : x.body.includes("invitation")
+            ? "go:Explore"
+            : "go:Orders",
         x.body + " · " + stamp(x.created),
         x.seen ? "check" : "bell",
         x.seen ? "card" : "active",
@@ -1572,7 +1611,12 @@ views.Home = () => {
     ) +
     "</div>" +
     art +
-    '</section><div class="grid stats">' +
+    "</section>" +
+    campusSearch() +
+    dashboardExtras() +
+    '<div class="grid stats" ' +
+    (!sections().includes("stats") ? 'style="display:none"' : "") +
+    ">" +
     stats
       .map(
         ([n, v, l, i]) =>
