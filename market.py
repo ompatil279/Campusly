@@ -156,6 +156,7 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
             "SELECT settings FROM campus_preferences WHERE u=?", (u,)
         ).fetchone()
         return dict(
+            filters=q("SELECT id,name,criteria FROM product_filters WHERE u=? ORDER BY id DESC", (u,)).fetchall(),
             items=items,
             deals=deals,
             following=[
@@ -267,6 +268,21 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
 
             if action == "search":
                 return discovery.search(q, u, d)
+
+            if action == "filter_save":
+                label = text(d, "name", 48)
+                criteria = discovery.validate(d.get("filters")).model_dump(exclude_defaults=True)
+                valid(criteria, "Select at least one filter")
+                valid(not q("SELECT id FROM product_filters WHERE u=? AND name=?", (u, label)).fetchone(),
+                      "Choose a different name")
+                valid(q("SELECT count(*) n FROM product_filters WHERE u=?", (u,)).fetchone()["n"] < 20,
+                      "Remove one of your saved filters first")
+                q("INSERT INTO product_filters(u,name,criteria) VALUES(?,?,?)",
+                  (u, label, json.dumps(criteria)))
+                return {}
+            if action == "filter_remove":
+                allow(q("DELETE FROM product_filters WHERE id=? AND u=?", (amount(d.get("id")), u)).rowcount)
+                return {}
 
             if action == "post":
                 kind = text(d, "kind")

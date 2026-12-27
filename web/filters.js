@@ -34,10 +34,39 @@ actions.prevProducts = () => loadProducts(productFilters, cursors.slice(0, -1));
 views.Products = () => {
   const listings = productPage.ids.map(listingById).filter(x => x && available(x));
   return row(title("Filtered products"), btn("advanced", "Edit filters", "sliders-horizontal"),
-    btn("go:Market", "Clear filters", "rotate-ccw")) +
+    btn("go:Market", "Clear filters", "rotate-ccw"),
+    btn("nameFilters", "Save filters", "bookmark")) +
     row(...Object.entries(productFilters).map(([k,v]) => tag(k + " · " + v))) +
     itemGrid(listings) +
     row(cursors.length ? btn("prevProducts", "Previous page", "arrow-left") : "",
       tag("Page " + (cursors.length + 1)),
       productPage.next ? btn("nextProducts", "Next page", "arrow-right") : "");
+};
+
+actions.nameFilters = () => modal("Save filters",
+  '<form id="saveFilters">' + input("name", "Filter name", "", "text", true) +
+  submit("Save filter set") + "</form>");
+forms.saveFilters = async ({name}) => {
+  await action("filter_save", {name, filters: productFilters});
+  await sync();
+  sheet.close();
+  toast("Available in Saved");
+};
+function savedProductFilters() {
+  if (!campus().filters.length) return "";
+  return title("Saved product filters") + campus().filters.map(f =>
+    row(btn("reuse:" + f.id, f.name, "sliders-horizontal", "active"),
+      btn("forget:" + f.id, "Remove", "trash-2"))
+  ).join("");
+}
+actions.reuse = (id) => {
+  const saved = campus().filters.find(f => f.id === +id);
+  const filters = JSON.parse(saved.criteria);
+  selectedCampus = filters.college || "";
+  return loadProducts(filters, []);
+};
+actions.forget = async (id) => {
+  if (!await ask("Remove this saved filter set?", "Remove")) return;
+  await action("filter_remove", {id: +id});
+  await sync();
 };

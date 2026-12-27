@@ -213,3 +213,15 @@ class Exchange(unittest.TestCase):
         self.assertNotIn(13, self.change(self.b, "search", filters=filters)["ids"])
         self.a.post("/do/block", json={"id": 1})
         self.assertEqual(self.change(self.b, "search")["ids"], [])
+
+    def test_saved_filters(self):
+        data = dict(name="Books", filters=dict(kind="Sale", maximum=400))
+        self.change(self.b, "filter_save", **data)
+        self.change(self.b, "filter_save", 422, **data)
+        saved = self.state(self.b)["filters"][0]
+        self.assertFalse(self.state(self.a)["filters"])
+        self.change(self.a, "filter_remove", 403, id=saved["id"])
+        self.change(self.b, "layout", pinned=["recent"])
+        self.assertEqual(self.state(self.b)["filters"][0], saved)
+        self.change(self.b, "filter_remove", id=saved["id"])
+        self.assertFalse(self.state(self.b)["filters"])
