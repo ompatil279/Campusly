@@ -372,6 +372,7 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                 elif action in ("hide", "verify"):
                     allow(me["admin"])
                     if action == "hide":
+                        q("DELETE FROM previews WHERE listing=?", (i,))
                         valid(
                             a["state"] == "Open" or a["hidden"],
                             "Cannot hide an active handoff",
@@ -398,6 +399,7 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                     allow(
                         mine and a["state"] not in ("Reserved", "Borrowed", "Returning")
                     )
+                    q("DELETE FROM previews WHERE listing=?", (i,))
                     if action == "close":
                         q("UPDATE listings SET state='Closed' WHERE id=?", (i,))
                         q(
@@ -451,6 +453,7 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                         if kind == "Rental":
                             day(o["starts"])
                         new = "Reserved"
+                        q("DELETE FROM previews WHERE listing=?", (i,))
                         q(
                             "UPDATE deals SET stage='Declined' WHERE l=? AND id!=? AND stage='Offered'",
                             (i, j),

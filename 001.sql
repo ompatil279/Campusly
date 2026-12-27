@@ -61,3 +61,10 @@ CREATE TABLE IF NOT EXISTS prices(l INTEGER REFERENCES listings,price INTEGER,st
 CREATE TABLE IF NOT EXISTS following(u INTEGER REFERENCES users,target INTEGER REFERENCES users,PRIMARY KEY(u,target));
 CREATE TABLE IF NOT EXISTS campus_preferences(u INTEGER PRIMARY KEY REFERENCES users,settings TEXT);
 CREATE TABLE IF NOT EXISTS viewed(u INTEGER REFERENCES users,l INTEGER REFERENCES listings,stamp INTEGER,PRIMARY KEY(u,l));
+
+-- A public title requires explicit, revocable owner consent.
+CREATE TABLE IF NOT EXISTS previews(
+ listing INTEGER UNIQUE REFERENCES listings ON DELETE CASCADE,
+ project INTEGER UNIQUE REFERENCES projects ON DELETE CASCADE,
+ CHECK ((listing IS NULL) != (project IS NULL))
+);

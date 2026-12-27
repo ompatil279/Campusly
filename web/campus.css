@@ -513,3 +513,20 @@ html {
     padding-bottom: calc(20px + env(safe-area-inset-bottom));
   }
 }
+
+.showcase .grid {
+  margin-top: 24px;
+}
+.showcase button {
+  text-align: left;
+  justify-content: flex-start;
+  border-radius: var(--field-radius);
+}
+.safe {
+  padding: clamp(24px, 4vw, 52px);
+  background: var(--tint);
+  border-radius: var(--card-radius);
+}
+.landing section.row h2 {
+  margin: 0;
+}

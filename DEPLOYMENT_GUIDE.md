@@ -19,3 +19,7 @@ This release has been exercised locally. No hosted environment or live provider 
 Use HTTPS and exact ORIGIN, WebSocket forwarding on /live and a single application worker. Keep secrets out of web assets. Review [operations](docs/operations.md) for admin promotion, SMTP, OAuth, model and sandbox payment configuration. Use a trusted device to check installation, offline fallback, sign-out and reconnection. The service worker handles root navigation failures only. Transactions require connectivity.
 
 Require a backup restoration drill, moderator coverage, privacy and retention decisions, performance and accessibility checks, real-device testing and provider validation before public rollout. Inventory and private messages share a single SQLite deployment. Add pagination and plan distributed event delivery before scaling. Never collect payment credentials in chat. Marketplace handoffs have no settlement integration.
+
+### V2 title previews
+
+Apply the backup procedure above. Restart once to create previews from 001.sql. Confirm the showcase arrays at /options are empty before enabling the first public title. Test publication and withdrawal with a second, signed-out browser. To disable previews before reverting, withdraw shared titles. Earlier versions ignore the extra table. Restore the prior database only if an actual data rollback is necessary.

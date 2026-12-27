@@ -12,3 +12,7 @@ The idempotent 001.sql bootstrap adds tables without modifying existing project 
 | Existing events, reports and audit | Private alerts, reports to moderators and action history |
 
 The current read model returns visible listing metadata with authenticated state. Add server-side pagination and a distributed event transport before large-campus rollout. Transactions track handoffs only. They are not payment settlement records.
+
+## V2 public previews
+
+The additive previews table references exactly one listing or project per row with a unique foreign key. It starts empty. The owner must confirm the current title. GET /options returns up to three titles per supported category and no IDs, member details, files, descriptions or prices. The title itself is public until removed, so keep private information out of it. Private invitations, unavailable inventory, expired posts and suspended owners are excluded. Project edits and reservation, hiding, closing or relisting a product clear its consent. Already seen copies cannot be recalled.

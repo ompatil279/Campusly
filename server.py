@@ -342,6 +342,9 @@ def state(req: Request):
         )
         out = dict(
             campus=campus_state(q,me),
+            previews=rows("""SELECT listing,project FROM previews v
+                LEFT JOIN listings l ON l.id=v.listing LEFT JOIN projects p ON p.id=v.project
+                WHERE l.owner=? OR p.owner=?""", u, u),
             ai=bool(
                 os.getenv("AI_ENDPOINT")
                 and os.getenv("AI_KEY")
@@ -533,6 +536,29 @@ async def execute(action: str, d: dict, req: Request):
                 "UPDATE users SET name=?,profile=? WHERE id=?",
                 (field(d, "name", 60), json.dumps(profile), u),
             )
+        elif action == "preview":
+            i = number(d.get("id"))
+            kind = d.get("kind")
+            require(kind in ("project", "listing") and type(d.get("public")) is bool)
+            day = date.today().isoformat()
+            if kind == "project":
+                entry = q(
+                    """SELECT json_extract(terms,'$.title') title FROM projects
+                    WHERE id=? AND owner=? AND state='Published' AND invite IS NULL
+                    AND json_extract(terms,'$.deadline')>=?""", (i, u, day)
+                ).fetchone()
+            else:
+                entry = q(
+                    """SELECT title,kind FROM listings WHERE id=? AND owner=?
+                    AND hidden=0 AND state='Open' AND expires>=?""", (i, u, day)
+                ).fetchone()
+                check(entry and entry["kind"] in showcase.KINDS)
+            check(entry)
+            if d["public"]:
+                check(entry["title"] == d.get("title"), "Review the current title", 409)
+                q(f"INSERT OR IGNORE INTO previews({kind}) VALUES(?)", (i,))
+            else:
+                q(f"DELETE FROM previews WHERE {kind}=?", (i,))
         elif action == "seen":
             q("UPDATE events SET seen=1 WHERE u=?", (u,))
         elif action in ("block", "report"):
@@ -604,6 +630,7 @@ async def execute(action: str, d: dict, req: Request):
                     and not q("SELECT 1 FROM rooms WHERE p=?", (p,)).fetchone(),
                     "Listing locked after first discussion",
                 )
+                q("DELETE FROM previews WHERE project=?", (p,))
                 q(
                     "UPDATE projects SET terms=?,state=?,invite=? WHERE id=?",
                     (raw, state, invite, p),
@@ -1007,11 +1034,13 @@ def pdf(kind: str, i: int, req: Request):
 
 
 import identity
+import showcase
 
 
 @app.get("/options")
 def options():
-    return {"google": identity.ready()}
+    with db() as q:
+        return {"google": identity.ready(), "showcase": showcase.titles(q, date.today().isoformat())}
 
 
 @app.get("/google")

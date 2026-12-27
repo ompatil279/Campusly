@@ -102,6 +102,44 @@ function suggestSearch() {
 }
 setInterval(suggestSearch, 5000);
 
+let publicTitles = {};
+function publicControl(kind, id) {
+  const shared = S.previews.some((entry) => entry[kind] === id);
+  return btn("shareTitle:" + kind + ":" + id + ":" + (shared ? "off" : "on"),
+    shared ? "Remove public title" : "Show title on homepage", "globe");
+}
+actions.shareTitle = async (kind, key, mode) => {
+  const id = Number(key);
+  const isProject = kind === "project";
+  const title = isProject ? project(id).t.title : listingById(id).title;
+  if (mode === "on" && !(await ask(
+    "Anyone on the internet may see “" + title + "”. Check that it has no private details.",
+    "Share title"))) return;
+  await act("preview", {kind, id, title, public: mode === "on"});
+  await sync();
+  if (isProject) await actions.details(id);
+  else await actions.item(id);
+};
+const collections = [
+  ["Sale", "Popular products", "Market", "shopping-bag"],
+  ["Project", "Recent projects", "Projects", "folders"],
+  ["Service", "Student services", "Services", "briefcase-business"],
+  ["Opportunity", "Campus opportunities", "Opportunities", "calendar-days"],
+  ["Team", "Find a team", "Community", "users"],
+];
+actions.publicSearch = (kind, index) => forms.universal({query: publicTitles[kind][index]});
+function showcase() {
+  const visible = collections.filter(([kind]) => publicTitles[kind]?.length);
+  if (!visible.length) return "";
+  return '<section class="showcase"><h2>On campus</h2><p>Students chose to share these titles. Sign in for details.</p><div class="grid">' +
+    visible.map(([kind, heading, page, symbol]) =>
+      '<article class="card stack"><h3>' + heading + '</h3>' +
+      publicTitles[kind].map((text, index) =>
+        btn("publicSearch:" + kind + ":" + index, text, symbol, "plain")
+      ).join("") + btn("enter:" + page, "Browse all", "arrow-right", "link") +
+      "</article>"
+    ).join("") + "</div></section>";
+}
 function landing() {
   return (
     '<header class="public"><div class="bar">' +
@@ -135,6 +173,7 @@ function landing() {
     '<section class="launch"><h2>Explore <span>Campusly</span></h2><div class="choices">' +
     categoryCards() +
     "</div></section>" +
+    showcase() +
     '<section class="steps"><h2>How it works</h2><div class="board">' +
     [
       [
@@ -164,6 +203,7 @@ function landing() {
       )
       .join("") +
     "</div></section>" +
+    '<section class="safe"><h2>Meet safely on campus</h2><p>Keep negotiations in Campusly. Meet in a public place and check the item before confirming a handoff.</p></section>' +
     '<section class="stack faq"><h2>Before you join</h2>' +
     [
       [
@@ -184,6 +224,8 @@ function landing() {
           "<details><summary>" + q + "</summary><p>" + a + "</p></details>",
       )
       .join("") +
+    '</section><section class="card row between"><h2>Ready to get started?</h2>' +
+    btn("mode:register", "Join Campusly", "arrow-right", "primary") +
     '</section><footer class="row between">' +
     brand +
     densityControl() +

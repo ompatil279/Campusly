@@ -580,6 +580,8 @@ actions.item = async (id) => {
       "</p>" +
       btn("member:" + x.owner, person(x.owner).name, "user", "active") +
       info({ ...m, Expires: x.expires }) +
+      (own && live && ["Sale", "Team", "Opportunity", "Service"].includes(k)
+        ? publicControl("listing", id) : "") +
       (link
         ? '<a target="_blank" rel="noopener noreferrer" href="' +
           esc(link) +

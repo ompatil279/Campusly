@@ -221,3 +221,35 @@ class Flow(unittest.TestCase):
                 )
             row = a.get("/state").json()["payments"][0]
             self.assertEqual((row["state"], row["currency"]), ("Paid", "EUR"))
+
+    def test_public_preview(self):
+        a, b = self.a, self.b
+        public = TestClient(self.s.app)
+        def feed():
+            return public.get("/options").json()["showcase"]
+        private = self.post(a, "publish", terms=self.t, invite=2)["p"]
+        self.post(a, "preview", 403, kind="project", public=True, id=private, title="Map")
+        p = self.post(a, "publish", terms=self.t)["p"]
+        self.assertFalse(any(feed().values()))
+        opts = dict(kind="project", public=True, id=p, title="Map")
+        self.post(b, "preview", 403, **opts)
+        self.post(a, "preview", **opts)
+        self.assertEqual(feed()["Project"], ["Map"])
+        self.post(a, "publish", p=p, terms={**self.t, "title": "Other"})
+        self.assertEqual(feed()["Project"], [])
+        self.post(a, "preview", 409, **opts)
+        post = a.post("/campus/post", json=dict(
+            kind="Sale", title="Notebook", description="Private detail",
+            category="Books", price="300", expires="2099-08-01"
+        )).json()
+        opts = dict(kind="listing", public=True, id=post["id"], title="Notebook")
+        self.assertEqual(feed()["Sale"], [])
+        self.post(b, "preview", 403, **opts)
+        self.post(a, "preview", **opts)
+        self.assertEqual(feed()["Sale"], ["Notebook"])
+        self.assertNotIn("Private detail", str(feed()))
+        self.post(a, "preview", **{**opts, "public": False})
+        self.assertEqual(feed()["Sale"], [])
+        self.post(a, "preview", **opts)
+        self.assertEqual(a.post("/campus/close",json={"id":post["id"]}).status_code, 200)
+        self.assertEqual(feed()["Sale"], [])

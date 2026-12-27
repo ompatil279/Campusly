@@ -581,6 +581,7 @@ window.addEventListener("load", () =>
   api("options")
     .then((o) => {
       google = o.google;
+      publicTitles = o.showcase || {};
       return sync();
     })
     .then(connect)
@@ -938,6 +939,7 @@ actions.details = async (id) => {
         tag(money(p.t)),
         own ? "" : btn("member:" + p.owner, person(p.owner).name, "user"),
       ) +
+      (own && open && !p.invite ? publicControl("project", p.id) : "") +
       (!own && open
         ? row(
             btn("discuss:" + id, "Discuss", "message-circle", "primary"),
