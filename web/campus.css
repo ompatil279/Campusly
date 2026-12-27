@@ -658,3 +658,20 @@ html {
   justify-content: flex-start;
   border-radius: var(--field-radius);
 }
+
+@media (max-width: 800px) {
+  #sheet:has(.creation, nav):not(:has(form)) #sheet-title {
+    touch-action: none;
+    flex: 1;
+    padding-block: 10px;
+  }
+  #sheet:has(.creation, nav):not(:has(form)) #sheet-title::before {
+    content: "";
+    display: block;
+    width: 38px;
+    margin-bottom: 8px;
+    height: 4px;
+    border-radius: 8px;
+    background: var(--edge);
+  }
+}

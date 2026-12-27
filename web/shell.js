@@ -107,3 +107,47 @@ document.addEventListener("keydown", (e) => {
     buttons[(pos + buttons.length) % buttons.length].focus();
   }
 });
+
+// Store only named pages, scoped to the current account on this device.
+function recentPages() {
+  try {
+    const names = JSON.parse(localStorage.getItem("pages:" + S.me.id) || "[]");
+    return names.filter(n => mainLinks.includes(n) && n !== page && n !== "Home").slice(0, 4);
+  } catch {
+    return [];
+  }
+}
+function rememberPage() {
+  if (!mainLinks.includes(page) || page === "Home") return;
+  try {
+    localStorage.setItem("pages:" + S.me.id, JSON.stringify([page, ...recentPages()].slice(0, 4)));
+  } catch {
+    // Storage is optional.
+  }
+}
+function menuContent() {
+  const recent = recentPages();
+  return densityControl() + (recent.length ?
+    '<div><h3>Recent pages</h3><div class="row">' +
+    recent.map(name => btn("go:" + name, channelName(name), nav[name], "active")).join("") +
+    "</div></div>" : "") +
+    "<nav>" + links(true) + "</nav>";
+}
+
+// Swipe only from the title of a navigation sheet, never a form or chat.
+let swipe;
+sheet.addEventListener("touchstart", (e) => {
+  swipe = null;
+  if (e.touches.length !== 1 || !sheet.querySelector(".creation, nav") ||
+      !e.target.closest("#sheet-title") || sheet.querySelector("form")) return;
+  const touch = e.touches[0];
+  swipe = {x: touch.clientX, y: touch.clientY, target: e.target};
+}, {passive: true});
+sheet.addEventListener("touchend", (e) => {
+  const start = swipe;
+  swipe = null;
+  if (!start?.target.isConnected || !e.changedTouches.length) return;
+  const {clientX, clientY} = e.changedTouches[0];
+  if (clientY - start.y > 75 && Math.abs(clientX - start.x) < 45) sheet.close();
+});
+sheet.addEventListener("touchcancel", () => { swipe = null; });

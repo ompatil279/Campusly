@@ -148,6 +148,16 @@ with serve() as url, sync_playwright() as pw:
         assert buyer.locator(".creation button").count() == 13
         assert buyer.evaluate("document.querySelector('#sheet').scrollWidth <= innerWidth")
         shot(buyer, "create")
+        buyer.locator("#sheet-title").evaluate("""el => {
+          const fire = (name, y) => {
+            const touch = new Touch({identifier: 1, target: el, clientX: 50, clientY: y});
+            el.dispatchEvent(new TouchEvent(name, {bubbles:true, touches:[touch], changedTouches:[touch]}));
+          };
+          fire("touchstart", 120);
+          fire("touchend", 230);
+        }""")
+        buyer.locator("#sheet").wait_for(state="hidden")
+        buyer.locator(".dock [data-act=compose]").click()
         click(buyer, "Find a teammate")
         buyer.locator('#publishItem[data-kind="Team"]').wait_for()
         click(buyer, "Close dialog")

@@ -357,7 +357,7 @@ function render() {
   openLink();
   if ($(".chat")) $(".chat").scrollTop = $(".chat").scrollHeight;
 }
-actions.menu = () => modal("Navigate", densityControl() + "<nav>" + links(true) + "</nav>");
+actions.menu = () => modal("Navigate", menuContent());
 async function go(n, id = 0, push = true) {
   sheet.close();
   if (
@@ -371,6 +371,7 @@ async function go(n, id = 0, push = true) {
   reply = 0;
   await sync();
   if (push) recordRoute();
+  rememberPage();
   scrollTo(0, 0);
 }
 actions.go = go;
