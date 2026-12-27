@@ -240,3 +240,14 @@ class Exchange(unittest.TestCase):
         events = self.b.get("/state").json()["events"]
         self.assertEqual(sum("Target reached" in e["body"] for e in events), 1)
         self.assertIsNone(self.b.get(f"/campus/{i}").json()["watch"])
+
+    def test_discounted_bundle(self):
+        post = dict(kind="Sale", price=500, category="Books", title="Pair",
+                    description="Set", expires="2099-01-01")
+        for bad in ["One | 501", "A | 300\nB | 200", "A | 300\nB | -2"]:
+            self.change(self.a, "post", 422, **post, bundle=bad)
+        i = self.change(self.a, "post", **post, bundle="A | 350\nB | 200")["id"]
+        self.change(self.a, "price", 422, id=i, price=550)
+        self.change(self.b, "offer", id=i, price=500, note="Both books")
+        self.change(self.a, "accept", id=i, deal=1)
+        self.assertEqual(self.state(self.b)["items"][0]["state"], "Reserved")

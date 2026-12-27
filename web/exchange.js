@@ -175,7 +175,11 @@ actions.newItem = (k) => {
       input("location", "Public meeting spot") +
       input("skills", "Skills or keywords") +
       input("urgent", "Priority", "", ["Normal", "Urgent"]) +
-      '</div><label>Up to five photos · 5 MB each<input type="file" name="images" accept="image/png,image/jpeg,image/webp" multiple></label><small>Visible to members. Keep private details out of listings. Only offer permitted academic help.</small>' +
+      "</div>" +
+      (k === "Sale" ? '<details><summary>Sell a bundle</summary>' +
+        '<p>List two to ten items together. Enter one per line, for example Notebook | 120. Set the selling price below their combined value.</p>' +
+        input("bundle", "Item name | separate price in INR", "", "area") + "</details>" : "") +
+      '<label>Up to five photos · 5 MB each<input type="file" name="images" accept="image/png,image/jpeg,image/webp" multiple></label><small>Visible to members. Keep private details out of listings. Only offer permitted academic help.</small>' +
       submit("Publish listing") +
       "</form>",
   );
@@ -230,7 +234,7 @@ function itemGrid(arr) {
           (pic ? '<span class="count">' + icon("images") + photos(x).length + '</span>' : "") +
           '</button><div class="stack pad"><div class="row between">' +
           row(
-            tag(x.kind),
+            tag(m.bundle ? m.bundle.length + " item bundle" : x.kind),
             x.checked
               ? tag("Verified")
               : x.kind === "Opportunity"
@@ -593,7 +597,7 @@ actions.item = async (id) => {
   id = +id;
   const x = listingById(id);
   if (!x) throw Error("Listing unavailable");
-  const { link, ...m } = meta(x),
+  const { link, bundle, ...m } = meta(x),
     own = owned(x),
     live = available(x),
     d = await api("campus/" + id),
@@ -630,6 +634,10 @@ actions.item = async (id) => {
       esc(x.description) +
       "</p>" +
       btn("member:" + x.owner, person(x.owner).name, "user", "active") +
+      (bundle ? '<section class="stack"><h3>Sold together</h3>' +
+        bundle.map(part => row(esc(part.label), tag(inr(part.price)))).join("") +
+        "<strong>Save " + inr(bundle.reduce((sum, part) => sum + part.price, 0) - x.price) +
+        " on the listed separate prices</strong></section>" : "") +
       info({ ...m, Expires: x.expires }) +
       (own && live && ["Sale", "Team", "Opportunity", "Service"].includes(k)
         ? publicControl("listing", id) : "") +

@@ -97,6 +97,18 @@ def details(d, kind):
             "terms",
         )
     }
+    if d.get("bundle"):
+        valid(kind == "Sale", "Only sales support bundles")
+        entries = text(d, "bundle", 1200).splitlines()
+        valid(2 <= len(entries) <= 10, "Include two to ten items")
+        bundle = []
+        for entry in entries:
+            label, sep, price = entry.rpartition("|")
+            valid(sep and 0 < len(label.strip()) <= 80, "Use item name | price")
+            bundle.append({"label": label.strip(), "price": amount(price.strip())})
+        valid(amount(d.get("price")) < sum(x["price"] for x in bundle),
+              "The bundle needs a discount")
+        meta["bundle"] = bundle
     if meta["link"]:
         url = urlparse(meta["link"])
         valid(
@@ -439,6 +451,9 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                 elif action == "price":
                     allow(mine and active and a["price"])
                     price = amount(d.get("price"))
+                    if meta.get("bundle"):
+                        valid(price < sum(x["price"] for x in meta["bundle"]),
+                              "The bundle needs a discount")
                     q("UPDATE listings SET price=? WHERE id=?", (price, i))
                     q("INSERT INTO prices VALUES(?,?,?)", (i, price, now()))
                     if price < a["price"]:

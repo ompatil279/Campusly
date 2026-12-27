@@ -128,6 +128,8 @@ with serve() as url, sync_playwright() as pw:
             expires="2099-12-30",
             location="Library entrance",
         )
+        seller.get_by_text("Sell a bundle", exact=True).click()
+        fill(seller, bundle="Textbook | 400\nWorkbook | 150")
         seller.locator("[name=images]").set_input_files(["web/study.webp", "web/study-small.webp"])
         click(seller, "Publish listing")
         seller.locator("#picture").wait_for()
@@ -199,6 +201,7 @@ with serve() as url, sync_playwright() as pw:
         buyer.locator(".photo").first.click()
         buyer.locator(".quick-photo").wait_for()
         click(buyer, "View details")
+        buyer.get_by_text("Save ₹110 on the listed separate prices").wait_for()
         click(buyer, "Enlarge photo 1")
         buyer.wait_for_function("document.querySelector('#large').naturalWidth > 0")
         assert buyer.locator("#position").inner_text() == "1 / 2"
