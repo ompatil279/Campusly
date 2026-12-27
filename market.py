@@ -125,6 +125,14 @@ def details(d, kind):
     return json.dumps(meta)
 
 
+def expire_discounts(q, stamp):
+    # Restore inventory prices only. Existing offers keep their quoted amount.
+    for row in q("SELECT * FROM flash_deals WHERE ends<=?", (stamp,)).fetchall():
+        q("UPDATE listings SET price=? WHERE id=?", (row["regular"], row["l"]))
+        q("INSERT INTO prices VALUES(?,?,?)", (row["l"], row["regular"], row["ends"]))
+        q("DELETE FROM flash_deals WHERE l=?", (row["l"],))
+
+
 def install(app, db, user, now, signal, notify, blocked, throttle, origin):
     def listing(q, u, i, admin=False):
         a = q(
@@ -145,9 +153,12 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
         return a
 
     def index(q, me):
+        expire_discounts(q, now())
         u = me["id"]
         items = q(
-            """SELECT l.*,EXISTS(SELECT 1 FROM favorites WHERE l=l.id AND u=?) saved,
+            """SELECT l.*,(SELECT ends FROM flash_deals WHERE l=l.id) flash_end,
+        (SELECT regular FROM flash_deals WHERE l=l.id) regular,
+        EXISTS(SELECT 1 FROM favorites WHERE l=l.id AND u=?) saved,
         (SELECT stamp FROM viewed WHERE l=l.id AND u=?) viewed,
         (SELECT group_concat(id) FROM pictures WHERE l=l.id) photos,
         (SELECT coalesce(sum(qty),0) FROM interests WHERE l=l.id AND kind='join') joined,
@@ -182,6 +193,7 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
         with db() as q:
             me = user(q, req)
             u = me["id"]
+            expire_discounts(q, now())
             a = listing(q, u, i, me["admin"])
             return dict(
                 comments=q(
@@ -273,6 +285,7 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
             u = me["id"]
             ids = {u}
             result = {}
+            expire_discounts(q, now())
             throttle("campus" + str(u), 100)
 
             def alert(who, body):
@@ -448,9 +461,16 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                         valid(kind == "Opportunity")
                         q("UPDATE listings SET checked=1-checked WHERE id=?", (i,))
                     alert(owner, "Moderation update · " + subject)
-                elif action == "price":
+                elif action in ("price", "flash"):
                     allow(mine and active and a["price"])
                     price = amount(d.get("price"))
+                    valid(not q("SELECT 1 FROM flash_deals WHERE l=?", (i,)).fetchone(),
+                          "A timed discount is already running")
+                    if action == "flash":
+                        minutes = amount(d.get("minutes"))
+                        valid(kind == "Sale" and price < a["price"] and minutes <= 10080,
+                              "Choose a lower sale price and a duration of up to seven days")
+                        q("INSERT INTO flash_deals VALUES(?,?,?)", (i,a["price"],now()+60*minutes))
                     if meta.get("bundle"):
                         valid(price < sum(x["price"] for x in meta["bundle"]),
                               "The bundle needs a discount")
@@ -487,6 +507,8 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                 elif action == "offer":
                     allow(not mine and active and kind in TRADE)
                     price = amount(d.get("price") or 0, 1 if a["price"] else 0)
+                    if d.get("quote") is not None:
+                        valid(amount(d["quote"], 0) == a["price"], "Price changed. Reopen this listing.", 409)
                     if meta["pricing"] == "Fixed":
                         valid(price == a["price"], "Price is fixed")
                     start = end = ""

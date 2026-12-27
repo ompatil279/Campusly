@@ -22,3 +22,5 @@ The existing campus_preferences JSON can store a layout object with order, hidde
 product_filters stores up to twenty named filter sets per account. Criteria use the same validation as discovery. Reads and removal are restricted to the owner.
 
 price_targets stores at most one private limit per account and listing. A matching price drop creates one in-app alert and clears that limit in the same transaction. Hiding, relisting, closing or reserving the listing also clears limits.
+
+flash_deals retains the regular price and absolute server expiry. Inventory reads and mutations restore expired prices in the same write transaction. Existing offers retain their submitted amount.

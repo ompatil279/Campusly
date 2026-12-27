@@ -53,7 +53,7 @@ const action = (name, d) => api("campus/" + name, d),
   owned = (x) => x.owner === S.me.id;
 const inr = (n) => "₹" + Number(n).toLocaleString("en-IN"),
   priceText = (x) =>
-    x.price ? inr(x.price) + (x.kind === "Rental" ? " / day" : "") : "";
+    x.price ? (x.flash_end ? "Deal · " : "") + inr(x.price) + (x.kind === "Rental" ? " / day" : "") : "";
 const info = (obj) =>
   Object.entries(obj)
     .filter(([, v]) => v)
@@ -558,7 +558,7 @@ $("#viewer").addEventListener("close", () => {
 function offerForm(x) {
   const rental = x.kind === "Rental";
   return (
-    '<form id="bid" data-id="' +
+    '<form id="bid" data-quote="' + x.price + '" data-id="' +
     x.id +
     '">' +
     (x.price
@@ -634,6 +634,8 @@ actions.item = async (id) => {
       esc(x.description) +
       "</p>" +
       btn("member:" + x.owner, person(x.owner).name, "user", "active") +
+      (x.flash_end ? "<p>Regular price " + inr(x.regular) +
+        " · Discount ends " + stamp(x.flash_end) + "</p>" : "") +
       (bundle ? '<section class="stack"><h3>Sold together</h3>' +
         bundle.map(part => row(esc(part.label), tag(inr(part.price)))).join("") +
         "<strong>Save " + inr(bundle.reduce((sum, part) => sum + part.price, 0) - x.price) +
@@ -682,7 +684,8 @@ actions.item = async (id) => {
         ? watchForm(id, d.watch) : "") +
       (own
         ? row(
-            live && x.price ? op("price", "Change price") : "",
+            live && x.price && !x.flash_end ? op("price", "Change price") : "",
+            live && k === "Sale" && !x.flash_end ? btn("discount:" + id, "Timed discount", "clock") : "",
             x.state === "Open" ? op("close", "Close listing") : "",
             !live && ["Sold", "Closed", "Open"].includes(x.state)
               ? op("relist", "Relist")
@@ -779,8 +782,20 @@ forms.respond = async (d, f) => {
   await action("comment", { id: +f.dataset.id, ...d });
   await actions.item(f.dataset.id);
 };
+actions.discount = (id) => modal("Timed discount",
+  '<form id="flash" data-id="' + Number(id) + '">' +
+  input("price", "Discounted price · INR", "", "number", true) +
+  input("minutes", "Duration in minutes · up to 10080", "60", "number", true) +
+  "<p>The original price returns automatically. Submitted offers keep their quoted amounts.</p>" +
+  submit("Start discount") + "</form>");
+forms.flash = async (d, f) => {
+  const id = Number(f.dataset.id);
+  await action("flash", {id, ...d});
+  await sync();
+  await actions.item(id);
+};
 forms.bid = async (d, f) => {
-  const { deal: id } = await action("offer", { id: +f.dataset.id, ...d });
+  const { deal: id } = await action("offer", { id: +f.dataset.id, quote: +f.dataset.quote, ...d });
   await sync();
   await actions.order(id);
 };

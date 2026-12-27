@@ -251,3 +251,18 @@ class Exchange(unittest.TestCase):
         self.change(self.b, "offer", id=i, price=500, note="Both books")
         self.change(self.a, "accept", id=i, deal=1)
         self.assertEqual(self.state(self.b)["items"][0]["state"], "Reserved")
+
+    def test_flash_expiry(self):
+        i = self.post(self.a, "Sale")
+        self.change(self.b, "flash", 403, id=i, price=400, minutes=15)
+        self.change(self.a, "flash", 422, id=i, price=500, minutes=15)
+        self.change(self.a, "flash", id=i, price=400, minutes=15)
+        self.change(self.a, "price", 422, id=i, price=300)
+        item = self.state(self.b)["items"][0]
+        self.assertEqual((item["regular"], item["price"]), (500,400))
+        self.change(self.b, "offer", id=i, price=400, quote=400, note="On sale")
+        with patch("time.time", return_value=item["flash_end"]):
+            self.change(self.c, "offer", 409, id=i, price=400, quote=400, note="Stale")
+            self.assertEqual(self.state(self.c)["items"][0]["price"], 500)
+            self.assertEqual(self.state(self.b)["deals"][0]["price"], 400)
+            self.assertEqual(len(self.b.get(f"/campus/{i}").json()["prices"]), 3)
