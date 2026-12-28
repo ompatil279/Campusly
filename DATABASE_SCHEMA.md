@@ -126,3 +126,5 @@ Poll choices and event dates live in listing details. poll_votes stores one muta
 Clubs require approval by a different moderator. club_members keeps private applications and acceptance, club_posts links listings. Revocation hides the directory entry and stops new club publishing. Existing posts remain subject to listing moderation. External document permissions must be managed separately.
 
 Group orders use interests for quantities, group_choices for private customization, group_batches for immutable final unit prices and totals. The original target is capacity and the default minimum.
+
+pickups retains the current version of a reserved order meeting in server local time. Only the buyer receives a ten-minute code. Rescheduling invalidates it and owner confirmation consumes it. Failed meetings can be reported before handoff.

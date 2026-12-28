@@ -264,7 +264,17 @@ with serve() as url, sync_playwright() as pw:
         buyer.locator("#dealMessages").get_by_text(
             "Meet at three", exact=False
         ).wait_for()
-        click(seller, "Confirm handoff")
+        seller.get_by_text("Plan a pickup").click()
+        fill(seller,place="Library",meeting="2099-04-01T12:00")
+        click(seller,"Suggest meeting")
+        seller.get_by_text("Proposed",exact=True).wait_for()
+        click(buyer,"Refresh order")
+        click(buyer,"Agree to meeting")
+        click(buyer,"Generate 10-minute code")
+        code=buyer.locator("#sheet").get_by_text("Code · ").inner_text().split()[-1]
+        click(seller,"Refresh order")
+        fill(seller,code=code)
+        click(seller,"Confirm with code")
         seller.get_by_text("Waiting for the other person").wait_for()
         click(buyer, "Refresh order")
         buyer.get_by_text("Reserved", exact=True).wait_for()

@@ -913,13 +913,14 @@ actions.order = async (id) => {
       (o.unit ? row(tag(o.units + " × " + inr(o.rate) + " per " + o.unit)) : "") +
       info({ From: person(o.u).name, Pickup: o.unit === "Hour" ? o.begins : o.starts,
         Return: o.unit === "Hour" ? o.until_at : o.ends }) +
+      pickupPanel(o,owner) +
       "<small>Confirm only after the exchange or delivery. This records a handoff, not payment.</small>" +
       row(
         owner && o.stage === "Offered" ? op("accept", "Accept & reserve") : "",
         ["Offered", "Booked", "Reserved"].includes(o.stage) && !o.buyer_ok && !o.seller_ok
           ? op("cancel", "Cancel offer")
           : "",
-        ["Booked", "Reserved", "Returning"].includes(o.stage) && o.dispute !== "Open"
+        ["Booked", "Reserved", "Returning"].includes(o.stage) && o.dispute !== "Open" && (!o.pickup || confirmed || (!owner && o.pickup.status==="Agreed"))
           ? confirmed
             ? tag("Waiting for the other person")
             : op(

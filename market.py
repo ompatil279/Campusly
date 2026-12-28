@@ -8,7 +8,7 @@ from fastapi import Request, UploadFile, HTTPException
 from fastapi.responses import Response
 from PIL import Image, ImageOps
 import qrcode
-import discovery, group_orders
+import discovery, group_orders, pickups
 
 TRADE = {
     "Sale",
@@ -198,6 +198,10 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
         WHERE d.u=? OR l.owner=? ORDER BY d.id DESC""",
             (u,u,u,u),
         ).fetchall()
+        for order in deals:
+            if order["stage"] in ("Reserved","Booked"):
+                order["pickup"]=q('''SELECT proposed,place,meeting,status,version,CASE WHEN ? AND expires>? THEN code END code FROM pickups WHERE d=?''',
+                                 (order["u"]==u,now(),order["id"])).fetchone()
         settings = q(
             "SELECT settings FROM campus_preferences WHERE u=?", (u,)
         ).fetchone()
@@ -772,7 +776,13 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                     other = o["u"] if mine else owner
                     stage = o["stage"]
                     new = stage
-                    if action == "demo_service":
+                    if action in ("meet","agree","issue_code","failed_pickup"):
+                        allow(stage in ("Booked","Reserved") and kind!="Service")
+                        allow((action=="issue_code" or not o["buyer_ok"]) and not o["seller_ok"])
+                        if action=="issue_code":
+                            allow(not mine)
+                        pickups.update(q,u,j,d,action,now,text,allow,valid,amount,other)
+                    elif action == "demo_service":
                         allow(not mine and kind == "Service" and stage == "Reserved")
                         valid(q("""UPDATE service_orders SET demo_amount=?,demo_stamp=?
                                    WHERE d=? AND demo_amount IS NULL""", (o["price"],now(),j)).rowcount,
@@ -844,6 +854,8 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                             term = q("SELECT * FROM rental_terms WHERE d=?", (j,)).fetchone()
                             valid(term["begins"] <= rentals.datetime.now().isoformat() < term["until_at"],
                                   "Confirm during the booking window")
+                        if stage!="Returning":
+                            pickups.verify(q,j,d,mine,now,allow,valid)
                         key = "seller_ok" if mine else "buyer_ok"
                         allow(not o[key])
                         q(f"UPDATE deals SET {key}=1 WHERE id=?", (j,))
@@ -886,7 +898,8 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                     else:
                         valid(False)
                     q("UPDATE deals SET stage=? WHERE id=?", (new, j))
-                    event = {"talk": "New message", "review": "Review posted",
+                    event = {"meet":"Meeting proposed","agree":"Meeting agreed",
+                             "issue_code":"Handover code ready","failed_pickup":"Pickup reported","talk": "New message", "review": "Review posted",
                              "demo_service": "Demo checkout recorded", "damage": "Rental dispute opened"}.get(
                                  action, "Handoff confirmation" if new == stage else new)
                     alert(other, subject + " · " + event)

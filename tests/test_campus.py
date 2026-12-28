@@ -323,6 +323,25 @@ class Exchange(unittest.TestCase):
                 self.assertEqual(self.state(a)["deals"][0]["stars"], 4)
                 self.assertEqual(self.state(a)["deals"][0]["stage"], "Completed")
 
+    def test_pickup(self):
+        i=self.post(self.a,"Sale")
+        j=self.change(self.b,"offer",id=i,price=300,note="Gate")["deal"]
+        d=dict(id=i,deal=j)
+        self.change(self.a,"accept",**d)
+        for place in ("Gate","Library"):
+            self.change(self.a,"meet",**d,place=place,meeting="2099-01-01T12:00")
+        self.change(self.b,"agree",403,**d,version=1)
+        self.change(self.a,"agree",403,**d,version=2)
+        self.change(self.b,"agree",**d,version=2)
+        self.change(self.b,"issue_code",**d,version=2)
+        self.assertFalse(self.state(self.a)["deals"][0]["pickup"]["code"])
+        code=self.state(self.b)["deals"][0]["pickup"]["code"]
+        self.change(self.a,"confirm",422,**d,code="invalid")
+        self.change(self.a,"confirm",**d,code=code)
+        self.change(self.a,"confirm",422,**d,code=code)
+        self.change(self.b,"confirm",**d)
+        self.assertEqual(self.state(self.a)["deals"][0]["stage"],"Completed")
+
     def test_group_orders(self):
         i=self.post(self.a,"Group buy",target="8",minimum=3,tiers="3:400\n6:300")
         self.change(self.b,"join",id=i,qty=2,custom="=test",size="L",colour="Blue",intent="confirm")
