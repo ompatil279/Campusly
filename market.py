@@ -8,7 +8,7 @@ from fastapi import Request, UploadFile, HTTPException
 from fastapi.responses import Response
 from PIL import Image, ImageOps
 import qrcode
-import discovery, group_orders, pickups, matching
+import activity, discovery, group_orders, pickups, matching
 
 TRADE = {
     "Sale",
@@ -527,11 +527,26 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                 if any(d.get(key) for key in ("auction_minutes", "increment", "reserve")):
                     auctions.create(q, i, d, price, now(), amount, valid)
                 result["id"] = i
+                activity.enqueue(q,i,now(),blocked)
+                ids.update(activity.flush(q,now(),blocked))
                 followers=[] if kind=="Wanted" and d.get("identity")=="Hide my name" else q(
                     "SELECT u FROM following WHERE target=?", (u,)).fetchall()
                 for f in followers:
                     if not blocked(q, u, f["u"]):
                         alert(f["u"], me["name"] + " posted " + name)
+            elif action=="alerts":
+                frequency=text(d,"frequency")
+                valid(frequency in ("Instant","Daily","Weekly","Off"))
+                start,end=None,None
+                if d.get("start") not in (None,"") or d.get("finish") not in (None,""):
+                    start,end=amount(d.get("start"),0),amount(d.get("finish"),0)
+                    valid(max(start,end)<24 and start!=end,"Use different hours from 0 to 23")
+                q("INSERT OR REPLACE INTO alert_settings VALUES(?,?,?,?)",(u,frequency,start,end))
+                if frequency=="Off":
+                    q("DELETE FROM search_hits WHERE u=? AND event IS NULL",(u,))
+                else:
+                    due=activity.delivery(dict(frequency=frequency,start=start,finish=end),now())
+                    q("UPDATE search_hits SET due=? WHERE u=? AND event IS NULL",(due,u))
             elif action in ("settings", "layout"):
                 row = q("SELECT settings FROM campus_preferences WHERE u=?", (u,)).fetchone()
                 settings = json.loads(row["settings"]) if row else {}

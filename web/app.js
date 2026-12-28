@@ -1563,22 +1563,6 @@ forms.assist = async (d) => {
       $("#advice").textContent = "";
   }
 };
-views.Notifications = () =>
-  row(title("Notifications"), btn("seen", "Mark all read", "check-check")) +
-  (S.events
-    .map((x) =>
-      btn(
-        x.r
-          ? "go:Conversation:" + x.r
-          : x.body.includes("invitation")
-            ? "go:Explore"
-            : "go:Orders",
-        x.body + " · " + stamp(x.created),
-        x.seen ? "check" : "bell",
-        x.seen ? "card" : "active",
-      ),
-    )
-    .join("") || empty("You’re up to date."));
 actions.seen = async () => {
   await act("seen");
   await sync();

@@ -323,6 +323,41 @@ class Exchange(unittest.TestCase):
                 self.assertEqual(self.state(a)["deals"][0]["stars"], 4)
                 self.assertEqual(self.state(a)["deals"][0]["stage"], "Completed")
 
+    def test_weekly_visibility(self):
+        import activity
+        from datetime import datetime
+        self.change(self.b,"settings",searches=["listing"])
+        self.change(self.b,"alerts",frequency="Weekly")
+        i=self.post(self.a,"Sale")
+        j=self.post(self.a,"Rental")
+        self.change(self.m,"hide",id=i)
+        with self.s.db() as q:
+            q("UPDATE listings SET expires='2000-01-01' WHERE id=?",(j,))
+            due=q("SELECT max(due) t FROM search_hits").fetchone()["t"]
+            self.assertEqual(datetime.fromtimestamp(due).weekday(),0)
+            self.assertFalse(activity.flush(q,due,self.s.blocked))
+            self.assertFalse(q("SELECT * FROM search_hits").fetchall())
+
+    def test_search_alerts(self):
+        import activity
+        from datetime import datetime
+        self.change(self.b,"settings",searches=["listing under ₹600","listing"])
+        self.change(self.b,"alerts",frequency="Daily",start=22,finish=9)
+        self.post(self.a,"Sale")
+        self.post(self.a,"Rental")
+        with self.s.db() as q:
+            due=q("SELECT max(due) t FROM search_hits").fetchone()["t"]
+            self.assertEqual(datetime.fromtimestamp(due).hour,9)
+            self.assertFalse(activity.flush(q,due-1,self.s.blocked))
+            self.assertEqual(activity.flush(q,due,self.s.blocked),{1})
+            self.assertFalse(activity.flush(q,due,self.s.blocked))
+        events=self.b.get("/state").json()["events"]
+        self.assertEqual(len(events),1)
+        self.assertEqual(set(events[0]["hits"].split(",")),{"1","2"})
+        self.change(self.b,"alerts",frequency="Off")
+        self.post(self.c,"Sale")
+        self.assertEqual(len(self.b.get("/state").json()["events"]),1)
+
     def test_matching(self):
         self.change(self.b,"follow",id=2)
         self.a.post("/do/profile",json=dict(name="Seller",profile=dict(college="Campus A")))

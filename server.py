@@ -1,7 +1,7 @@
 import os, sqlite3, time, secrets, hashlib, json, re, asyncio, io, smtplib, ssl
 from collections import defaultdict, deque
 from contextlib import contextmanager, asynccontextmanager, suppress
-import auctions, rentals, logging, studio, channels, passport, teams
+import activity, auctions, rentals, logging, studio, channels, passport, teams
 from datetime import date
 from email.message import EmailMessage
 from pathlib import Path
@@ -35,7 +35,7 @@ def expire_offers(q):
 
 def settle_due():
     with db() as q:
-        return auctions.settle(q, now(), blocked, notify) | rentals.remind(q, notify) | expire_offers(q)
+        return auctions.settle(q, now(), blocked, notify) | rentals.remind(q, notify) | expire_offers(q) | activity.flush(q,now(),blocked)
 
 
 async def market_timer():
@@ -417,7 +417,9 @@ def state(req: Request):
             ),
             reviews=rows("SELECT * FROM reviews"),
             blocks=rows("SELECT b FROM blocks WHERE u=?", u),
-            events=rows("SELECT * FROM events WHERE u=? ORDER BY id DESC LIMIT 150", u),
+            events=rows("""SELECT e.*,(SELECT group_concat(l) FROM search_hits WHERE event=e.id AND u=e.u) hits
+                          FROM events e WHERE u=? ORDER BY id DESC LIMIT 150""", u),
+            alerts=q("SELECT frequency,start,finish FROM alert_settings WHERE u=?",(u,)).fetchone(),
             payments=rows(
                 "SELECT payments.*,json_extract(versions.terms,'$.currency') currency FROM payments JOIN versions ON versions.id=payments.v JOIN rooms ON payments.r=rooms.id JOIN projects ON projects.id=rooms.p WHERE owner=? OR c=?",
                 u,

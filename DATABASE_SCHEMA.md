@@ -128,3 +128,5 @@ Clubs require approval by a different moderator. club_members keeps private appl
 Group orders use interests for quantities, group_choices for private customization, group_batches for immutable final unit prices and totals. The original target is capacity and the default minimum.
 
 pickups retains the current version of a reserved order meeting in server local time. Only the buyer receives a ten-minute code. Rescheduling invalidates it and owner confirmation consumes it. Failed meetings can be reported before handoff.
+
+alert_settings controls in-app saved-search frequency and campus quiet hours. search_hits deduplicates by user and listing. The 15-second sweep rechecks queued matches before grouping them into events. Other notification topics are inferred from event text.

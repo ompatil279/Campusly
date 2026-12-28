@@ -198,3 +198,10 @@ CREATE TABLE IF NOT EXISTS pickups(
  d INTEGER PRIMARY KEY REFERENCES deals, proposed INTEGER REFERENCES users,
  place TEXT NOT NULL, meeting TEXT NOT NULL, version INTEGER NOT NULL,
  status TEXT NOT NULL, code TEXT, expires INTEGER);
+CREATE TABLE IF NOT EXISTS alert_settings(
+ u INTEGER PRIMARY KEY REFERENCES users, frequency TEXT NOT NULL, start INTEGER, finish INTEGER);
+CREATE TABLE IF NOT EXISTS search_hits(
+ u INTEGER REFERENCES users,l INTEGER REFERENCES listings,due INTEGER NOT NULL,
+ event INTEGER REFERENCES events, PRIMARY KEY(u,l));
+CREATE INDEX IF NOT EXISTS pending_hits ON search_hits(due) WHERE event IS NULL;
+CREATE INDEX IF NOT EXISTS delivered_hits ON search_hits(event,u);
