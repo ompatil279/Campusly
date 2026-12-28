@@ -251,6 +251,12 @@ class Flow(unittest.TestCase):
             c.post("/team/1/send", json={"body": "group only"}).status_code, 200
         )
         self.assertEqual(a.get("/team/1").json()["messages"][0]["body"], "group only")
+        msg = dict(body="Again",nonce="team_retry_1234")
+        ack = c.post("/team/1/send",json=msg).json()
+        self.assertEqual(c.post("/team/1/send",json=msg).json(),ack)
+        self.assertEqual(a.get("/state").json()["groups"][0]["unread"],2)
+        self.assertEqual(a.post("/team/1/read",json=dict(last=ack["message"])).status_code,200)
+        self.assertEqual(a.get("/state").json()["groups"][0]["unread"],0)
         self.assertEqual(c.get("/room/1").status_code, 403)
         self.assertEqual(c.get("/download/1").status_code, 403)
         self.assertEqual(a.post("/team/1/remove", json={"id": 3}).status_code, 200)

@@ -427,7 +427,8 @@ function connect() {
         api("thread/" + thread)
           .then((msgs) => {
             if ($("#talk")?.dataset.id === thread) {
-              $("#dealMessages").innerHTML = threadHTML(msgs);
+              markChannel("order",thread,msgs);
+              $("#dealMessages").innerHTML = olderChannel("order",thread,msgs) + threadHTML(msgs);
               $("#dealMessages").scrollTop = $("#dealMessages").scrollHeight;
             }
           })
@@ -1684,6 +1685,7 @@ forms.fee = async (d) => {
   toast("Commission saved");
 };
 views.Team = () => {
+  markChannel("team",rid,R.messages);
   const admin = R.creator === S.me.id,
     extra = R.members.filter((id) => ![R.creator, R.contributor].includes(id));
   return (
@@ -1715,6 +1717,7 @@ views.Team = () => {
         ),
     ) +
     '<div class="card stack"><div class="chat">' +
+    olderChannel("team",rid,R.messages) +
     R.messages
       .map(
         (m) =>
@@ -1736,7 +1739,7 @@ views.Team = () => {
 const directMessage = forms.message;
 forms.message = async (d) => {
   if (page !== "Team") return directMessage(d);
-  await api("team/" + rid + "/send", d);
+  await channelSend("team",rid,d,payload=>api("team/" + rid + "/send", payload));
   await sync();
 };
 forms.addMember = async (d) => {

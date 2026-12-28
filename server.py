@@ -1,7 +1,7 @@
 import os, sqlite3, time, secrets, hashlib, json, re, asyncio, io, smtplib, ssl
 from collections import defaultdict, deque
 from contextlib import contextmanager, asynccontextmanager, suppress
-import auctions, rentals, logging, studio
+import auctions, rentals, logging, studio, channels
 from datetime import date
 from email.message import EmailMessage
 from pathlib import Path
@@ -426,7 +426,8 @@ def state(req: Request):
             stripe=sandbox.enabled(),
         )
         out["groups"] = rows(
-            "SELECT spaces.r,json_extract(versions.terms,'$.title') title FROM spaces JOIN versions ON versions.id=spaces.v JOIN rooms ON rooms.id=spaces.r JOIN projects ON projects.id=spaces.p WHERE projects.owner=? OR rooms.c=? OR spaces.r IN (SELECT team.r FROM team WHERE team.u=?)",
+            "SELECT spaces.r,(SELECT count(*) FROM team_messages t WHERE t.r=spaces.r AND t.u!=? AND t.id>coalesce((SELECT last FROM channel_reads WHERE kind='team' AND channel=spaces.r AND u=?),0)) unread,json_extract(versions.terms,'$.title') title FROM spaces JOIN versions ON versions.id=spaces.v JOIN rooms ON rooms.id=spaces.r JOIN projects ON projects.id=spaces.p WHERE projects.owner=? OR rooms.c=? OR spaces.r IN (SELECT team.r FROM team WHERE team.u=?)",
+            u,u,
             u,
             u,
             u,
@@ -1197,7 +1198,7 @@ def group(q, u, r):
 
 
 @app.get("/team/{r}")
-def group_detail(req: Request, r: int):
+def group_detail(req: Request, r: int, before: int = 0):
     with db() as q:
         u = user(q, req)["id"]
         a, ids = group(q, u, r)
@@ -1208,9 +1209,7 @@ def group_detail(req: Request, r: int):
             members=sorted(ids),
             creator=a["owner"],
             contributor=a["c"],
-            messages=q(
-                "SELECT * FROM team_messages WHERE r=? ORDER BY id DESC LIMIT 250", (r,)
-            ).fetchall()[::-1],
+            messages=channels.page(q,"team",r,before),
         )
 
 
@@ -1220,6 +1219,10 @@ async def group_action(req: Request, r: int, action: str, d: dict):
         u = user(q, req)["id"]
         throttle("group" + str(u), 60)
         a, ids = group(q, u, r)
+        result = {}
+        if action == "read":
+            channels.read(q,"team",r,u,d.get("last"))
+            return {}
         check(a["state"] not in ("Disputed", "Closed"))
         if action in ("send","notes","schedule","unschedule"):
             check(not any(blocked(q, u, b) for b in ids))
@@ -1247,10 +1250,9 @@ async def group_action(req: Request, r: int, action: str, d: dict):
                     (r,number(d.get("id")),u,u,a["owner"],now())).rowcount)
             notify(q,ids-{u},None,"A team meeting was cancelled")
         elif action == "send":
-            q(
-                "INSERT INTO team_messages(r,u,body,created) VALUES(?,?,?,?)",
-                (r, u, field(d, "body"), now()),
-            )
+            result["message"], fresh = channels.send(q,"team",r,u,field(d,"body"),d.get("nonce"),now())
+            if not fresh:
+                return result
         else:
             target = number(d.get("id"))
             check(target not in parties(a))
@@ -1277,7 +1279,7 @@ async def group_action(req: Request, r: int, action: str, d: dict):
                 (u, "team " + action, r, now()),
             )
     await signal(ids)
-    return {}
+    return result
 
 
 import sandbox

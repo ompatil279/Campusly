@@ -52,11 +52,12 @@ function filteredInbox() {
       (inboxView === "Requests" && x.request))).map(roomLink);
   if (!inboxFolder) {
     for (const o of campus().deals) {
-      if (inboxView === "All" || inboxView === (o.kind === "Service" ? "Services" : "Marketplace"))
+      if (inboxView === "All" || (inboxView==="Unread" && o.unread) || inboxView === (o.kind === "Service" ? "Services" : "Marketplace"))
         rows.push(orderLink(o));
     }
-    if (["All","Teams"].includes(inboxView))
-      rows.push(...S.groups.map(g=>btn("go:Team:"+g.r,g.title,"users","card")));
+    rows.push(...S.groups.filter(g=>["All","Teams"].includes(inboxView) ||
+      (inboxView==="Unread" && g.unread)).map(g=>btn("go:Team:"+g.r,
+        g.title + (g.unread ? " · " + g.unread + " unread" : ""),"users","card")));
   }
   return row(title("Inbox"),btn("privacyStatus",S.quiet ? "Show online status" : "Hide online status")) +
     '<div class="tabs">' + tabs.map(t=>btn("inboxView:"+t,t,"",!inboxFolder && t===inboxView ? "active" : "plain")).join("") +
@@ -126,4 +127,42 @@ actions.roomText = async id => {
   const content = await response.text();
   modal(file.name, '<div class="copy">' + esc(content.slice(0,8000)) + "</div>" +
     (content.length > 8000 ? "<small>Showing the first 8,000 characters.</small>" : "") + files([file]));
+};
+
+async function channelSend(kind,id,d,send) {
+  const key = S.me.id + "/" + kind + "/" + id;
+  let pending = failedSends.get(key);
+  if (!pending || pending.body !== d.body)
+    pending = {...d,nonce:Array.from(crypto.getRandomValues(new Uint32Array(4)),x=>x.toString(16).padStart(8,"0")).join("")};
+  failedSends.set(key,pending);
+  try {
+    const ack = await send(pending);
+    if (!ack.message) throw Error("No acknowledgement");
+    failedSends.delete(key);
+  } catch(e) {
+    const button = $(kind === "team" ? "#message button.primary" : "#talk button.primary");
+    if (button) button.textContent = "Retry send";
+    throw e;
+  }
+}
+function markChannel(kind,id,messages) {
+  const last = messages.at(-1)?.id;
+  if (!last || document.hidden) return;
+  const data = kind === "team" ? S.groups.find(x=>x.r===Number(id)) : orderById(id);
+  if (!data || (!data.unread && kind === "team")) return;
+  const post = kind === "team" ? api("team/"+id+"/read",{last}) :
+    action("thread_read",{id:data.l,deal:data.id,last});
+  post.then(()=>{data.unread=0;}).catch(e=>toast(e.message));
+}
+function olderChannel(kind,id,list) {
+  return list.length < 50 ? "" : btn("olderChannel:"+kind+":"+id+":"+list[0].id, "Earlier messages");
+}
+actions.olderChannel = async(kind,id,before) => {
+  const team = kind==="team";
+  const data = await api((team ? "team/" : "thread/")+id+"?before="+before);
+  const list = team ? data.messages : data;
+  modal("Earlier messages", olderChannel(kind,id,list) +
+    (list.length ? list.map(m=>"<p>" + esc(person(m.u).name) + " · " + stamp(m.created || m.stamp) +
+      "</p><div class=\"copy\">" + esc(m.body) + "</div>").join("") : empty("Beginning of conversation")) +
+    (team ? btn("dismiss","Return to team") : btn("order:"+id,"Back to order")));
 };

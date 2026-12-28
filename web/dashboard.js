@@ -72,7 +72,7 @@ function homeBlocks() {
     ["My projects", posted.length, "Projects posted", "folder"],
     ["Proposals", pending.length, "Pending offers", "file-text"],
     ["Workspace", work.length, "Active projects", "layers"],
-    ["Messages", S.rooms.reduce((n, x) => n + x.unread, 0), "Unread messages", "messages-square"],
+    ["Messages", [...S.rooms,...S.groups,...campus().deals].reduce((n,x)=>n+x.unread,0), "Unread messages", "messages-square"],
   ];
   return {
     resume: recentLinks.length ? row(...recentLinks.map(n =>

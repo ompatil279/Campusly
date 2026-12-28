@@ -1,5 +1,5 @@
 """Campus exchange. Mutations and inventory transitions share the server transaction."""
-import auctions, rentals, packages
+import auctions, rentals, packages, channels
 
 import io, json, re
 from datetime import date
@@ -182,10 +182,12 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
         ).fetchall()
         deals = q(
             """SELECT d.*,l.title,l.owner,l.kind,t.unit,t.units,t.rate,t.begins,t.until_at,svc.terms service_terms,svc.demo_amount,
+        (SELECT count(*) FROM deal_chat m WHERE m.d=d.id AND m.u!=? AND m.id>coalesce(
+            (SELECT last FROM channel_reads WHERE kind='order' AND channel=d.id AND u=?),0)) unread,
         (SELECT status FROM rental_cases c JOIN reports r ON r.id=c.report WHERE c.d=d.id) dispute
         FROM deals d JOIN listings l ON d.l=l.id LEFT JOIN rental_terms t ON t.d=d.id LEFT JOIN service_orders svc ON svc.d=d.id
         WHERE d.u=? OR l.owner=? ORDER BY d.id DESC""",
-            (u, u),
+            (u,u,u,u),
         ).fetchall()
         settings = q(
             "SELECT settings FROM campus_preferences WHERE u=?", (u,)
@@ -242,7 +244,7 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
             )
 
     @app.get("/thread/{i}")
-    def thread(i: int, req: Request):
+    def thread(i: int, req: Request, before: int = 0):
         with db() as q:
             u = user(q, req)["id"]
             allow(
@@ -251,7 +253,7 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                     (i, u, u),
                 ).fetchone()
             )
-            return q("SELECT * FROM deal_chat WHERE d=? ORDER BY id", (i,)).fetchall()
+            return channels.page(q,"order",i,before)
 
     @app.get("/picture/{i}")
     def picture(i: int, req: Request):
@@ -716,11 +718,14 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                         report = q("INSERT INTO reports(u,target,body,status) VALUES(?,?,?,'Open')",
                                    (u,other,f"Rental #{j} · " + text(d,"body",1000))).lastrowid
                         q("INSERT INTO rental_cases VALUES(?,?)", (j,report))
+                    elif action == "thread_read":
+                        channels.read(q,"order",j,u,d.get("last"))
+                        return {}
                     elif action == "talk":
-                        q(
-                            "INSERT INTO deal_chat(d,u,body,stamp) VALUES(?,?,?,?)",
-                            (j, u, text(d, "body", 1500), now()),
-                        )
+                        result["message"], fresh = channels.send(
+                            q,"order",j,u,text(d,"body",1500),d.get("nonce"),now())
+                        if not fresh:
+                            return result
                     elif action == "accept":
                         allow(mine and stage == "Offered" and (
                             a["state"] == "Awaiting seller" if auction else active))

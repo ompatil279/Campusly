@@ -154,3 +154,10 @@ CREATE TABLE IF NOT EXISTS inbox_settings(
  folder TEXT DEFAULT '',accepted INTEGER DEFAULT 0, PRIMARY KEY(r,u));
 CREATE TABLE IF NOT EXISTS starred_messages(
  m INTEGER REFERENCES messages,u INTEGER REFERENCES users,PRIMARY KEY(m,u));
+
+CREATE TABLE IF NOT EXISTS channel_keys(
+ kind TEXT,channel INTEGER,u INTEGER REFERENCES users,nonce TEXT,m INTEGER NOT NULL,
+ PRIMARY KEY(kind,channel,u,nonce));
+CREATE TABLE IF NOT EXISTS channel_reads(
+ kind TEXT,channel INTEGER,u INTEGER REFERENCES users,last INTEGER NOT NULL,
+ PRIMARY KEY(kind,channel,u));

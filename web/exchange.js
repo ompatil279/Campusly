@@ -865,7 +865,7 @@ function orderLink(o) {
       " · " +
       o.stage +
       " · " +
-      person(o.owner === S.me.id ? o.u : o.owner).name,
+      person(o.owner === S.me.id ? o.u : o.owner).name + (o.unread ? " · " + o.unread + " unread" : ""),
     "package",
     "card",
   );
@@ -893,6 +893,7 @@ actions.order = async (id) => {
     owner = o.owner === S.me.id,
     confirmed = owner ? o.seller_ok : o.buyer_ok,
     msgs = await api("thread/" + id);
+  markChannel("order",id,msgs);
   const op = (n, t) => btn("orderAction:" + n + ":" + id, t, "", "active");
   modal(
     o.title,
@@ -937,7 +938,7 @@ actions.order = async (id) => {
           "</form>"
         : "") +
       '<div id="dealMessages">' +
-      threadHTML(msgs) +
+      olderChannel("order",id,msgs) + threadHTML(msgs) +
       '</div><form id="talk" data-id="' +
       id +
       '">' +
@@ -952,7 +953,11 @@ async function updateOrder(n, id, data = {}) {
   await sync();
   await actions.order(id);
 }
-forms.talk = (d, f) => updateOrder("talk", f.dataset.id, d);
+forms.talk = async (d, f) => {
+  const o = orderById(f.dataset.id);
+  await channelSend("order",o.id,d,payload=>action("talk",{id:o.l,deal:o.id,...payload}));
+  await updateOrder("refresh",o.id);
+};
 forms.rate = (d, f) => updateOrder("review", f.dataset.id, d);
 actions.orderAction = (n, id) => {
   if (n === "return") {

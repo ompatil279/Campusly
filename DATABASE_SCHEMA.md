@@ -96,3 +96,8 @@ starred_messages are private to one member. Project creators see new project
 discussions as requests until they accept, reply or select a proposal. The
 request label organizes conversations. It does not prevent an initial message.
 Muting suppresses new message alerts while preserving unread counts.
+
+### Order and team messages
+channel_keys deduplicates sends by sender, conversation type and ID.
+channel_reads tracks the highest read message ID for that member in that
+conversation. Membership is checked before pagination and read updates.
