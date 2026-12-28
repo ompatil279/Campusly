@@ -15,11 +15,11 @@
 | 10 | Campusly Passport | Profiles, visibility, portfolio PDF, QR, JSON, visit count and badges | College attestation and multilingual PDF fonts |
 | 11 | Smart Team Builder | Studio roles, invitations and applications | Availability based on profile text |
 | 12 | Campusly Ai Copilot | Local price, task and profile hints plus optional provider drafts | Provider quality and vision support |
-| 13 | Campusly Radar And Campus Community | Community feed | Club roles and events |
-| 14 | Smart Campus Commerce | Group counts | Order options and pickups |
-| 15 | Notification And Activity Centre | Event list | Quiet hours and digests |
-| 16 | Business And Personal Analytics | Dashboard totals | Drill-downs and exports |
-| 17 | Advanced Mobile Experience | Responsive web and offline page | Device checks |
-| 18 | Premium Motion And Visual Polish | Reduced motion rules | Interaction consistency |
-| 19 | Database And Backend Improvements | SQLite bootstrap | Migrations and paging |
-| 20 | Testing And Release Readiness | 13 backend tests and two browser scripts | Recovery and concurrency tests |
+| 13 | Campus Radar and clubs | Filters, polls, calendar files, private registration, attendance, moderator-approved clubs, volunteers, member document links | No approved-location map, external document permissions depend on host |
+| 14 | Campus commerce | Tiered group orders, CSV, pickup codes, author-only matches and optional hidden names | One customization per member, keyword matching uses up to 500 recent candidates, self-disclosure remains possible |
+| 15 | Activity | In-app notification groups, saved search alerts, daily and weekly digests, price targets and reminders | No external push, quiet hours limited to saved searches, some categories inferred from text |
+| 16 | Analytics | Date-filtered private order activity, agreement budgets, offer trends, calendar, CSV and per-item reach | No verified payments or earnings, reach reflects retained unique views |
+| 17 | Mobile | Safe areas, fullscreen forms, reconnect notice, standalone list refresh, offline recovery | Physical keyboards, browsers and installed app behavior |
+| 18 | Motion | Navigation, saved feedback, drag states, zoom, panel motion, reduced-motion support | Physical frame timing |
+| 19 | Database | Transactional versions 1 and 2, indexed history, recovery utility, paged product and message endpoints | Broad state response, single worker, production capacity unmeasured |
+| 20 | Release checks | Python suite, Chromium journeys, activity on Firefox and WebKit, upgrade and rollback | Physical testing, hosted deployment, live provider and accessibility audits |

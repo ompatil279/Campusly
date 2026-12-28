@@ -60,13 +60,19 @@ Current score **95/100**. D1 passed locally in release_smoke.py against 4e4fb8a.
 | 17 | Mobile forms and offline handling | P0 | Keyboard-aware dialogs, reconnect banner, standalone refresh | N/A | N/A | Emulated | Design and activity Chromium at eight widths | IMPLEMENTED | VERIFIED | [5085a3c](https://github.com/ompatil279/Campusly/commit/5085a3c9f07fa51f535331ca88e0bca9ec408109) | Physical Android and iOS, installed standalone gesture |
 | 18 | Motion and photo inspection | P0 | 2× pan, active navigation, saved feedback, panel transitions | N/A | N/A | Emulated | Exchange and motion Chromium | IMPLEMENTED | VERIFIED | [05722b5](https://github.com/ompatil279/Campusly/commit/05722b51cec16b46e0c9edd66df2b01e08f394d3) | Device frame profiling, final zoom height regression |
 | 19 | Versioned database upgrades | P0 | Existing screens unchanged | Atomic migration, verified restore, structured migration log | SQLite versions 1 and 2 | Emulated | 46 backend, recovery restart rerun and activity Chromium | IMPLEMENTED | VERIFIED | [bcbf82a](https://github.com/ompatil279/Campusly/commit/bcbf82ae49e50d96850f0f0a2db1f710de5f6fc4) | Production scaling and recovery drill |
-| 20a | Release rehearsal | P0 | Activity on Chromium, Firefox and WebKit | Local Uvicorn and previous revision | Isolated upgrade and rollback | Emulated | 46 backend, five Chromium suites, Firefox and WebKit activity, rollback | IMPLEMENTED | TESTED | Current change | Physical devices, hosted checks |
+| 20a | Release rehearsal | P0 | Activity on Chromium, Firefox and WebKit | Local Uvicorn and previous revision | Isolated upgrade and rollback | Emulated | 46 backend, five Chromium suites, Firefox and WebKit activity, rollback | IMPLEMENTED | VERIFIED | [097d6af](https://github.com/ompatil279/Campusly/commit/097d6af0bc8abd413423254ec18265ab768bfffd) | Physical devices, hosted checks |
 
-## Findings
+## Release checkpoint
+
+[Draft PR #3](https://github.com/ompatil279/Campusly/pull/3) contains the development branch. Step 00 used the main baseline listed above. [Initial audit](https://github.com/ompatil279/Campusly/commit/f99a1a74ad3d314d74499c1d30f386a93a15e99c) established the sample. The source links identify implementation commits. Earlier remaining-work notes describe each checkpoint. See the [current feature matrix](FEATURE_MATRIX.md) for outstanding scope.
+
+The sample awards 20/20 frontend, 25/25 backend, 25/25 workflows, 10/15 reliability, 10/10 security and privacy checks, and 5/5 local release documentation and rehearsal. It excludes production sign-off, independent security assessment and full roadmap coverage. T3 is BLOCKED pending physical device access. Test the installed app on Android and iOS, including virtual keyboards, touch targets, gallery swipes, reconnects and private offline behavior.
+
+## Original inspection findings
 
 Local and remote main had identical trees despite different commit IDs. No local edits or open V2 PR. No failures in exercised journeys. The main bottleneck is the broad /state response, including all member profiles and presence. Private visibility controls, paged reads and migration history remain open. Theme definitions are duplicated. Universal search has an icon-only name. Mobile behavior lacks physical validation. CI covers upload regressions only.
 
-# Campusly · 27 December 2026
+## Historical record · 27 December 2026
 
 See the [acceptance report](TESTING_REPORT.md) for measured coverage. Each row below describes available behavior and the remaining scope. Existing project features are identified separately from new work.
 

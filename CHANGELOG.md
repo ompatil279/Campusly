@@ -7,6 +7,11 @@
 - Added auctions with seller approval and member storefronts with branding, grouped inventory, QR links, reviews and owner analytics.
 - Added calendar bookings, returns, private photo evidence, damage cases, priced service tiers and simulated service checkout.
 
+- Added proposal limits, private negotiation notes, agreement comparison, Studio tasks, meetings, file revisions, inbox controls, retry handling and delivery indicators.
+- Added member Passports, recruitment, local Copilot hints and opt-in provider drafts.
+- Added Radar polls and events, club moderation, tiered group ordering, pickup codes, private matches, scheduled saved-search notifications and order analytics.
+- Updated mobile forms, reconnect feedback and photo inspection. Added atomic database upgrades and a restore command. Read the [upgrade instructions](DEPLOYMENT_GUIDE.md) before startup.
+
 ## 27 December 2026 · Evaluation build
 
 - Added a responsive white and blue homepage, search entry, account screens, dashboard sections and dark theme refinements.

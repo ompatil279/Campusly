@@ -1,3 +1,42 @@
+# Campusly V2 release rehearsal · 28 December 2026
+
+**95/100 on the [sampled gates](ACCEPTANCE_TESTS.md).** Physical phone testing is outstanding. The [current matrix](FEATURE_MATRIX.md) tracks features outside the sample. All records and screenshots in the rehearsal were synthetic.
+
+| Check | Observed result |
+|---|---|
+| Python 3.12.16 in a fresh virtual environment | Both requirements files installed, pip check passed, 46 tests passed with no failures. Starlette emitted a TestClient deprecation warning. |
+| Chromium 158 | Project, exchange, design, activity and reduced-motion browser suites passed. All web scripts passed node --check. |
+| Firefox 153 and WebKit 26.5 | The two-account activity flow passed separately on both engines. It checked private requests, saved search delivery, date filtering, offline drafts and width limits. |
+| Layout | 320, 360, 390, 430, 768, 1024, 1440 and 1920 CSS pixels in design and activity checks. The checks cover selected screens. |
+| Upgrade and recovery | Previous main 4e4fb8a created an account and listing. Two V2 process starts preserved them. A restore to a new file passed integrity checks and the previous revision could log in and read the listing. A deliberately interrupted migration rolled back in test_upgrade_and_recovery. |
+| External verification | No physical phones, hosted release, external payment, live AI, independent accessibility or production load validation. WebKit on Linux is not evidence for iOS devices. |
+
+Browser setup used CHROME pointing at an installed Chromium executable after the Playwright Chromium download returned HTTP 403. Firefox and WebKit were installed through Playwright. WebKit required local GTK, Graphene, Cairo and LZO libraries. The final test runs passed. [Landing](docs/v2/hero.png) · [Mobile](docs/v2/mobile.png) · [Agreement](docs/v2/deal-room.png) · [Insights](docs/v2/insights.png)
+
+## Reproduce V2 locally
+
+Use a clean Python 3.12 virtual environment and a trusted checkout of the previous revision. Run from the repository root. Set CHROME if using a separately installed Chromium. Run one copy of each script at a time on free loopback ports 8342–8347.
+
+```sh
+python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
+python -m pip check
+python -m playwright install chromium firefox webkit
+mkdir -p build/previous
+git archive 4e4fb8a | tar -xf - -C build/previous
+BASE_SCHEMA=build/previous/001.sql python -m unittest discover -s tests -v
+python tests/browser.py
+python tests/exchange_browser.py
+python tests/design_browser.py
+python tests/motion_browser.py
+python tests/activity_browser.py
+BROWSER=firefox python tests/activity_browser.py
+BROWSER=webkit python tests/activity_browser.py
+python tests/release_smoke.py build/previous
+```
+
+The historical results below use different denominators. The current sample counts each gate once.
+
 # Local validation · 27 December 2026
 
 Python 3.12.16, FastAPI, temporary SQLite databases and headless Chromium. All accounts and listings used for testing are synthetic, isolated from application data. Browser checks use separate contexts. The [predefined workflow list](FEATURE_ROADMAP.md) is the denominator.
