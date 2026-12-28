@@ -43,7 +43,7 @@ def search(q, user_id, data):
         AND (?='' OR l.kind=?) AND (?='' OR l.category=?)
         AND (?='' OR json_extract(l.details,'$.condition')=?)
         AND (?='' OR (trim(json_extract(u.profile,'$.college'))=?
-             AND (l.owner=? OR NOT EXISTS (SELECT 1 FROM passports p, json_each(p.hidden) h
+             AND NOT coalesce(json_extract(l.details,'$.private'),0) AND (l.owner=? OR NOT EXISTS (SELECT 1 FROM passports p, json_each(p.hidden) h
                     WHERE p.u=l.owner AND h.value='Education'))))
         AND (?='' OR instr(lower(json_extract(l.details,'$.location')),lower(?))>0)
         AND instr(lower(l.title || ' ' || l.description),lower(?))>0

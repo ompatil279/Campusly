@@ -1,0 +1,39 @@
+"""Test visibility in two isolated phone contexts."""
+import os
+import shutil
+from playwright.sync_api import sync_playwright
+from local_server import serve
+
+
+with serve(8345) as url, sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=os.getenv("CHROME") or shutil.which("chromium"))
+    errors=[]
+    def account(name):
+        page=browser.new_page(viewport={"width":360,"height":820},has_touch=True)
+        page.on("pageerror",lambda e:errors.append(str(e)))
+        page.set_default_timeout(6000)
+        post(page,"auth/register",name=name,email=name+"@example.test",password="LongTest1234!")
+        return page
+
+    def post(page,path,**data):
+        r=page.request.post(url+"/"+path,data=data,headers={"X-Pact":"1"})
+        assert r.ok,r.text()
+        return r.json()
+
+    requester=account("Requester")
+    seller=account("Seller")
+    fields=dict(title="Tripod",description="Small folding stand",price=300,category="Cameras",
+                expires="2099-01-01",condition="New")
+    post(requester,"campus/post",kind="Wanted",identity="Hide my name",**fields)
+    post(seller,"campus/post",kind="Sale",**fields)
+    seller.goto(url+"/#listing-1")
+    dialog=seller.locator("#sheet")
+    dialog.get_by_text("Private requester",exact=True).wait_for()
+    assert "Requester" not in dialog.inner_text()
+    assert not dialog.locator("#bid").count()
+    requester.goto(url+"/#listing-1")
+    requester.get_by_role("button",name="Tripod · Sale").click()
+    requester.locator("#bid").wait_for()
+    assert not errors,errors
+    browser.close()
+    print("Activity checks passed")

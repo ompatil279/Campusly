@@ -172,6 +172,9 @@ actions.newItem = (k) => {
       input("skills", "Skills or keywords") +
       input("urgent", "Priority", "", ["Normal", "Urgent"]) +
       "</div>" +
+      (k==="Wanted" ? input("request_kind","Looking for","",["Buy or rent","Rental only"])+
+        input("identity","Public identity","",["Show my name","Hide my name"])+
+        "<small>Hidden requests use matches only. Omit identifying details and photos. Moderators can see the author. Contacting a match reveals your profile.</small>":"")+
       (k === "Post" ? input("poll", "Poll · one choice per line, up to six", "", "area") : "") +
       (k === "Service" ? serviceEditor() : "") +
       (k === "Sale" ? '<details><summary>Run an auction</summary>' +
@@ -263,7 +266,7 @@ function itemGrid(arr) {
             [
               m.condition,
               x.category,
-              person(x.owner).name,
+              x.owner ? person(x.owner).name : "Private requester",
               x.rating ? x.rating + "/5" : "",
             ]
               .filter(Boolean)
@@ -649,7 +652,7 @@ actions.item = async (id) => {
   id = +id;
   const x = listingById(id);
   if (!x) throw Error("Listing unavailable");
-  const { link, bundle, packages, poll, event_date, tiers, ...m } = meta(x),
+  const { link, bundle, packages, poll, event_date, tiers, private:masked, rent_only, ...m } = meta(x),
     own = owned(x),
     live = available(x),
     d = await api("campus/" + id),
@@ -685,7 +688,10 @@ actions.item = async (id) => {
       '<p class="copy">' +
       esc(x.description) +
       "</p>" +
-      btn("member:" + x.owner, person(x.owner).name, "user", "active") +
+      (x.owner ? btn("member:" + x.owner, person(x.owner).name, "user", "active") : tag("Private requester")) +
+      (masked ? tag("Matches only"):"")+(rent_only?tag("Rental only"):"")+
+      (d.matches.length ? "<h3>Possible matches</h3>"+d.matches.map(listingById).filter(Boolean)
+        .map(y=>btn("item:"+y.id,y.title+" · "+y.kind,"arrow-up-right","active")).join(""):"") +
       (["Sale", "Rental", "Service"].includes(k) ?
         "<small>" + (d.response_hours == null ? "No seller reply estimate yet" :
         "Average first chat reply · " + (d.response_hours || "under 0.1") +
@@ -772,7 +778,7 @@ actions.item = async (id) => {
       (k === "Rental" ? calendarPanel(x, d, own) : "") +
       radarDetail(x,d,own,live) +
       orders.map(orderLink).join("") +
-      (!d.auction && live &&
+      (!masked && !d.auction && live &&
       !own &&
       !["Post", "Opportunity", "Group buy", "Team"].includes(k) &&
       !orders.some((y) => y.stage === "Offered")
@@ -792,7 +798,7 @@ actions.item = async (id) => {
       d.reviews
         .map((v) => "<p>" + v.stars + "/5 · " + esc(v.feedback) + "</p>")
         .join("") +
-      (live
+      (live && !masked
         ? '<form id="respond" data-id="' +
           id +
           '">' +

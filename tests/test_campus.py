@@ -323,6 +323,26 @@ class Exchange(unittest.TestCase):
                 self.assertEqual(self.state(a)["deals"][0]["stars"], 4)
                 self.assertEqual(self.state(a)["deals"][0]["stage"], "Completed")
 
+    def test_matching(self):
+        self.change(self.b,"follow",id=2)
+        self.a.post("/do/profile",json=dict(name="Seller",profile=dict(college="Campus A")))
+        self.change(self.a,"store",name="Shop",description="Books",availability="Today",policies="Pickup")
+        i=self.post(self.a,"Wanted",identity="Hide my name",request_kind="Rental only")
+        self.assertFalse(self.b.get("/state").json()["events"])
+        self.assertIsNone(self.state(self.b)["items"][0]["owner"])
+        self.assertEqual(self.state(self.m)["items"][0]["owner"],2)
+        self.assertFalse(self.change(self.b,"search",filters=dict(college="Campus A"))["ids"])
+        self.assertFalse(self.b.get(f"/campus/{i}").json()["store"])
+        self.change(self.b,"offer",403,id=i,note="Hello",price=300)
+        self.change(self.a,"comment",403,id=i,body="Hello")
+        self.post(self.b,"Sale")
+        rental=self.post(self.c,"Rental")
+        self.assertEqual(self.a.get(f"/campus/{i}").json()["matches"],[rental])
+        self.assertFalse(self.b.get(f"/campus/{i}").json()["matches"])
+        lost=self.post(self.a,"Lost",0)
+        found=self.post(self.p,"Found",0)
+        self.assertEqual(self.a.get(f"/campus/{lost}").json()["matches"],[found])
+
     def test_pickup(self):
         i=self.post(self.a,"Sale")
         j=self.change(self.b,"offer",id=i,price=300,note="Gate")["deal"]

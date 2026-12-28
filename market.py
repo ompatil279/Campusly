@@ -8,7 +8,7 @@ from fastapi import Request, UploadFile, HTTPException
 from fastapi.responses import Response
 from PIL import Image, ImageOps
 import qrcode
-import discovery, group_orders, pickups
+import discovery, group_orders, pickups, matching
 
 TRADE = {
     "Sale",
@@ -98,6 +98,9 @@ def details(d, kind):
             "terms",
         )
     }
+    if kind=="Wanted":
+        meta["private"]=d.get("identity")=="Hide my name"
+        meta["rent_only"]=d.get("request_kind")=="Rental only"
     if d.get("poll"):
         choices = [s.strip() for s in text(d,"poll",600).splitlines() if s.strip()]
         valid(kind=="Post" and 2<=len(choices)<=6 and len(set(choices))==len(choices)
@@ -189,6 +192,9 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
         (SELECT 1 FROM blocks WHERE (u=? AND b=l.owner) OR (u=l.owner AND b=?)) ORDER BY l.id DESC""",
             (u, u, u, me["admin"], u, u),
         ).fetchall()
+        for item in items:
+            if item["kind"]=="Wanted" and item["owner"]!=u and not me["admin"] and json.loads(item["details"]).get("private"):
+                item["owner"]=None
         deals = q(
             """SELECT d.*,l.title,l.owner,l.kind,t.unit,t.units,t.rate,t.begins,t.until_at,svc.terms service_terms,svc.demo_amount,
         (SELECT count(*) FROM deal_chat m WHERE m.d=d.id AND m.u!=? AND m.id>coalesce(
@@ -225,7 +231,10 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
             rentals.expire(q)
             auctions.settle(q, now(), blocked, notify)
             a = listing(q, u, i, me["admin"])
+            if json.loads(a["details"]).get("private") and a["owner"]!=u:
+                a["owner"]=-1
             return dict(
+                matches=matching.matches(q,a,u,blocked),
                 group_order=group_orders.summary(q,a,u),
                 votes=q("SELECT choice,count(*) n,max(u=?) mine FROM poll_votes WHERE l=? GROUP BY choice",(u,i)).fetchall(),
                 registrations=q("SELECT u,attended FROM registrations WHERE l=? AND (? OR u=?)",
@@ -518,7 +527,9 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                 if any(d.get(key) for key in ("auction_minutes", "increment", "reserve")):
                     auctions.create(q, i, d, price, now(), amount, valid)
                 result["id"] = i
-                for f in q("SELECT u FROM following WHERE target=?", (u,)).fetchall():
+                followers=[] if kind=="Wanted" and d.get("identity")=="Hide my name" else q(
+                    "SELECT u FROM following WHERE target=?", (u,)).fetchall()
+                for f in followers:
                     if not blocked(q, u, f["u"]):
                         alert(f["u"], me["name"] + " posted " + name)
             elif action in ("settings", "layout"):
@@ -569,6 +580,8 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                     a["state"] == "Open" and a["expires"] >= date.today().isoformat()
                 )
                 subject = a["title"]
+                if meta.get("private"):
+                    allow(action not in ("offer","comment"))
                 if kind=="Group buy":
                     allow(action not in ("price","relist"))
                     if action=="join":

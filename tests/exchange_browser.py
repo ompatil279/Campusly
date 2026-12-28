@@ -1,47 +1,11 @@
 """Run from project root. Temporary server, private browser profiles and synthetic records."""
 
 from playwright.sync_api import sync_playwright
-import tempfile, os, subprocess, sys, time, shutil, urllib.request
+import os, shutil
 from pathlib import Path
-from contextlib import contextmanager
 
 
-@contextmanager
-def serve():
-    with tempfile.TemporaryDirectory() as tmp:
-        url = "http://127.0.0.1:8343"
-        proc = subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "uvicorn",
-                "server:app",
-                "--port",
-                "8343",
-                "--log-level",
-                "warning",
-            ],
-            env={
-                **os.environ,
-                "DATABASE": tmp + "/test.db",
-                "ORIGIN": url,
-                "AI_KEY": "",
-                "SMTP_HOST": "",
-            },
-        )
-        try:
-            for i in range(80):
-                if proc.poll() != None:
-                    raise RuntimeError("server stopped")
-                try:
-                    urllib.request.urlopen(url).close()
-                    break
-                except OSError:
-                    time.sleep(0.1)
-            yield url
-        finally:
-            proc.terminate()
-            proc.wait()
+from local_server import serve
 
 
 def click(p, label):
