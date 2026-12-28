@@ -502,6 +502,14 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                     ),
                 ).lastrowid
                 q("INSERT INTO prices VALUES(?,?,?)", (i, price, now()))
+                if d.get("club"):
+                    club=amount(d["club"])
+                    allow(kind in ("Post","Opportunity") and q(
+                        "SELECT 1 FROM clubs WHERE id=? AND owner=? AND approved IS NOT NULL",(club,u)).fetchone())
+                    q("INSERT INTO club_posts VALUES(?,?)",(i,club))
+                    for member in q("SELECT u FROM club_members WHERE club=? AND accepted",(club,)).fetchall():
+                        if not blocked(q,u,member["u"]):
+                            alert(member["u"],"Club news · "+name)
                 if any(d.get(key) for key in ("auction_minutes", "increment", "reserve")):
                     auctions.create(q, i, d, price, now(), amount, valid)
                 result["id"] = i

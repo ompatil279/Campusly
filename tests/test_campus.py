@@ -323,6 +323,35 @@ class Exchange(unittest.TestCase):
                 self.assertEqual(self.state(a)["deals"][0]["stars"], 4)
                 self.assertEqual(self.state(a)["deals"][0]["stage"], "Completed")
 
+    def test_club(self):
+        i=self.a.post("/clubs/request",json=dict(name="Robotics",about="Build",committee="Team")).json()["id"]
+        def change(client,op,status=200,**kw):
+            r=client.post("/clubs/"+op,json=dict(id=i,**kw))
+            self.assertEqual(r.status_code,status,r.text)
+        def read(client):
+            return client.get("/clubs").json()
+        self.assertFalse(read(self.b))
+        change(self.a,"approve",403)
+        change(self.b,"apply",403,role="Volunteer")
+        change(self.m,"approve")
+        change(self.b,"apply",role="Volunteer")
+        change(self.c,"accept",403,member=1)
+        change(self.a,"document",403,link="javascript:void(0)")
+        change(self.a,"document",link="https://example.test/guide")
+        self.assertFalse(read(self.b)[0]["document"])
+        change(self.a,"accept",member=1)
+        self.assertTrue(read(self.b)[0]["document"])
+        self.assertNotIn("members",read(self.c)[0])
+        self.change(self.c,"post",403,kind="Post",title="Fake",category="Club",description="Test",
+                    expires="2099-05-05",club=i)
+        post=self.post(self.a,"Post",0,club=i)
+        self.assertEqual(read(self.c)[0]["posts"],[post])
+        change(self.a,"remove",member=1)
+        self.assertFalse(read(self.b)[0]["document"])
+        change(self.m,"revoke")
+        self.assertFalse(read(self.b))
+        change(self.a,"document",403,link="")
+
     def test_radar(self):
         i = self.post(self.a,"Post",0,poll="Morning\nEvening")
         for choice in (0,1):

@@ -441,6 +441,7 @@ function discover(n) {
     "</div>" +
     row(
       n === "Community" ? btn("radar","Campus Radar","radar","active") : "",
+      n === "Community" ? btn("clubs","Clubs","users") : "",
       n === "Market" ? btn("advanced", "Product filters", "sliders-horizontal", "active") : "",
       btn("clearItems", "Clear", "rotate-ccw"),
       searchText

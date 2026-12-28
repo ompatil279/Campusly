@@ -1346,6 +1346,8 @@ async def webhook(req: Request):
 
 
 import market
+import clubs
+clubs.install(app,db,user,field,check,number,blocked,notify,signal,throttle)
 teams.install(app,db,user,field,check,number,blocked,notify,signal,throttle,group,clients)
 passport.install(app,db,user,blocked,check,origin)
 campus_state=market.install(app,db,user,now,signal,notify,blocked,throttle,origin)

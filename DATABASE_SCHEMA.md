@@ -122,3 +122,5 @@ party. Removing a role holder releases their seat. Matching uses visible
 profile words and stated preferences. Availability overlap is a text hint.
 
 Poll choices and event dates live in listing details. poll_votes stores one mutable choice per member and post. registrations records attendance. Only the organizer may view the roster or mark attendance.
+
+Clubs require approval by a different moderator. club_members keeps private applications and acceptance, club_posts links listings. Revocation hides the directory entry and stops new club publishing. Existing posts remain subject to listing moderation. External document permissions must be managed separately.

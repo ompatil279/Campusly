@@ -428,6 +428,13 @@ with serve() as url, sync_playwright() as pw:
         buyer.goto(url+"/#listing-5")
         click(buyer,"Python · 0")
         buyer.get_by_role("button",name="Python · 1").wait_for()
+        click(seller,"Close dialog")
+        click(seller,"Community")
+        click(seller,"Clubs")
+        click(seller,"Request a club profile")
+        fill(seller,name="Robotics",about="Build robots",committee="Lead")
+        click(seller,"Request review")
+        seller.get_by_text("Awaiting review",exact=True).wait_for()
         assert not errors, errors
         print("Exchange browser flow passed")
     except Exception:
