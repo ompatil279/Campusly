@@ -42,8 +42,8 @@
     <a class="skip" href="#main">Skip to content</a>
     <div id="app"><div class="skeleton" role="status">Opening Campusly…</div></div>
     <dialog id="viewer" aria-label="Listing photo">
-      <button data-act="unzoom">Close preview</button
-      ><img id="large" alt="Listing photo" />
+      <div class="row"><button data-act="unzoom">Close preview</button><button id="magnify" data-act="magnify" aria-pressed="false">Zoom 2×</button></div
+      ><div class="photo-frame"><img id="large" alt="Listing photo" /></div>
       <div class="controls">
         <button data-act="cycle:-1">Previous</button>
         <span id="position" role="status"></span>

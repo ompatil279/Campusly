@@ -60,3 +60,6 @@ project after the creator approved both proposals. One workspace was created.
 A Chromium client closed its WebSocket while holding a draft. Its peer sent a
 message before reconnect. Both the draft and missed message appeared after
 reconnection. Comparison and preview passed from 320 to 1440 pixels.
+
+## Motion diagnostic
+Chromium at 1440 × 900 on an empty signed-in Market page, with 3 warm-up frames and 30 timed synchronous renders including layout. Median 6.8 ms before the changes and 6.2 ms after (tests/motion_browser.py). These single runs exclude network and asynchronous paint and cannot establish a speed improvement.

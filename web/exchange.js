@@ -551,6 +551,8 @@ actions.quickLook = (id) => {
 };
 let galleryImages = [], currentPhoto = 0;
 function displayPhoto() {
+  $("#viewer").classList.remove("magnified");
+  $("#magnify").setAttribute("aria-pressed","false");
   $("#large").src = "/picture/" + galleryImages[currentPhoto];
   $("#position").textContent = (currentPhoto + 1) + " / " + galleryImages.length;
   $("#viewer .controls").hidden = galleryImages.length < 2;
@@ -565,6 +567,12 @@ actions.cycle = (by) => {
   currentPhoto = (currentPhoto + Number(by) + galleryImages.length) % galleryImages.length;
   displayPhoto();
 };
+actions.magnify=()=>{
+  const zoom=$("#viewer").classList.toggle("magnified");
+  $("#magnify").setAttribute("aria-pressed",String(zoom));
+  const frame=$("#viewer .photo-frame");
+  frame.scrollTo((frame.scrollWidth-frame.clientWidth)/2,(frame.scrollHeight-frame.clientHeight)/2);
+};
 actions.unzoom = () => $("#viewer").close();
 $("#viewer").addEventListener("keydown", e => {
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
@@ -577,6 +585,7 @@ $("#large").addEventListener("touchstart", e => {
   touchStart = e.touches.length === 1 ? e.touches[0] : null;
 }, {passive: true});
 $("#large").addEventListener("touchend", e => {
+  if($("#viewer").classList.contains("magnified")) return;
   if (!touchStart || !e.changedTouches.length) return;
   const dx = e.changedTouches[0].clientX - touchStart.clientX;
   const dy = e.changedTouches[0].clientY - touchStart.clientY;

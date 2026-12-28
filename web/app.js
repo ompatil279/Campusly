@@ -374,6 +374,10 @@ async function go(n, id = 0, push = true) {
   reply = 0;
   await sync();
   if (push) recordRoute();
+  if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+    $("#main")?.animate([{opacity:.75, transform:"translateY(4px)"},{opacity:1,transform:"none"}],{duration:150,easing:"ease-out"});
+    $(".rail .active")?.animate([{transform:"translateX(-4px)"},{transform:"none"}],{duration:140});
+  }
   rememberPage();
   scrollTo(0, 0);
 }

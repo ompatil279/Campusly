@@ -190,6 +190,9 @@ with serve() as url, sync_playwright() as pw:
         buyer.get_by_text("Save ₹110 on the listed separate prices").wait_for()
         click(buyer, "Enlarge photo 1")
         buyer.locator('#large').evaluate('img => img.decode()')
+        click(buyer,"Zoom 2×")
+        assert buyer.locator(".photo-frame").evaluate("f=>f.scrollWidth>f.clientWidth")
+        click(buyer,"Zoom 2×")
         assert buyer.locator("#position").inner_text() == "1 / 2"
         click(buyer, "Next")
         assert buyer.locator("#position").inner_text() == "2 / 2"

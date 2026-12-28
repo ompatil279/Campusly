@@ -861,3 +861,26 @@ body:has(#connection:not(:empty)) #sheet[open]::before {
   #sheet progress { max-width: 100%; }
   #talk, #message { padding-bottom: env(safe-area-inset-bottom); }
 }
+
+#viewer[open] { grid-template-rows: auto minmax(0,1fr) auto; }
+.photo-frame { width: 100%; height: 100%; overflow: auto; }
+.photo-frame #large { display: block; width: 100%; }
+.magnified #large { max-width: none; max-height: none; width: 200%; height: 200%; touch-action: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes settle {
+    from { transform: translateY(5px); opacity: .35; }
+  }
+  @keyframes saved {
+    50% { transform: scale(1.23); }
+  }
+  #toast:not(:empty), #feedback:not(:empty), details[open] > :not(summary) {
+    animation: settle 140ms ease-out;
+  }
+  button[data-act^="saveItem:"].active svg { animation: saved 200ms ease-out; }
+  progress { animation: settle 180ms ease-out; }
+  .studio [draggable="true"]:active { opacity: .72; transform: scale(.98); }
+  @media (hover: hover) and (pointer: fine) {
+    .showcase button { transition: transform 150ms ease, box-shadow 150ms ease; }
+    .showcase button:hover { transform: perspective(800px) rotateX(2deg) translateY(-2px); }
+  }
+}
