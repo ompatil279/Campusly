@@ -96,3 +96,34 @@ function chatControls() {
       m.starred ? btn("chat:star:"+m.id,"Remove star") : "") +
       '<p class="copy">' + esc(m.body) + "</p></div>").join("") + "</details>";
 }
+
+function roomAttachments() {
+  const images = R.files.filter(f => /\.(png|jpe?g)$/i.test(f.name));
+  return (images.length ? '<div class="gallery">' +
+    images.map(f => '<button type="button" class="plain" data-act="roomPhoto:' + f.id +
+      '"><img loading="lazy" src="/download/' + f.id + '" alt="Preview ' + esc(f.name) + '"></button>').join("") +
+      "</div>" : "") +
+    R.files.map(f => row(files([f]),
+      /\.txt$/i.test(f.name) ? btn("roomText:" + f.id, "Read " + f.name) :
+      /\.(mp4|webm)$/i.test(f.name) ? '<audio controls preload="none" src="/download/' + f.id +
+        '" aria-label="' + esc(f.name) + '"></audio>' : "")).join("");
+}
+actions.roomPhoto = id => {
+  const all = R.files.filter(f => /\.(png|jpe?g)$/i.test(f.name));
+  const index = all.findIndex(f => f.id === +id);
+  if (index < 0) return;
+  modal(all[index].name, '<img class="room-preview" src="/download/' + all[index].id +
+    '" alt="Shared image">' + row(
+      all.length > 1 ? btn("roomPhoto:" + all[(index+all.length-1)%all.length].id,"Previous photo") : "",
+      tag((index+1) + " / " + all.length),
+      all.length > 1 ? btn("roomPhoto:" + all[(index+1)%all.length].id,"Next photo") : ""));
+};
+actions.roomText = async id => {
+  const file = R.files.find(f => f.id === +id && /\.txt$/i.test(f.name));
+  if (!file) return;
+  const response = await fetch("/download/" + file.id);
+  if (!response.ok) throw Error("Attachment unavailable");
+  const content = await response.text();
+  modal(file.name, '<div class="copy">' + esc(content.slice(0,8000)) + "</div>" +
+    (content.length > 8000 ? "<small>Showing the first 8,000 characters.</small>" : "") + files([file]));
+};

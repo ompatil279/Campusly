@@ -1197,7 +1197,7 @@ function chat() {
     "</div></form><details><summary>Files & voice · " +
     R.files.length +
     "</summary>" +
-    files(R.files) +
+    roomAttachments() +
     uploader("room", rid) +
     (navigator.mediaDevices && window.MediaRecorder
       ? btn("voice", "Record voice note", "mic")

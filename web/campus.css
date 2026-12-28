@@ -812,3 +812,5 @@ html {
   .chat .bubble:last-child { animation: message-arrival .16s ease-out; }
   @keyframes message-arrival { from { opacity: .45; transform: translateY(4px); } }
 }
+.room-preview { width: 100%; max-height: 68dvh; object-fit: contain; }
+.deal-chat audio { max-width: 100%; }

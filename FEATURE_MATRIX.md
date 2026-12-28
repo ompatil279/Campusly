@@ -11,7 +11,7 @@
 | 06 | Rental And Booking Engine | Hourly and daily windows, condition evidence, reminders, disputes, package bookings and demo checkout | Physical device testing and retention policy |
 | 07 | Live Deal Room | Versioned approvals, deadlines, notes, comparison and preview | Real network handover |
 | 08 | Campusly Studio | Board, milestones, shared notes, calendar, meetings, file revisions and delivery | Single prerequisite per task and physical testing |
-| 09 | Premium Messaging Experience | Live messages | Receipts and organization |
+| 09 | Premium Messaging Experience | Project receipts, folders, requests, stars, retry and previews | Marketplace and team chat parity, physical device audio |
 | 10 | Campusly Passport | Public member profiles | Visibility and export |
 | 11 | Smart Team Builder | Team posts and chat | Role applications |
 | 12 | Campusly Ai Copilot | Optional suggestions | Consent and contextual tools |

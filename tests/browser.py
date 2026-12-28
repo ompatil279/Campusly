@@ -217,6 +217,22 @@ with serve() as url, sync_playwright() as pw:
         c.get_by_text("File history · 2").click()
         for n in (1,2):
             c.get_by_text(f"Download v{n}",exact=True).wait_for()
+        c.locator("summary").filter(has_text="Files & voice").click()
+        c.get_by_role("button",name="Read plan.txt").last.click()
+        c.locator("#sheet").get_by_text("second",exact=True).wait_for()
+        click(c,"Close dialog")
+        for name in ("map.png","route.png"):
+            a.locator("summary").filter(has_text="Files & voice").click()
+            a.locator("#upload input").set_input_files(dict(name=name,mimeType="image/png",
+                buffer=Path("docs/v2/create.png").read_bytes()))
+            click(a,"Upload")
+            a.get_by_text("File history · " + ("3" if name == "map.png" else "4")).wait_for()
+        a.locator("summary").filter(has_text="Files & voice").click()
+        a.get_by_alt_text("Preview map.png").click()
+        a.locator(".room-preview").evaluate("image=>image.decode()")
+        click(a,"Next photo")
+        assert a.locator("#sheet-title").inner_text()=="route.png"
+        click(a,"Close dialog")
         shot(a, "workspace")
         click(a, "Team chat & members")
         click(c, "Team chat & members")
