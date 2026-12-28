@@ -52,6 +52,17 @@ with serve(8345) as url, sync_playwright() as pw:
     dialog.get_by_text("Offers received",exact=True).wait_for()
     assert dialog.locator("circle").count()==1
     assert dialog.locator(".offer-calendar span").count()==28
+    for width in (320,360,390,430,768,1024,1440,1920):
+        for page in (requester,seller):
+            page.set_viewport_size({"width":width,"height":740})
+            assert page.evaluate("document.body.scrollWidth<=innerWidth && sheet.scrollWidth<=sheet.clientWidth"),width
+    requester.set_viewport_size({"width":360,"height":410})
+    requester.locator("#bid textarea").fill("Keep this note")
+    requester.context.set_offline(True)
+    requester.locator("#connection").wait_for()
+    requester.context.set_offline(False)
+    requester.locator("#connection").wait_for(state="hidden")
+    assert requester.locator("#bid textarea").input_value()=="Keep this note"
     dialog.locator("[name=from]").fill("2099-01-01")
     dialog.get_by_text("Apply dates").click()
     dialog.get_by_text("No offers in this period.").wait_for()

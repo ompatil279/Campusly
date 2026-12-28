@@ -151,3 +151,44 @@ sheet.addEventListener("touchend", (e) => {
   if (clientY - start.y > 75 && Math.abs(clientX - start.x) < 45) sheet.close();
 });
 sheet.addEventListener("touchcancel", () => { swipe = null; });
+
+// Preserve unsent form values when network connectivity changes.
+function networkNotice(){
+  const notice=$("#connection");
+  if(!navigator.onLine){
+    notice.textContent="Offline · Changes can’t be sent";
+    return;
+  }
+  notice.textContent="";
+  if(S && !busy && !sheet.open) sync(true).catch(e=>toast(e.message));
+}
+window.addEventListener("offline",networkNotice);
+window.addEventListener("online",networkNotice);
+if(!navigator.onLine) networkNotice();
+function fitKeyboard(){
+  const v=window.visualViewport;
+  if(!v || v.scale!==1) return;
+  sheet.style.setProperty("--visible-height",Math.floor(v.height)+"px");
+  sheet.style.setProperty("--visible-top",Math.floor(v.offsetTop)+"px");
+}
+window.visualViewport?.addEventListener("resize",fitKeyboard);
+window.visualViewport?.addEventListener("scroll",fitKeyboard);
+fitKeyboard();
+
+// Standalone browsers without a native pull gesture can refresh read-only lists.
+let pullStart;
+root.addEventListener("touchstart",e=>{
+  pullStart=undefined;
+  if(!S || scrollY || e.touches.length!==1 || !matchMedia("(display-mode: standalone)").matches ||
+    !["Market","Community","Orders"].includes(page) ||
+    e.target.closest("button,a,form,select,textarea,input,dialog")) return;
+  pullStart=e.touches[0];
+},{passive:true});
+root.addEventListener("touchcancel",()=>{pullStart=undefined;});
+root.addEventListener("touchend",e=>{
+  const start=pullStart,end=e.changedTouches[0];
+  pullStart=undefined;
+  if(start && end && !scrollY && !busy && !sheet.open &&
+     end.clientY-start.clientY>100 && Math.abs(end.clientX-start.clientX)<35)
+    run(async()=>{await sync();toast("Updated");});
+});

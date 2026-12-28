@@ -829,3 +829,35 @@ html {
 .offer-calendar [data-level="1"] { background: #cce2ff; color: #143565; }
 .offer-calendar [data-level="2"] { background: #3675ce; color: white; }
 .offer-calendar [data-level="3"] { background: #003a99; color: white; }
+
+#connection:not(:empty),body:has(#connection:not(:empty)) #sheet[open]::before {
+  display: block;
+  text-align: center;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 8px;
+}
+body:has(#connection:not(:empty)) #sheet[open]::before {
+  content: "Offline · Changes can’t be sent";
+}
+@media (max-width: 600px) {
+  #sheet[open]:has(form) {
+    margin: 0;
+    top: var(--visible-top, 0);
+    bottom: auto;
+    height: var(--visible-height, 100dvh);
+    max-height: 100dvh;
+    border-radius: 0;
+    padding-top: max(14px, env(safe-area-inset-top));
+    overscroll-behavior: contain;
+    scroll-padding-block: 72px;
+  }
+  #sheet :is(input, select, textarea) { font-size: 16px; }
+  #sheet > .stack > .row:first-child {
+    flex-wrap: nowrap;
+  }
+  #sheet-title { min-width: 0; overflow-wrap: anywhere; }
+  #sheet [data-act="dismiss"] { flex-shrink: 0; }
+  #sheet progress { max-width: 100%; }
+  #talk, #message { padding-bottom: env(safe-area-inset-bottom); }
+}
