@@ -124,3 +124,5 @@ profile words and stated preferences. Availability overlap is a text hint.
 Poll choices and event dates live in listing details. poll_votes stores one mutable choice per member and post. registrations records attendance. Only the organizer may view the roster or mark attendance.
 
 Clubs require approval by a different moderator. club_members keeps private applications and acceptance, club_posts links listings. Revocation hides the directory entry and stops new club publishing. Existing posts remain subject to listing moderation. External document permissions must be managed separately.
+
+Group orders use interests for quantities, group_choices for private customization, group_batches for immutable final unit prices and totals. The original target is capacity and the default minimum.

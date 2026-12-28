@@ -166,7 +166,7 @@ actions.newItem = (k) => {
         : "") +
       (k === "Group buy"
         ? needed("target", "Quantity target", "number") +
-          input("terms", "Pricing tiers")
+          input("minimum","Minimum units","","number")+input("tiers","Discounts · quantity:price per line","","area")
         : "") +
       input("location", "Public meeting spot") +
       input("skills", "Skills or keywords") +
@@ -649,7 +649,7 @@ actions.item = async (id) => {
   id = +id;
   const x = listingById(id);
   if (!x) throw Error("Listing unavailable");
-  const { link, bundle, packages, poll, event_date, ...m } = meta(x),
+  const { link, bundle, packages, poll, event_date, tiers, ...m } = meta(x),
     own = owned(x),
     live = available(x),
     d = await api("campus/" + id),
@@ -716,9 +716,7 @@ actions.item = async (id) => {
           x.joined +
           '"></progress>' +
           tag(x.joined + " of " + m.target + " units") +
-          d.members
-            .map((v) => "<p>" + esc(person(v.u).name) + " · " + v.qty + "</p>")
-            .join("")
+          groupPanel(x,d.group_order,own,live)
         : "") +
       row(
         btn("saveItem:" + id, x.saved ? "Unsave" : "Save", "heart"),
@@ -745,10 +743,10 @@ actions.item = async (id) => {
         ? watchForm(id, d.watch) : "") +
       (own
         ? row(
-            live && x.price && !x.flash_end && !d.auction ? op("price", "Change price") : "",
+            k !== "Group buy" && live && x.price && !x.flash_end && !d.auction ? op("price", "Change price") : "",
             live && k === "Sale" && !x.flash_end && !d.auction ? btn("discount:" + id, "Timed discount", "clock") : "",
             x.state === "Open" && (!d.auction || (d.auction.status === "Live" && !d.auction.history.length)) ? op("close", "Close listing") : "",
-            !d.auction && !live && ["Sold", "Closed", "Open"].includes(x.state)
+            k !== "Group buy" && !d.auction && !live && ["Sold", "Closed", "Open"].includes(x.state)
               ? op("relist", "Relist")
               : "",
           ) +
@@ -783,7 +781,7 @@ actions.item = async (id) => {
       (live
         ? row(
             op("like", (mine("like") ? "Unlike" : "Like") + " · " + x.likes),
-            ["Team", "Group buy"].includes(k)
+            k === "Team"
               ? op("join", mine("join") ? "Leave" : "Join")
               : "",
             k === "Opportunity"

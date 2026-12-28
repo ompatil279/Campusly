@@ -8,7 +8,7 @@ from fastapi import Request, UploadFile, HTTPException
 from fastapi.responses import Response
 from PIL import Image, ImageOps
 import qrcode
-import discovery
+import discovery, group_orders
 
 TRADE = {
     "Sale",
@@ -126,7 +126,7 @@ def details(d, kind):
             "Use an HTTPS link",
         )
     if kind == "Group buy":
-        amount(meta["target"], 2)
+        group_orders.configure(meta,d,amount,valid,text)
     for k in ("original", "standard", "premium"):
         if meta[k]:
             amount(meta[k])
@@ -222,6 +222,7 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
             auctions.settle(q, now(), blocked, notify)
             a = listing(q, u, i, me["admin"])
             return dict(
+                group_order=group_orders.summary(q,a,u),
                 votes=q("SELECT choice,count(*) n,max(u=?) mine FROM poll_votes WHERE l=? GROUP BY choice",(u,i)).fetchall(),
                 registrations=q("SELECT u,attended FROM registrations WHERE l=? AND (? OR u=?)",
                                 (i,a["owner"]==u,u)).fetchall(),
@@ -564,6 +565,15 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                     a["state"] == "Open" and a["expires"] >= date.today().isoformat()
                 )
                 subject = a["title"]
+                if kind=="Group buy":
+                    allow(action not in ("price","relist"))
+                    if action=="join":
+                        allow(not mine)
+                        existing=q("SELECT 1 FROM interests WHERE l=? AND u=? AND kind='join'",(i,u)).fetchone()
+                        if d.get("intent"):
+                            valid(d["intent"]==("withdraw" if existing else "confirm"),"Refresh your order",409)
+                        if existing:
+                            q("DELETE FROM group_choices WHERE l=? AND u=?",(i,u))
                 auction = auctions.info(q, i, u)
                 if auction:
                     allow(action not in ("offer", "price", "flash", "relist", "watch"))
@@ -618,6 +628,9 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                         "DELETE FROM favorites WHERE l=? AND u=?", (i, u)
                     ).rowcount:
                         q("INSERT INTO favorites VALUES(?,?)", (i, u))
+                elif action=="finalize_group":
+                    allow(mine and kind=="Group buy" and a["state"]=="Open")
+                    group_orders.finalize(q,a,u,d,valid,amount,alert)
                 elif action in ("join", "like", "applied"):
                     valid(active, "Listing unavailable")
                     if not q(
@@ -630,6 +643,8 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                             else 1
                         )
                         if kind == "Group buy" and action == "join":
+                            q("INSERT INTO group_choices VALUES(?,?,?,?,?)",
+                              (i,u,text(d,"size",30,True),text(d,"colour",30,True),text(d,"custom",60,True)))
                             taken = q(
                                 "SELECT coalesce(sum(qty),0) n FROM interests WHERE l=? AND kind='join'",
                                 (i,),

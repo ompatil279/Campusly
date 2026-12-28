@@ -323,6 +323,23 @@ class Exchange(unittest.TestCase):
                 self.assertEqual(self.state(a)["deals"][0]["stars"], 4)
                 self.assertEqual(self.state(a)["deals"][0]["stage"], "Completed")
 
+    def test_group_orders(self):
+        i=self.post(self.a,"Group buy",target="8",minimum=3,tiers="3:400\n6:300")
+        self.change(self.b,"join",id=i,qty=2,custom="=test",size="L",colour="Blue",intent="confirm")
+        self.change(self.b,"join",409,id=i,qty=2,intent="confirm")
+        self.change(self.a,"finalize_group",409,id=i,units=2)
+        self.change(self.c,"join",id=i,qty=4)
+        def read(client):
+            return client.get(f"/campus/{i}").json()["group_order"]
+        self.assertEqual(len(read(self.c)["orders"]),1)
+        self.assertEqual(read(self.a)["orders"][0]["size"],"L")
+        self.assertEqual(read(self.b)["price"],300)
+        self.change(self.b,"finalize_group",403,id=i,units=6)
+        self.change(self.a,"finalize_group",409,id=i,units=4)
+        self.change(self.a,"finalize_group",id=i,units=6)
+        self.change(self.b,"join",422,id=i)
+        self.assertTrue(read(self.b)["final"])
+
     def test_club(self):
         i=self.a.post("/clubs/request",json=dict(name="Robotics",about="Build",committee="Team")).json()["id"]
         def change(client,op,status=200,**kw):
