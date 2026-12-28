@@ -14,9 +14,7 @@ class Flow(unittest.TestCase):
 
         self.s = server
         server.limits.clear()
-        with server.db() as q:
-            with open("001.sql") as f:
-                q("SELECT 1").connection.executescript(f.read())
+        server.migrate()
         self.a, self.b, self.c = [
             TestClient(server.app, headers={"X-Pact": "1"}) for _ in range(3)
         ]

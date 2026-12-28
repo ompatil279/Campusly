@@ -1,6 +1,7 @@
 import os, sqlite3, time, secrets, hashlib, json, re, asyncio, io, smtplib, ssl
 from collections import defaultdict, deque
-from contextlib import contextmanager, asynccontextmanager, suppress
+from contextlib import asynccontextmanager, suppress
+from database import db, migrate
 import activity, auctions, rentals, logging, studio, channels, passport, teams
 from datetime import date
 from email.message import EmailMessage
@@ -95,23 +96,7 @@ def number(v, maximum=100000000):
     return int(v)
 
 
-@contextmanager
-def db():
-    c = sqlite3.connect(os.getenv("DATABASE", "pact.db"), timeout=10)
-    c.row_factory = lambda cursor, row: dict(
-        zip([i[0] for i in cursor.description], row)
-    )
-    c.execute("PRAGMA foreign_keys=ON")
-    try:
-        with c:
-            c.execute("BEGIN IMMEDIATE")
-            yield c.execute
-    finally:
-        c.close()
-
-
-with db() as q:
-    q("SELECT 1").connection.executescript(Path("001.sql").read_text())
+migrate()
 
 
 def user(q, req):

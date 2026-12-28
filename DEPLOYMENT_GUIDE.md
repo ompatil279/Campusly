@@ -11,7 +11,7 @@ This release has been exercised locally. No hosted environment or live provider 
 ## Upgrade and recovery
 
 - Stop writes. Back up the existing SQLite file with `python manage.py backup NEW_PATH` using the application's DATABASE setting. Verify the copy with `python manage.py check` pointing DATABASE at the copy. Preserve existing uploads and protect the backup like the live database.
-- Rehearse startup on a copy first. Startup applies 001.sql, including exchange tables. Check existing project rooms, attachments and new listings. Restart with the original storage only after rehearsal succeeds.
+- Rehearse startup on a copy first. Startup applies pending versions from database.py in one transaction. Check existing project rooms, attachments and new listings. Restart with the original storage only after rehearsal succeeds.
 - If checks fail, stop the service. Preserve failed state, restore the previous code and verified pre-upgrade database together, then repeat the smoke checks. Reconcile any intervening writes before reopening.
 
 ## Before public access
@@ -44,3 +44,9 @@ supports chat completions and image input for the optional photo feature.
 Only confirmed text or a re-encoded photo is sent. The provider receives no
 tools. Confirm provider retention terms before enabling external processing.
 Tests use a mocked provider. No live account has been tested.
+
+### Version 2 upgrade and rollback
+1. Stop the writer and record the previous application revision. Set DATABASE to the original file and run `python manage.py check` then `python manage.py backup before-v2.db`. Protect this file and keep a separate copy.
+2. Set DATABASE to that backup and run `python manage.py restore rehearsal.db`. The destination must be new. Set DATABASE to the rehearsal copy and start one worker. Expect schema version 2 and a schema_upgrade log on the first upgrade. Restart and verify sessions and listings. Use the campus timezone for pickup times and saved-search digests.
+3. After a successful rehearsal, repeat startup with the original stopped database. Keep the backup until the change is accepted. Never lower user_version manually.
+4. For rollback stop writes, preserve the upgraded file, point DATABASE to the untouched backup and run `python manage.py restore rollback.db`. Set DATABASE to rollback.db, run `python manage.py check` and start the previous revision. Confirm login and saved records before traffic resumes. Reconcile newer writes separately.

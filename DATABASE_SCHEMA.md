@@ -130,3 +130,6 @@ Group orders use interests for quantities, group_choices for private customizati
 pickups retains the current version of a reserved order meeting in server local time. Only the buyer receives a ten-minute code. Rescheduling invalidates it and owner confirmation consumes it. Failed meetings can be reported before handoff.
 
 alert_settings controls in-app saved-search frequency and campus quiet hours. search_hits deduplicates by user and listing. The 15-second sweep rechecks queued matches before grouping them into events. Other notification topics are inferred from event text.
+
+## Schema versions
+An unversioned development or main database starts at SQLite user_version 0. Version 1 applies the additive 001.sql baseline. Version 2 adds read indexes for listing viewers, offers, author versions, room audit and recent events. Keep versioned scripts immutable. Append future scripts to database.MIGRATIONS and include them in the container build. Startup rejects newer versions and rolls back failed migrations.

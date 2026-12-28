@@ -16,9 +16,7 @@ class Exchange(unittest.TestCase):
 
         self.s = server
         server.limits.clear()
-        with server.db() as q:
-            with open("001.sql") as f:
-                q("SELECT 1").connection.executescript(f.read())
+        server.migrate()
         self.people = []
         for i, role in enumerate(
             ["Buyer", "Seller", "Provider", "Collaborator", "Moderator"], 1
