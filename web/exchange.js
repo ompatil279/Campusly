@@ -972,6 +972,7 @@ const profileFields = [
   "headline",
   "college",
   "department",
+  "year",
   "graduation",
   "bio",
   "skills",
@@ -1019,6 +1020,7 @@ views.Profile = () => {
     '" value="' +
     count +
     '"></progress>' +
+    btn("passport:" + S.me.id,"View Passport","user","primary") +
     btn("print", "Print or save PDF", "printer") +
     "</div>" +
     btn(campus().store ? "store:" + S.me.id : "editStore", campus().store ? "My store" : "Create store", "store", "active") +
@@ -1050,10 +1052,10 @@ views.Payments = () =>
   ) +
   btn("go:Orders", "View orders", "package");
 function openLink() {
-  const m = location.hash.match(/^#(listing|store)-(\d+)$/);
+  const m = location.hash.match(/^#(listing|store|passport)-(\d+)$/);
   if (m && S) {
     history.replaceState(null, "", location.pathname);
-    actions[m[1] === "store" ? "store" : "item"](+m[2]).catch((e) => toast(e.message));
+    actions[m[1] === "listing" ? "item" : m[1]](+m[2]).catch((e) => toast(e.message));
   }
 }
 window.addEventListener("hashchange", openLink);

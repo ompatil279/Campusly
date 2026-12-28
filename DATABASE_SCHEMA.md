@@ -101,3 +101,14 @@ Muting suppresses new message alerts while preserving unread counts.
 channel_keys deduplicates sends by sender, conversation type and ID.
 channel_reads tracks the highest read message ID for that member in that
 conversation. Membership is checked before pagination and read updates.
+
+### Passport
+passports stores hidden sections, preferred first section and aggregate visit
+count. Activity records are opt-in. Completed credits use original public
+project titles and creator or contributor roles. First Sale requires a completed
+sale as seller. First Collaboration requires a completed public project.
+Successful Rental requires a completed rental. Trusted Contributor requires
+five rated completed seller orders averaging at least 4.5. Hidden listings
+are excluded. Badges reflect platform records only. The account verification
+flag does not attest to college affiliation. Member links and QR codes require
+sign-in. Export covers the owner's profile, settings and portfolio records.

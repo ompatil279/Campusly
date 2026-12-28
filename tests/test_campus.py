@@ -62,6 +62,15 @@ class Exchange(unittest.TestCase):
     def state(self, c):
         return c.get("/state").json()["campus"]
 
+    def test_private_college_filter(self):
+        i = self.post(self.a,"Sale")
+        self.a.post("/do/profile",json=dict(name="Seller",profile=dict(college="Campus A")))
+        filters = dict(college="Campus A")
+        self.assertEqual(self.change(self.b,"search",filters=filters)["ids"],[i])
+        self.a.post("/passport/settings",json=dict(layout="Skills",hidden=["Education"]))
+        self.assertFalse(self.change(self.b,"search",filters=filters)["ids"])
+        self.assertEqual(self.change(self.a,"search",filters=filters)["ids"],[i])
+
     def test_storefront(self):
         data = dict(name="Books", description="Second hand", availability="Monday", policies="Pickup")
         self.change(self.a, "store", owner=1, **data)

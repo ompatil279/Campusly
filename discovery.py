@@ -42,12 +42,14 @@ def search(q, user_id, data):
         AND l.id<? AND l.price BETWEEN ? AND ?
         AND (?='' OR l.kind=?) AND (?='' OR l.category=?)
         AND (?='' OR json_extract(l.details,'$.condition')=?)
-        AND (?='' OR trim(json_extract(u.profile,'$.college'))=?)
+        AND (?='' OR (trim(json_extract(u.profile,'$.college'))=?
+             AND (l.owner=? OR NOT EXISTS (SELECT 1 FROM passports p, json_each(p.hidden) h
+                    WHERE p.u=l.owner AND h.value='Education'))))
         AND (?='' OR instr(lower(json_extract(l.details,'$.location')),lower(?))>0)
         AND instr(lower(l.title || ' ' || l.description),lower(?))>0
         ORDER BY l.id DESC LIMIT 13""",
         (date.today().isoformat(), user_id, user_id, before, f.minimum, f.maximum,
          f.kind, f.kind, f.category, f.category, f.condition, f.condition,
-         f.college, f.college, f.pickup, f.pickup, f.query),
+         f.college, f.college, user_id, f.pickup, f.pickup, f.query),
     ).fetchall()
     return {"ids": [x["id"] for x in rows[:12]], "next": rows[11]["id"] if len(rows) > 12 else None}

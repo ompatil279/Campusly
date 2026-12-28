@@ -217,6 +217,25 @@ class Flow(unittest.TestCase):
         self.post(b,"delete",r=r,id=m)
         self.assertFalse(a.get(f"/room/{r}").json()["highlights"])
 
+    def test_passport_visibility(self):
+        a,b = self.a,self.b
+        self.post(a,"profile",name="Test",profile=dict(college="Hidden College",skills="Python",achievements="First Sale"))
+        path = "/passport/1"
+        self.assertNotIn("badges",b.get(path).json())
+        self.assertEqual(a.post("/passport/settings",json=dict(hidden=["Education"],layout="Skills")).status_code,200)
+        self.assertNotIn("Hidden College",b.get("/state").text)
+        self.assertNotIn("Hidden College",b.get(path).text)
+        self.assertFalse(b.get(path).json()["badges"])
+        self.assertNotIn("visits",b.get(path).json())
+        self.assertGreater(a.get(path).json()["visits"],0)
+        self.assertEqual(b.get(path+"?format=export").status_code,403)
+        self.assertIn("Hidden College",a.get(path+"?format=export").text)
+        self.assertTrue(b.get(path+"?format=pdf").content.startswith(b"%PDF"))
+        self.assertEqual(b.get(path+"?format=qr").headers["content-type"],"image/png")
+        self.post(a,"block",id=2)
+        self.assertEqual(b.get(path).status_code,403)
+        self.assertNotIn("Python",b.get("/state").text)
+
     def test_negotiation(self):
         a, b, c = self.a, self.b, self.c
         p = self.post(a, "publish", terms=self.t)["p"]

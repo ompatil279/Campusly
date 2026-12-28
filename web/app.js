@@ -268,7 +268,7 @@ forms.auth = async (d) => {
   rid = 0;
   afterLogin = "Home";
   await sync();
-  if (!/^#(listing|store)-/.test(location.hash)) history.replaceState(null, "", page === "Home" ? location.pathname : pageLink(page));
+  if (!/^#(listing|store|passport)-/.test(location.hash)) history.replaceState(null, "", page === "Home" ? location.pathname : pageLink(page));
   if (selling) actions.newItem("Sale");
   connect();
 };
@@ -518,6 +518,7 @@ actions.member = (id) =>
   modal(
     "Member profile",
     bio(+id) +
+    btn("passport:" + id, "View Passport", "user", "active") +
       row(
         btn(
           "block:" + id,

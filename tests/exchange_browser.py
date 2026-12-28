@@ -98,6 +98,7 @@ with serve() as url, sync_playwright() as pw:
             headline="Engineering student",
             department="Computer Science",
             graduation="2029",
+            year="Second year",
             bio="I design posters",
             interests="Robotics",
             education="BTech",
@@ -118,6 +119,13 @@ with serve() as url, sync_playwright() as pw:
         assert seller.evaluate(
             "profileFields.every(k => !!JSON.parse(S.me.profile)[k])"
         )
+        click(seller,"View Passport")
+        click(seller,"Passport privacy")
+        seller.locator("#visibility [name=Records]").select_option("Members")
+        seller.locator("#visibility [name=layout]").select_option("Skills")
+        click(seller,"Save visibility")
+        seller.get_by_text("0 completed deals",exact=True).wait_for()
+        click(seller,"Close dialog")
         click(seller, "Create store")
         fill(seller, name="Isha Books", availability="Weekdays after 3 pm",
              description="Used books for the next semester", policies="Inspect at pickup")
@@ -264,6 +272,11 @@ with serve() as url, sync_playwright() as pw:
         click(seller, "Refresh order")
         seller.get_by_text("Completed", exact=True).wait_for()
         shot(seller, "handoff")
+        buyer.goto("about:blank")
+        buyer.goto(url + "/#passport-1")
+        buyer.locator("#sheet").get_by_text("First Sale",exact=True).wait_for()
+        assert buyer.locator("#sheet h3").first.inner_text()=="Skills"
+        assert not buyer.get_by_text("Passport privacy",exact=True).count()
         buyer.goto("about:blank")
         buyer.goto(url + "/#store-1")
         buyer.get_by_text("Customer reviews", exact=True).click()
