@@ -159,6 +159,7 @@ actions.newItem = (k) => {
       (k === "Rental" ? input("hourly", "Optional fixed hourly rate · INR", "", "number") : "") +
       (k === "Opportunity"
         ? needed("organizer", "Organizer") +
+          input("event_date", "Event date · optional", "", "date") +
           input("eligibility", "Eligibility") +
           input("terms", "Stipend and terms") +
           input("link", "Registration link", "", "url")
@@ -171,6 +172,7 @@ actions.newItem = (k) => {
       input("skills", "Skills or keywords") +
       input("urgent", "Priority", "", ["Normal", "Urgent"]) +
       "</div>" +
+      (k === "Post" ? input("poll", "Poll · one choice per line, up to six", "", "area") : "") +
       (k === "Service" ? serviceEditor() : "") +
       (k === "Sale" ? '<details><summary>Run an auction</summary>' +
         '<p>Use the selling price as your starting bid. List one item. Leave all three fields blank for a regular sale.</p>' +
@@ -438,6 +440,7 @@ function discover(n) {
     btn("compose", "Create", "plus", "primary") +
     "</div>" +
     row(
+      n === "Community" ? btn("radar","Campus Radar","radar","active") : "",
       n === "Market" ? btn("advanced", "Product filters", "sliders-horizontal", "active") : "",
       btn("clearItems", "Clear", "rotate-ccw"),
       searchText
@@ -645,7 +648,7 @@ actions.item = async (id) => {
   id = +id;
   const x = listingById(id);
   if (!x) throw Error("Listing unavailable");
-  const { link, bundle, packages, ...m } = meta(x),
+  const { link, bundle, packages, poll, event_date, ...m } = meta(x),
     own = owned(x),
     live = available(x),
     d = await api("campus/" + id),
@@ -768,6 +771,7 @@ actions.item = async (id) => {
           )
         : "") +
       (k === "Rental" ? calendarPanel(x, d, own) : "") +
+      radarDetail(x,d,own,live) +
       orders.map(orderLink).join("") +
       (!d.auction && live &&
       !own &&

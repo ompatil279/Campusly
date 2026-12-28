@@ -323,6 +323,23 @@ class Exchange(unittest.TestCase):
                 self.assertEqual(self.state(a)["deals"][0]["stars"], 4)
                 self.assertEqual(self.state(a)["deals"][0]["stage"], "Completed")
 
+    def test_radar(self):
+        i = self.post(self.a,"Post",0,poll="Morning\nEvening")
+        for choice in (0,1):
+            self.change(self.b,"vote",id=i,choice=choice)
+        self.change(self.b,"vote",422,id=i,choice=2)
+        self.assertEqual(self.c.get(f"/campus/{i}").json()["votes"],[dict(choice=1,n=1,mine=0)])
+        today = date.today().isoformat()
+        i = self.change(self.a,"post",kind="Opportunity",title="Workshop",category="Design",
+                        description="Design workshop",event_date=today,expires=today)["id"]
+        self.change(self.b,"register_event",id=i)
+        self.change(self.b,"register_event",409,id=i)
+        self.assertFalse(self.c.get(f"/campus/{i}").json()["registrations"])
+        self.change(self.c,"attend",403,id=i,member=1)
+        self.change(self.a,"attend",id=i,member=1)
+        self.change(self.b,"leave_event",403,id=i)
+        self.assertTrue(self.b.get(f"/campus/{i}").json()["registrations"][0]["attended"])
+
     def test_community(self):
         b, a, c, m = self.b, self.a, self.c, self.m
         self.change(b, "follow", id=2)

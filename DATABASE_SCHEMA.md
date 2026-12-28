@@ -120,3 +120,5 @@ Acceptance checks capacity and membership in one transaction. It grants
 access to group discussions, notes and meetings. It does not add an agreement
 party. Removing a role holder releases their seat. Matching uses visible
 profile words and stated preferences. Availability overlap is a text hint.
+
+Poll choices and event dates live in listing details. poll_votes stores one mutable choice per member and post. registrations records attendance. Only the organizer may view the roster or mark attendance.

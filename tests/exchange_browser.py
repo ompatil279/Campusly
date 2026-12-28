@@ -419,6 +419,15 @@ with serve() as url, sync_playwright() as pw:
         seller.locator("[data-act='inboxView:Marketplace']").click()
         seller.locator("#filterInbox").fill("Camera")
         assert "Engineering mathematics" not in seller.locator("#conversations").inner_text()
+        click(seller,"Create")
+        click(seller,"Community post")
+        fill(seller,title="Workshop vote",description="Pick a subject",expires="2099-12-30",poll="Python\nDesign")
+        click(seller,"Publish listing")
+        seller.locator("#picture").wait_for()
+        buyer.goto("about:blank")
+        buyer.goto(url+"/#listing-5")
+        click(buyer,"Python · 0")
+        buyer.get_by_role("button",name="Python · 1").wait_for()
         assert not errors, errors
         print("Exchange browser flow passed")
     except Exception:

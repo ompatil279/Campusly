@@ -98,6 +98,15 @@ def details(d, kind):
             "terms",
         )
     }
+    if d.get("poll"):
+        choices = [s.strip() for s in text(d,"poll",600).splitlines() if s.strip()]
+        valid(kind=="Post" and 2<=len(choices)<=6 and len(set(choices))==len(choices)
+              and all(len(x)<=90 for x in choices),"Enter two to six different poll options")
+        meta["poll"] = choices
+    if d.get("event_date"):
+        valid(kind=="Opportunity")
+        meta["event_date"] = day(d["event_date"])
+        valid(day(d["expires"])<=meta["event_date"],"Registration must close by the event date")
     if d.get("bundle"):
         valid(kind == "Sale", "Only sales support bundles")
         entries = text(d, "bundle", 1200).splitlines()
@@ -213,6 +222,9 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
             auctions.settle(q, now(), blocked, notify)
             a = listing(q, u, i, me["admin"])
             return dict(
+                votes=q("SELECT choice,count(*) n,max(u=?) mine FROM poll_votes WHERE l=? GROUP BY choice",(u,i)).fetchall(),
+                registrations=q("SELECT u,attended FROM registrations WHERE l=? AND (? OR u=?)",
+                                (i,a["owner"]==u,u)).fetchall(),
                 response_hours=q("""SELECT CASE WHEN count(*)>=3 THEN round(avg(delay)/3600,1) END hours
                     FROM (SELECT min(c.stamp)-d.stamp delay FROM listings l JOIN deals d ON d.l=l.id
                           JOIN deal_chat c ON c.d=d.id AND c.u=l.owner
@@ -565,6 +577,27 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                 elif action == "view":
                     q("INSERT OR REPLACE INTO viewed VALUES(?,?,?)", (u, i, now()))
                     return {}
+                elif action == "vote":
+                    allow(active and kind=="Post" and meta.get("poll"))
+                    choice = amount(d.get("choice"),0)
+                    valid(choice<len(meta["poll"]))
+                    q("INSERT OR REPLACE INTO poll_votes VALUES(?,?,?)",(i,u,choice))
+                elif action in ("register_event","leave_event","attend"):
+                    allow(kind=="Opportunity" and meta.get("event_date"))
+                    if action=="attend":
+                        allow(mine)
+                        valid(meta["event_date"] <= date.today().isoformat(),"Event has not started")
+                        target = amount(d.get("member"))
+                        allow(not blocked(q,u,target) and q("""UPDATE registrations SET attended=1
+                              WHERE l=? AND u=? AND attended=0""",(i,target)).rowcount)
+                        alert(target,"Attendance confirmed · "+subject)
+                    elif action=="register_event":
+                        allow(not mine and active and meta["event_date"]>=date.today().isoformat())
+                        valid(q("INSERT OR IGNORE INTO registrations(l,u) VALUES(?,?)",(i,u)).rowcount,
+                              "Already registered",409)
+                        alert(owner,"New event registration · "+subject)
+                    else:
+                        allow(q("DELETE FROM registrations WHERE l=? AND u=? AND attended=0",(i,u)).rowcount)
                 elif action == "watch":
                     allow(not mine and active and kind in ("Sale", "Rental", "Service"))
                     target = amount(d.get("target"), 0)
