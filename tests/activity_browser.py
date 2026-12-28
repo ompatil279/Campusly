@@ -6,7 +6,9 @@ from local_server import serve
 
 
 with serve(8345) as url, sync_playwright() as pw:
-    browser=pw.chromium.launch(executable_path=os.getenv("CHROME") or shutil.which("chromium"))
+    engine=os.getenv("BROWSER","chromium")
+    browser={"chromium":pw.chromium,"firefox":pw.firefox,"webkit":pw.webkit}[engine].launch(
+        executable_path=(os.getenv("CHROME") or shutil.which("chromium")) if engine=="chromium" else None)
     errors=[]
     def account(name):
         page=browser.new_page(viewport={"width":360,"height":820},has_touch=True)
@@ -52,6 +54,8 @@ with serve(8345) as url, sync_playwright() as pw:
     dialog.get_by_text("Offers received",exact=True).wait_for()
     assert dialog.locator("circle").count()==1
     assert dialog.locator(".offer-calendar span").count()==28
+    seller.set_viewport_size({"width":1200,"height":960})
+    seller.screenshot(path=f"build/insights-{engine}.png",animations="disabled")
     for width in (320,360,390,430,768,1024,1440,1920):
         for page in (requester,seller):
             page.set_viewport_size({"width":width,"height":740})
@@ -68,4 +72,4 @@ with serve(8345) as url, sync_playwright() as pw:
     dialog.get_by_text("No offers in this period.").wait_for()
     assert not errors,errors
     browser.close()
-    print("Activity checks passed")
+    print(engine,"activity checks passed")
