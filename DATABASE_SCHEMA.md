@@ -112,3 +112,11 @@ five rated completed seller orders averaging at least 4.5. Hidden listings
 are excluded. Badges reflect platform records only. The account verification
 flag does not attest to college affiliation. Member links and QR codes require
 sign-in. Export covers the owner's profile, settings and portfolio records.
+
+### Team builder
+openings are public role adverts attached to active Studio workspaces.
+applicants records one state per role and member. The creator sees pitches.
+Acceptance checks capacity and membership in one transaction. It grants
+access to group discussions, notes and meetings. It does not add an agreement
+party. Removing a role holder releases their seat. Matching uses visible
+profile words and stated preferences. Availability overlap is a text hint.

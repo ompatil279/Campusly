@@ -1015,7 +1015,7 @@ views.Workspace = () =>
   title("Your workspaces") +
   roomList(S.rooms.filter((x) => x.v)) +
   title("Team chats") +
-  S.groups.map((g) => btn("go:Team:" + g.r, g.title, "users", "card")).join("");
+  S.groups.map((g) => btn("go:Team:" + g.r, g.title, "users", "card")).join("") + roleBoard(false);
 views.Messages = () => filteredInbox();
 actions.discuss = async (p, type) => {
   const { r } = await act("discuss", { p: +p });
@@ -1694,6 +1694,7 @@ views.Team = () => {
     title(S.groups.find((x) => x.r === rid)?.title) +
     "<p>Team members see the group discussion, shared notes and meetings. Agreements, files, private messages and payments remain between the creator and contributor.</p>" +
     sharedStudio() +
+    roleBoard(true) +
     row(...R.members.map((id) => tag(person(id).name))) +
     (admin
       ? '<form id="addMember"><select name="id" aria-label="Add team member" required><option value="">Select a member</option>' +

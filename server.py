@@ -1,7 +1,7 @@
 import os, sqlite3, time, secrets, hashlib, json, re, asyncio, io, smtplib, ssl
 from collections import defaultdict, deque
 from contextlib import contextmanager, asynccontextmanager, suppress
-import auctions, rentals, logging, studio, channels, passport
+import auctions, rentals, logging, studio, channels, passport, teams
 from datetime import date
 from email.message import EmailMessage
 from pathlib import Path
@@ -426,6 +426,7 @@ def state(req: Request):
             stripe=sandbox.enabled(),
         )
         passport.directory(q,out,u)
+        out["roles"] = teams.openings(q,u)
         out["groups"] = rows(
             "SELECT spaces.r,(SELECT count(*) FROM team_messages t WHERE t.r=spaces.r AND t.u!=? AND t.id>coalesce((SELECT last FROM channel_reads WHERE kind='team' AND channel=spaces.r AND u=?),0)) unread,json_extract(versions.terms,'$.title') title FROM spaces JOIN versions ON versions.id=spaces.v JOIN rooms ON rooms.id=spaces.r JOIN projects ON projects.id=spaces.p WHERE projects.owner=? OR rooms.c=? OR spaces.r IN (SELECT team.r FROM team WHERE team.u=?)",
             u,u,
@@ -1275,6 +1276,7 @@ async def group_action(req: Request, r: int, action: str, d: dict):
                     and (u == target or u == a["owner"])
                 )
                 q("DELETE FROM team WHERE r=? AND u=?", (r, target))
+                q("UPDATE applicants SET status='Left' WHERE u=? AND status='Accepted' AND role IN (SELECT id FROM openings WHERE r=?)",(target,r))
             q(
                 "INSERT INTO audit(u,action,ref,created) VALUES(?,?,?,?)",
                 (u, "team " + action, r, now()),
@@ -1343,6 +1345,7 @@ async def webhook(req: Request):
 
 
 import market
+teams.install(app,db,user,field,check,number,blocked,notify,signal,throttle,group,clients)
 passport.install(app,db,user,blocked,check,origin)
 campus_state=market.install(app,db,user,now,signal,notify,blocked,throttle,origin)
 app.mount("/", StaticFiles(directory="web", html=True))

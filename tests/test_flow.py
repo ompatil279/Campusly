@@ -236,6 +236,30 @@ class Flow(unittest.TestCase):
         self.assertEqual(b.get(path).status_code,403)
         self.assertNotIn("Python",b.get("/state").text)
 
+    def test_role_membership(self):
+        a,b,c = self.a,self.b,self.c
+        p = self.post(a,"publish",terms=self.t)["p"]
+        r = self.post(b,"discuss",p=p)["r"]
+        self.post(b,"offer",r=r,terms=self.t)
+        for x in (a,b):
+            self.post(x,"approve",r=r,v=1)
+        data = dict(r=r,title="Designer",skills="UX",activity="Research",hours="Weekends",seats=1)
+        self.assertEqual(b.post("/roles/create",json=data).status_code,403)
+        role = a.post("/roles/create",json=data).json()["role"]
+        payload = dict(role=role,pitch="My application")
+        self.assertEqual(c.post("/roles/apply",json=payload).status_code,200)
+        self.assertNotIn("My application",b.get("/state").text)
+        self.assertEqual(c.post("/roles/accept",json=payload).status_code,403)
+        self.assertEqual(c.get(f"/team/{r}").status_code,403)
+        self.assertEqual(a.post("/roles/accept",json=dict(role=role,candidate=3)).status_code,200)
+        self.assertEqual(c.get(f"/team/{r}").status_code,200)
+        self.assertEqual(c.get(f"/room/{r}").status_code,403)
+        self.assertEqual(c.get("/state").json()["roles"][0]["filled"],1)
+        a.post(f"/team/{r}/remove",json=dict(id=3))
+        self.assertEqual(c.get("/state").json()["roles"][0]["filled"],0)
+        self.assertEqual(a.post("/roles/invite",json=dict(payload,candidate=3)).status_code,200)
+        self.assertEqual(c.post("/roles/accept",json=payload).status_code,200)
+
     def test_negotiation(self):
         a, b, c = self.a, self.b, self.c
         p = self.post(a, "publish", terms=self.t)["p"]
