@@ -292,6 +292,16 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
             raise HTTPException(422, "Upload a JPEG, PNG or WebP under 12 megapixels")
         return buf
 
+    @app.post("/file/copilot/draft/photo")
+    def draft_photo(req: Request, file: UploadFile):
+        from assistant_api import suggest
+        with db() as q:
+            u = user(q,req)["id"]
+            allow(req.headers.get("X-Photo-Consent") == "yes")
+            throttle("ai"+str(u),5)
+        image = normalize(file).getvalue()
+        return suggest("Draft a short title, suggested category and description. List questions for the seller.",image)
+
     def store_access(q, u, i):
         allow(not blocked(q, u, i) and q(
             "SELECT 1 FROM stores s JOIN users a ON s.owner=a.id WHERE owner=? AND NOT a.suspended",

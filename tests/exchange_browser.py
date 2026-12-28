@@ -144,6 +144,10 @@ with serve() as url, sync_playwright() as pw:
             expires="2099-12-30",
             location="Library entrance",
         )
+        seller.get_by_text("Listing assistant",exact=True).click()
+        click(seller,"Check listing and prices")
+        seller.get_by_text("Suggested category",exact=False).wait_for()
+        assert seller.locator("#publishItem [name=price]").input_value()=="450"
         seller.get_by_text("Sell a bundle", exact=True).click()
         fill(seller, bundle="Textbook | 400\nWorkbook | 150")
         seller.locator("[name=images]").set_input_files(["web/study.webp", "web/study-small.webp"])

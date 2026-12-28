@@ -354,7 +354,7 @@ function render() {
     '<div class="shell">' + sidebar() +
     '<main id="main" tabindex="-1" class="stack content">' +
     breadcrumbs() + views[page]() +
-    (S.ai ? assistant() : "") +
+    assistant() +
     "</main></div>";
   icons();
   openLink();
@@ -1522,7 +1522,9 @@ function assistant() {
   return (
     "<details><summary>Campusly AI · " +
     (S.ai ? "Review before sending" : "Provider offline") +
-    "</summary><p>Paste only information you have permission to share. Your text goes to the configured AI provider. Suggestions never change project terms or payments.</p>" +
+    "</summary>" + btn("localAdvice","Local suggestions") +
+    '<div id="localAdvice" class="copy" aria-live="polite"></div>' +
+    "<p>Paste only information you have permission to share. Your text goes to the configured AI provider. Suggestions never change project terms or payments.</p>" +
     (S.ai
       ? '<form id="assist">' +
         input("goal", "Draft or analyze", "", [
@@ -1536,9 +1538,13 @@ function assistant() {
           "Plan milestones and tasks",
           "Prepare dispute notes",
           "Flag suspicious activity",
+          "Translate to English",
+          "Translate to Hindi",
+          "Translate to Marathi",
+          "Recommend portfolio improvements",
         ]) +
         input("context", "Context", "", "area", true) +
-        '<label><input type="checkbox" required>I have consent to share this text.</label>' +
+        '<label><input type="checkbox" name="consent" required>I have consent to share this text.</label>' +
         submit("Generate suggestion") +
         '<div id="advice" class="copy"></div></form>'
       : "") +
@@ -1548,8 +1554,9 @@ function assistant() {
 forms.assist = async (d) => {
   $("#advice").textContent = "Drafting…";
   try {
+    $("#assist [name=consent]").checked = false;
     $("#advice").textContent = (
-      await api("suggest", { context: d.goal + "\n" + d.context })
+      await api("suggest", { context: d.goal + "\n" + d.context, consent:d.consent==="on" })
     ).text;
   } finally {
     if ($("#advice")?.textContent === "Drafting…")

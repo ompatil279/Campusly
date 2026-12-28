@@ -14,7 +14,7 @@
 | 09 | Premium Messaging Experience | Project receipts, folders, requests, stars, retry and previews | Marketplace and team chat parity, physical device audio |
 | 10 | Campusly Passport | Profiles, visibility, portfolio PDF, QR, JSON, visit count and badges | College attestation and multilingual PDF fonts |
 | 11 | Smart Team Builder | Studio roles, invitations and applications | Availability based on profile text |
-| 12 | Campusly Ai Copilot | Optional suggestions | Consent and contextual tools |
+| 12 | Campusly Ai Copilot | Local price, task and profile hints plus optional provider drafts | Provider quality and vision support |
 | 13 | Campusly Radar And Campus Community | Community feed | Club roles and events |
 | 14 | Smart Campus Commerce | Group counts | Order options and pickups |
 | 15 | Notification And Activity Centre | Event list | Quiet hours and digests |

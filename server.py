@@ -357,6 +357,7 @@ def suggestions(req: Request, d: dict):
     with db() as q:
         u = user(q, req)["id"]
     throttle("ai" + str(u), 5)
+    check(d.get("consent") is True, "Confirm permission to send this text", 403)
     return suggest(field(d, "context", 10000))
 
 
@@ -395,7 +396,7 @@ def state(req: Request):
                 LEFT JOIN listings l ON l.id=v.listing LEFT JOIN projects p ON p.id=v.project
                 WHERE l.owner=? OR p.owner=?""", u, u),
             ai=bool(
-                os.getenv("AI_ENDPOINT")
+                os.getenv("AI_ENDPOINT","").startswith("https://")
                 and os.getenv("AI_KEY")
                 and os.getenv("AI_MODEL")
             ),

@@ -181,6 +181,7 @@ actions.newItem = (k) => {
         '<p>List two to ten items together. Enter one per line, for example Notebook | 120. Set the selling price below their combined value.</p>' +
         input("bundle", "Item name | separate price in INR", "", "area") + "</details>" : "") +
       '<label>Up to five photos · 5 MB each<input type="file" name="images" accept="image/png,image/jpeg,image/webp" multiple></label><small>Visible to members. Keep private details out of listings. Only offer permitted academic help.</small>' +
+      listingHelp() +
       submit("Publish listing") +
       "</form>",
   );

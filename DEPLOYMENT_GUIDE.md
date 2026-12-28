@@ -36,3 +36,11 @@ uses local wall time with fixed hourly billing, intended for campuses without
 daylight saving time. Keep the zone stable. Set TZ=Asia/Kolkata for Pune on
 hosts with the time zone database installed. Check the label in the calendar.
 Complete or cancel scheduled bookings before rolling back to pre-calendar code.
+
+### Copilot
+Local price checks and task hints run in the browser. Remote actions need
+AI_ENDPOINT (HTTPS), AI_MODEL and AI_KEY on the server. Use a provider that
+supports chat completions and image input for the optional photo feature.
+Only confirmed text or a re-encoded photo is sent. The provider receives no
+tools. Confirm provider retention terms before enabling external processing.
+Tests use a mocked provider. No live account has been tested.

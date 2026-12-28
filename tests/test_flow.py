@@ -348,13 +348,29 @@ class Flow(unittest.TestCase):
         self.post(c, "suspend", id=2)
         self.assertEqual(b.get("/state").status_code, 401)
 
+    def test_copilot_consent(self):
+        from PIL import Image
+        import io
+        buf = io.BytesIO()
+        Image.new("RGB",(10,10)).save(buf,"PNG")
+        files = {"file":("sample.png",buf.getvalue())}
+        with patch("assistant_api.suggest",return_value={"text":"Draft"}) as provider:
+            self.assertEqual(self.a.post("/suggest",json=dict(context="Private")).status_code,403)
+            self.assertEqual(self.a.post("/file/copilot/draft/photo",files=files).status_code,403)
+            provider.assert_not_called()
+            self.assertEqual(self.a.post("/suggest",json=dict(context="Allowed",consent=True)).status_code,200)
+            provider.assert_called_once_with("Allowed")
+            self.assertEqual(self.a.post("/file/copilot/draft/photo",headers={"X-Photo-Consent":"yes"},files=files).status_code,200)
+            self.assertTrue(provider.call_args.args[1].startswith(bytes.fromhex("ffd8")))
+            self.assertFalse(self.a.get("/state").json()["campus"]["items"])
+
     def test_unconfigured_providers(self):
         with patch.dict(os.environ, GOOGLE_CLIENT_ID="", AI_KEY="", SMTP_HOST=""):
             self.assertEqual(
                 self.a.get("/google", follow_redirects=False).status_code, 503
             )
             self.assertEqual(
-                self.a.post("/suggest", json={"context": "Plan"}).status_code, 503
+                self.a.post("/suggest", json={"context":"Plan","consent":True}).status_code, 503
             )
             self.assertEqual(
                 self.a.post(
