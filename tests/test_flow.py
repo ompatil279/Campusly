@@ -320,6 +320,9 @@ class Flow(unittest.TestCase):
         self.post(a, "complete", r=r)
         self.post(b, "review", r=r, scores=[5] * 7, body="Good")
         self.post(a, "close", r=r)
+        work=b.get("/insights").json()["work"][0]
+        self.assertTrue(work["finished"]>=work["agreed"])
+        self.assertFalse(c.get("/insights").json()["work"])
         self.assertEqual(b.get("/state").json()["projects"][0]["state"], "Closed")
 
     def test_terms(self):

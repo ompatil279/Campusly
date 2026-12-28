@@ -396,6 +396,11 @@ class Exchange(unittest.TestCase):
         self.change(self.a,"confirm",422,**d,code=code)
         self.change(self.b,"confirm",**d)
         self.assertEqual(self.state(self.a)["deals"][0]["stage"],"Completed")
+        summary=self.a.get("/insights").json()
+        self.assertEqual(summary["products"][0]["interested"],1)
+        self.assertEqual(summary["orders"][0]["price"],300)
+        self.assertFalse(self.b.get("/insights").json()["orders"][0]["selling"])
+        self.assertFalse(self.c.get("/insights").json()["orders"])
 
     def test_group_orders(self):
         i=self.post(self.a,"Group buy",target="8",minimum=3,tiers="3:400\n6:300")

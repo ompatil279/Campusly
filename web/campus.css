@@ -814,3 +814,18 @@ html {
 }
 .room-preview { width: 100%; max-height: 68dvh; object-fit: contain; }
 .deal-chat audio { max-width: 100%; }
+
+.offer-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.offer-calendar span {
+  text-align: center;
+  padding-block: 6px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.offer-calendar [data-level="1"] { background: #cce2ff; color: #143565; }
+.offer-calendar [data-level="2"] { background: #3675ce; color: white; }
+.offer-calendar [data-level="3"] { background: #003a99; color: white; }

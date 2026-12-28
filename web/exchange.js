@@ -882,6 +882,7 @@ function orderLink(o) {
 }
 views.Orders = () =>
   title("Orders & offers") +
+  btn("insights","My insights","chart-column","active") +
   "<p>Handoffs require both participants. Campusly does not move funds.</p>" +
   (campus().deals.map(orderLink).join("") ||
     empty("Offers and bookings will appear here."));

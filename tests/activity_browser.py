@@ -45,6 +45,16 @@ with serve(8345) as url, sync_playwright() as pw:
     requester.get_by_role("button",name="Saved searches · 1 new listing").click()
     requester.locator("#sheet").get_by_role("button",name="Camera case").click()
     requester.locator("#bid").wait_for()
+    post(requester,"campus/offer",id=2,price=290,note="Pickup")
+    seller.goto("about:blank")
+    seller.goto(url+"/#/Orders")
+    seller.get_by_role("button",name="My insights").click()
+    dialog.get_by_text("Offers received",exact=True).wait_for()
+    assert dialog.locator("circle").count()==1
+    assert dialog.locator(".offer-calendar span").count()==28
+    dialog.locator("[name=from]").fill("2099-01-01")
+    dialog.get_by_text("Apply dates").click()
+    dialog.get_by_text("No offers in this period.").wait_for()
     assert not errors,errors
     browser.close()
     print("Activity checks passed")
