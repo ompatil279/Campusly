@@ -394,6 +394,14 @@ with serve() as url, sync_playwright() as pw:
         for width in [320,390,768,1440]:
             buyer.set_viewport_size({"width":width, "height":844})
             assert buyer.evaluate("document.querySelector('#sheet').scrollWidth <= innerWidth")
+        click(seller,"Close dialog")
+        click(seller,"Messages")
+        seller.locator("[data-act='inboxView:Services']").click()
+        seller.locator("#conversations").get_by_text("Design review",exact=False).wait_for()
+        assert "Camera" not in seller.locator("#conversations").inner_text()
+        seller.locator("[data-act='inboxView:Marketplace']").click()
+        seller.locator("#filterInbox").fill("Camera")
+        assert "Engineering mathematics" not in seller.locator("#conversations").inner_text()
         assert not errors, errors
         print("Exchange browser flow passed")
     except Exception:

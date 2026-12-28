@@ -41,3 +41,58 @@ actions.earlier = async () => {
   render();
   $(".chat").scrollTop = 0;
 };
+
+let inboxView = "All", inboxFolder = "";
+function filteredInbox() {
+  const tabs = ["All","Unread","Requests","Marketplace","Projects","Services","Teams","Archived"];
+  const folders = [...new Set(S.rooms.map(x=>x.folder).filter(Boolean))];
+  const rows = S.rooms.filter(x => inboxFolder ? x.folder === inboxFolder :
+    inboxView === "Archived" ? x.archived : !x.archived &&
+     (["All","Projects"].includes(inboxView) || (inboxView === "Unread" && x.unread) ||
+      (inboxView === "Requests" && x.request))).map(roomLink);
+  if (!inboxFolder) {
+    for (const o of campus().deals) {
+      if (inboxView === "All" || inboxView === (o.kind === "Service" ? "Services" : "Marketplace"))
+        rows.push(orderLink(o));
+    }
+    if (["All","Teams"].includes(inboxView))
+      rows.push(...S.groups.map(g=>btn("go:Team:"+g.r,g.title,"users","card")));
+  }
+  return row(title("Inbox"),btn("privacyStatus",S.quiet ? "Show online status" : "Hide online status")) +
+    '<div class="tabs">' + tabs.map(t=>btn("inboxView:"+t,t,"",!inboxFolder && t===inboxView ? "active" : "plain")).join("") +
+    folders.map((f,i)=>btn("inboxFolder:"+i,f,"folder",inboxFolder===f ? "active" : "plain")).join("") +
+    '</div><input id="filterInbox" type="search" aria-label="Search conversations" placeholder="Search conversations">' +
+    '<section class="stack" id="conversations">' + (rows.join("") || empty("No conversations here yet.")) + "</section>";
+}
+document.addEventListener("input", e => {
+  if (e.target.id !== "filterInbox") return;
+  for (const row of document.querySelectorAll("#conversations button"))
+    row.hidden = !row.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase());
+});
+actions.inboxView = tab => { inboxView = tab; inboxFolder = ""; render(); };
+actions.inboxFolder = i => {
+  inboxFolder = [...new Set(S.rooms.map(x=>x.folder).filter(Boolean))][+i];
+  render();
+};
+actions.privacyStatus = async () => {
+  await act("quiet",{hide:!S.quiet});
+  await sync();
+};
+actions.fileRoom = () => modal("Conversation folder",
+  '<form id="fileRoom">' + input("folder","Folder name · blank to remove",room().folder || "") +
+  submit("Save folder") + "</form>");
+forms.fileRoom = async d => {
+  await act("folder",{r:rid,folder:d.folder});
+  sheet.close();
+  await sync();
+};
+function chatControls() {
+  return (room().request ? row(tag("Message request"),btn("chat:allow_chat","Accept conversation","check")) : "") +
+    '<details><summary>Conversation tools</summary>' +
+    row(btn("chat:mute",room().muted ? "Unmute" : "Mute alerts"),
+      btn("fileRoom","Move to folder"),btn("report:"+other(room()),"Report spam")) +
+    "<p>Stars are private. Pins are shared.</p>" +
+    R.highlights.map(m=>'<div class="line">' + row(m.pin ? tag("Pinned") : "",
+      m.starred ? btn("chat:star:"+m.id,"Remove star") : "") +
+      '<p class="copy">' + esc(m.body) + "</p></div>").join("") + "</details>";
+}

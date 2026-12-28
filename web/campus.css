@@ -805,3 +805,10 @@ html {
   gap: 3px;
 }
 .studio-month button { min-width: 0; padding: 6px 0; font-size: .9rem; }
+
+#conversations button.card { justify-content: flex-start; text-align: left; }
+#conversations [hidden], .bubble[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .chat .bubble:last-child { animation: message-arrival .16s ease-out; }
+  @keyframes message-arrival { from { opacity: .45; transform: translateY(4px); } }
+}

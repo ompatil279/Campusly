@@ -131,10 +131,18 @@ with serve() as url, sync_playwright() as pw:
         c.get_by_text("Version #1", exact=True).wait_for()
         click(a, "Close dialog")
         click(a, "Messages")
+        click(a, "Hide online status")
+        a.get_by_text("Show online status",exact=True).wait_for()
+        a.locator("main [data-act='inboxView:Requests']").click()
         a.locator("main button.card").first.click()
+        click(a,"Accept conversation")
+        a.get_by_text("Message request",exact=True).wait_for(state="hidden")
         fill(c, body="Can we include the library entrance?")
         click(c, "Send")
         a.locator(".bubble").first.wait_for()
+        click(a,"Star")
+        a.get_by_text("Unstar", exact=True).wait_for()
+        assert not c.get_by_text("Unstar", exact=True).count()
         def drop_ack(route):
             assert route.fetch().status == 200
             route.abort()

@@ -271,7 +271,7 @@ async def live(ws: WebSocket):
                 typing = data.isascii() and data.isdigit() and len(data) <= 15
                 if typing:
                     a = room(q, u, int(data))
-                    typing = not blocked(q, *parties(a))
+                    typing = not blocked(q, *parties(a)) and not q("SELECT 1 FROM quiet_members WHERE u=?", (u,)).fetchone()
             if typing:
                 await signal(parties(a) - {u}, "typing:" + data)
     except (WebSocketDisconnect, HTTPException):
@@ -371,7 +371,12 @@ def state(req: Request):
 
         expire_offers(q)
         rooms = rows(
-            """SELECT rooms.*,v,(SELECT json_extract(terms,'$.deadline') FROM versions WHERE id=spaces.v) due,(SELECT count(*) FROM messages m WHERE m.r=rooms.id AND m.u!=? AND m.id>coalesce(receipts.last,0)) unread,receipts.archived FROM rooms JOIN projects ON projects.id=rooms.p LEFT JOIN spaces ON rooms.id=spaces.r LEFT JOIN receipts ON receipts.r=rooms.id AND receipts.u=? WHERE owner=? OR c=? ORDER BY rooms.id DESC""",
+            """SELECT rooms.*,v,pref.folder,pref.muted,
+            (projects.owner=? AND spaces.v IS NULL AND NOT coalesce(pref.accepted,0)) request,
+            (SELECT json_extract(terms,'$.deadline') FROM versions WHERE id=spaces.v) due,(SELECT count(*) FROM messages m WHERE m.r=rooms.id AND m.u!=? AND m.id>coalesce(receipts.last,0)) unread,receipts.archived FROM rooms JOIN projects ON projects.id=rooms.p LEFT JOIN spaces ON rooms.id=spaces.r LEFT JOIN receipts ON receipts.r=rooms.id AND receipts.u=?
+            LEFT JOIN inbox_settings pref ON pref.r=rooms.id AND pref.u=?
+            WHERE owner=? OR c=? ORDER BY rooms.id DESC""",
+            u,u,
             u,
             u,
             u,
@@ -402,8 +407,12 @@ def state(req: Request):
                 AND NOT EXISTS (SELECT 1 FROM blocks WHERE
                 (u=? AND b=users.id) OR (b=? AND u=users.id))""", u, u, u
             ),
+            quiet=bool(q("SELECT 1 FROM quiet_members WHERE u=?",(u,)).fetchone()),
             people=rows(
-                "SELECT id,name,verified,profile,seen FROM users WHERE suspended=0"
+                """SELECT id,name,verified,profile,CASE WHEN NOT EXISTS
+                (SELECT 1 FROM quiet_members WHERE u=users.id) AND NOT EXISTS
+                (SELECT 1 FROM blocks WHERE (u=users.id AND b=?) OR (b=users.id AND u=?))
+                THEN seen END seen FROM users WHERE suspended=0""",u,u
             ),
             reviews=rows("SELECT * FROM reviews"),
             blocks=rows("SELECT b FROM blocks WHERE u=?", u),
@@ -442,8 +451,9 @@ def detail(r: int, req: Request, before: int = 0):
         a = room(q, u, r)
 
         require(0 <= before < 2**63)
-        history = q("""SELECT * FROM messages WHERE r=? AND (?=0 OR id<?)
-                       ORDER BY id DESC LIMIT 51""", (r,before,before)).fetchall()
+        history = q("""SELECT *,EXISTS(SELECT 1 FROM starred_messages WHERE m=messages.id AND u=?) starred
+                       FROM messages WHERE r=? AND (?=0 OR id<?)
+                       ORDER BY id DESC LIMIT 51""", (u,r,before,before)).fetchall()
         page = dict(messages=history[:50][::-1],more=len(history)>50)
         if before:
             return page
@@ -457,6 +467,10 @@ def detail(r: int, req: Request, before: int = 0):
 
         return dict(
             **page,
+            highlights=q("""SELECT m.id,m.body,m.pin,m.created,f.u IS NOT NULL starred
+                            FROM messages m LEFT JOIN starred_messages f ON f.m=m.id AND f.u=?
+                            WHERE m.r=? AND m.body!='' AND (m.pin OR f.u IS NOT NULL)
+                            ORDER BY m.id DESC""",(u,r)).fetchall(),
             note=note["body"] if note else "",
             versions=q("""SELECT v.*,e.deadline expires FROM versions v
                           LEFT JOIN offer_limits e ON e.v=v.id WHERE v.r=? ORDER BY v.id""", (r,)).fetchall(),
@@ -587,7 +601,14 @@ async def execute(action: str, d: dict, req: Request):
             )
         )
         result = {}
-        if action == "profile":
+        if action == "quiet":
+            require(type(d.get("hide")) is bool)
+            if d["hide"]:
+                q("INSERT OR IGNORE INTO quiet_members VALUES(?)",(u,))
+            else:
+                q("DELETE FROM quiet_members WHERE u=?",(u,))
+            ids.update(clients.values())
+        elif action == "profile":
             profile = d.get("profile", {})
             require(
                 isinstance(profile, dict)
@@ -762,7 +783,24 @@ async def execute(action: str, d: dict, req: Request):
                 else:
                     q("DELETE FROM negotiation_notes WHERE r=? AND u=?", (r,u))
                 return {}
-            if action in ("read", "archive"):
+            if action in ("mute","folder","allow_chat"):
+                q("INSERT OR IGNORE INTO inbox_settings(r,u) VALUES(?,?)",(r,u))
+                if action == "folder":
+                    folder = d.get("folder")
+                    require(isinstance(folder,str) and len(folder)<=32)
+                    q("UPDATE inbox_settings SET folder=? WHERE r=? AND u=?",(folder.strip(),r,u))
+                elif action == "mute":
+                    q("UPDATE inbox_settings SET muted=1-muted WHERE r=? AND u=?",(r,u))
+                else:
+                    check(owner)
+                    q("UPDATE inbox_settings SET accepted=1 WHERE r=? AND u=?",(r,u))
+                ids = {u}
+            elif action == "star":
+                check(q("SELECT 1 FROM messages WHERE r=? AND id=? AND body!=''", (r,i)).fetchone())
+                if not q("DELETE FROM starred_messages WHERE m=? AND u=?", (i,u)).rowcount:
+                    q("INSERT INTO starred_messages VALUES(?,?)", (i,u))
+                ids = {u}
+            elif action in ("read", "archive"):
                 q("INSERT OR IGNORE INTO receipts(r,u,last) VALUES(?,?,0)", (r, u))
                 if action == "archive":
                     q(
@@ -803,7 +841,11 @@ async def execute(action: str, d: dict, req: Request):
                     q("INSERT INTO message_keys VALUES(?,?,?,?)", (r,u,nonce,message))
                 result["message"] = message
                 q("UPDATE receipts SET archived=0 WHERE r=?", (r,))
-                notify(q, [other], r, "New message • " + me["name"])
+                if owner:
+                    q("""INSERT INTO inbox_settings(r,u,accepted) VALUES(?,?,1)
+                         ON CONFLICT(r,u) DO UPDATE SET accepted=1""",(r,u))
+                if not q("SELECT 1 FROM inbox_settings WHERE r=? AND u=? AND muted",(r,other)).fetchone():
+                    notify(q, [other], r, "New message • " + me["name"])
             elif action in ("edit", "delete", "pin", "react"):
                 m = q("SELECT * FROM messages WHERE r=? AND id=?", (r, i)).fetchone()
                 check(m and m["body"] and not blocked(q, u, other))

@@ -89,3 +89,10 @@ A repeated send returns its original ID. Changing the body or reply with
 the same token is rejected. History pages use the oldest ID as an exclusive
 cursor and return up to 50 messages in increasing order. Drafts are local
 to the tab and disappear on reload.
+
+### Inbox
+quiet_members suppresses last-seen and typing signals. inbox_settings and
+starred_messages are private to one member. Project creators see new project
+discussions as requests until they accept, reply or select a proposal. The
+request label organizes conversations. It does not prevent an initial message.
+Muting suppresses new message alerts while preserving unread counts.

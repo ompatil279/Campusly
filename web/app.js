@@ -994,7 +994,7 @@ const roomLink = (x) =>
       " · " +
       person(other(x)).name +
       " · " +
-      x.status +
+      x.status + (x.request ? " · Request" : "") + (x.muted ? " · Muted" : "") +
       (x.unread ? " (" + x.unread + " unread)" : ""),
     "messages-square",
     "card",
@@ -1014,12 +1014,7 @@ views.Workspace = () =>
   roomList(S.rooms.filter((x) => x.v)) +
   title("Team chats") +
   S.groups.map((g) => btn("go:Team:" + g.r, g.title, "users", "card")).join("");
-views.Messages = () =>
-  title("Inbox") +
-  roomList(S.rooms.filter((x) => !x.archived)) +
-  "<details><summary>Archived</summary>" +
-  roomList(S.rooms.filter((x) => x.archived)) +
-  "</details>";
+views.Messages = () => filteredInbox();
 actions.discuss = async (p, type) => {
   const { r } = await act("discuss", { p: +p });
   await go("Conversation", r);
@@ -1148,8 +1143,9 @@ function chat() {
     '<div class="card stack"><div class="row between">' +
     title("Discussion") +
     (R.more ? btn("earlier","Earlier messages") : "") +
-    tag(Date.now() / 1000 - person(peer).seen < 55 ? "Online" : "Offline") +
-    '</div><input id="find" type="search" placeholder="Search messages" aria-label="Search messages"><div class="chat">' +
+    (person(peer).seen == null ? "" : tag(Date.now() / 1000 - person(peer).seen < 55 ? "Online" : "Offline")) +
+    "</div>" + chatControls() +
+    '<input id="find" type="search" placeholder="Search messages" aria-label="Search messages"><div class="chat">' +
     (R.messages
       .map((m) => {
         const mine = m.u === S.me.id;
@@ -1172,6 +1168,7 @@ function chat() {
           "</small>" +
           (m.body
             ? row(
+                btn("chat:star:"+m.id, m.starred ? "Unstar" : "Star", "star"),
                 ...[
                   "reply",
                   "react",

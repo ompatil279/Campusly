@@ -987,7 +987,6 @@ actions.savedItems = async () => {
   render();
 };
 const adminView = views.Admin,
-  inbox = views.Messages,
   accountView = views.Profile,
   ledgerView = views.Payments;
 views.Admin = () =>
@@ -1002,9 +1001,6 @@ views.Admin = () =>
     )
     .join("") +
   "</details>";
-views.Messages = () =>
-  btn("go:Orders", "Marketplace conversations", "messages-square", "active") +
-  inbox();
 views.Profile = () => {
   const p = JSON.parse(S.me.profile),
     count = profileFields.filter((k) => p[k]).length;

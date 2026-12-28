@@ -194,6 +194,29 @@ class Flow(unittest.TestCase):
         self.assertFalse(older["more"])
         self.assertEqual(c.get(path).status_code,403)
 
+    def test_inbox_controls(self):
+        a,b = self.a,self.b
+        p = self.post(a,"publish",terms=self.t)["p"]
+        r = self.post(b,"discuss",p=p)["r"]
+        self.assertTrue(a.get("/state").json()["rooms"][0]["request"])
+        self.post(a,"allow_chat",r=r)
+        self.post(a,"folder",r=r,folder="Lab")
+        self.post(a,"mute",r=r)
+        self.post(a,"quiet",hide=True)
+        m = self.post(b,"message",r=r,body="Hello")["message"]
+        self.post(a,"star",r=r,id=m)
+        self.assertEqual(len(a.get(f"/room/{r}").json()["highlights"]),1)
+        self.assertFalse(b.get(f"/room/{r}").json()["highlights"])
+        mine = a.get("/state").json()
+        self.assertFalse(mine["rooms"][0]["request"])
+        self.assertFalse(any("New message" in e["body"] for e in mine["events"]))
+        self.assertEqual(mine["rooms"][0]["folder"],"Lab")
+        peer = b.get("/state").json()
+        self.assertFalse(peer["rooms"][0]["folder"])
+        self.assertIsNone(next(x for x in peer["people"] if x["id"]==1)["seen"])
+        self.post(b,"delete",r=r,id=m)
+        self.assertFalse(a.get(f"/room/{r}").json()["highlights"])
+
     def test_negotiation(self):
         a, b, c = self.a, self.b, self.c
         p = self.post(a, "publish", terms=self.t)["p"]
