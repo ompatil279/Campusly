@@ -2,6 +2,7 @@
 
 - Added optional compact order state and participant-only details alongside chat.
 - Browser refreshes omit full order details. Opening an order loads details with chat and binds the displayed pickup version to the report form.
+- Keep Create responsive while the order list refreshes after dismissal.
 
 ## V3 development
 

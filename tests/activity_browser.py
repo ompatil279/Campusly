@@ -113,6 +113,19 @@ with serve(8345) as url, sync_playwright() as pw:
     dialog.get_by_text("Library",exact=True).wait_for()
     dialog.locator("#dealMessages .line").filter(has_text="See you there").wait_for()
     assert dialog.locator("#pickupFailure").get_attribute("data-version") == "1"
+    # Keep the refresh pending while the user starts their next action.
+    held = []
+    seller.route("**/state?compact_orders=true", lambda route: held.append(route), times=1)
+    with seller.expect_request(url + "/state?compact_orders=true"):
+        dialog.get_by_role("button", name="Close dialog").click()
+    seller.locator('button[data-act="compose"]:visible').first.click()
+    create = dialog.get_by_role("button", name="Offer a service")
+    create.wait_for(timeout=2000)
+    assert len(held) == 1
+    with seller.expect_response(url + "/state?compact_orders=true"):
+        held[0].continue_()
+    create.click()
+    dialog.locator('[name="title"]').wait_for()
     # Closing a role must update an applicant's open board without navigation.
     applicant = account("Applicant")
     terms = dict(title="Map", description="Campus routes", category="Web",

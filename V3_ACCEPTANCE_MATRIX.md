@@ -23,5 +23,10 @@ No score has been assigned to the broader V3 backlog.
 |---|---:|---|---|
 | O1 | 35 | Summary under half the full order bytes with stable IDs and fields | VERIFIED |
 | O2 | 25 | Detail access restricted to participants and current buyer code | VERIFIED |
-| O3 | 25 | Client loads summary and opens selected detail with chat | TESTED |
-| O4 | 15 | Browser regression including filters and pickup place | TESTED |
+| O3 | 25 | Client loads summary and opens selected detail with chat | VERIFIED |
+| O4 | 15 | Browser regression including filters and pickup place | VERIFIED |
+
+Order loading verified through aaec134, 100/100 for O1–O4. Server pagination remains open.
+
+Additional regression O5 (unweighted) · TESTED · Withhold the order refresh response,
+open Create, release the response and check that the service form still opens.

@@ -1,3 +1,7 @@
+## O5 delayed refresh
+
+With the state request held open, Create failed to open within the two-second check on aaec134. After the fix it opened before the response was released. Chromium activity and exchange both passed concurrently. No payload changes.
+
 ## V3 order browser
 
 Chromium browser, design, motion, activity and exchange passed. Activity checks compact data, pickup version and messages after searching 21 orders. Corrected a selector to include the chat row. Exchange initially timed out opening Create under concurrent load, then passed alone. Investigate dismissal timing separately.

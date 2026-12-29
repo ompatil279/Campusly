@@ -28,3 +28,6 @@ unread badges, participant access and pickup visibility in regression coverage.
 06 Use the summary mode for browser refreshes and verify search and pickup details.
 Deploy the server first. Old clients can continue using the full state.
 Server pagination remains separate because dashboard totals and inbox search need all summaries.
+
+07 Keep Create available while dismissal refreshes the order list. Test with the
+state response deliberately held until after Create opens.

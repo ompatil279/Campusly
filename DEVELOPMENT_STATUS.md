@@ -2,7 +2,9 @@
 
 O1 and O2 · high priority · VERIFIED [84ad802](https://github.com/ompatil279/Campusly/commit/84ad8021f89fcdfb239b1dbac4161243a112eefa) · Optional summaries and participant-only details. Existing SQLite schema. Browser uses the summary mode. See TESTING_REPORT.md.
 
-O3 and O4 · high priority · TESTED · Browser loads order details with messages. 390 px order search and pickup version passed. No database changes. Follow up on ignored clicks during refresh.
+O3 and O4 · high priority · VERIFIED [aaec134](https://github.com/ompatil279/Campusly/commit/aaec134f7e1afe52d39be24aa4c422a7babdc835) · Browser loads order details with messages. 390 px order search and pickup version passed. No database changes.
+
+O5 · high priority · TESTED · Order dismissal refreshes in the background. No backend or schema changes. See the delayed response test in tests/activity_browser.py and the draft PR for the final revision.
 
 # V3 recruitment milestone
 

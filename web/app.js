@@ -277,9 +277,11 @@ actions.logout = async () => {
   history.replaceState(null, "", location.pathname);
   location.reload();
 };
-actions.dismiss = async () => {
+actions.dismiss = () => {
   sheet.close();
-  if (S && page === "Orders") await sync();
+  // Let the next action run while the order list refreshes. Live sync
+  // respects newer navigation, open dialogs and pending edits.
+  if (S && page === "Orders") sync(true).catch(e => toast(e.message));
 };
 actions.theme = () => appearance.toggle("theme");
 actions.density = () => appearance.toggle("density");
