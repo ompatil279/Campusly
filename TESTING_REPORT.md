@@ -102,3 +102,7 @@ reconnection. Comparison and preview passed from 320 to 1440 pixels.
 
 ## Motion diagnostic
 Chromium at 1440 × 900 on an empty signed-in Market page, with 3 warm-up frames and 30 timed synchronous renders including layout. Median 6.8 ms before the changes and 6.2 ms after (tests/motion_browser.py). These single runs exclude network and asynchronous paint and cannot establish a speed improvement.
+
+## Order refresh · 30 December 2026
+
+With 100 synthetic reserved orders and 50 scheduled pickups, the marketplace part of /state executed 109 SQLite statements at 0ce36c1 and 9 with the join. The returned data matched in 60 alternating paired runs after two warm-ups. Local median elapsed time fell from 2.434 ms to 2.153 ms. This excludes HTTP, rendering and other state sections. test_pickup_query_count checks constant statement count, mixed stages, missing pickups, expiration and access. All 47 backend checks and the Chromium exchange flow passed.

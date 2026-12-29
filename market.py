@@ -197,17 +197,23 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                 item["owner"]=None
         deals = q(
             """SELECT d.*,l.title,l.owner,l.kind,t.unit,t.units,t.rate,t.begins,t.until_at,svc.terms service_terms,svc.demo_amount,
+        CASE WHEN p.d IS NOT NULL THEN json_object(
+            'proposed',p.proposed,'place',p.place,'meeting',p.meeting,
+            'status',p.status,'version',p.version,
+            'code',CASE WHEN d.u=? AND p.expires>? THEN p.code END
+        ) END pickup_json,
         (SELECT count(*) FROM deal_chat m WHERE m.d=d.id AND m.u!=? AND m.id>coalesce(
             (SELECT last FROM channel_reads WHERE kind='order' AND channel=d.id AND u=?),0)) unread,
         (SELECT status FROM rental_cases c JOIN reports r ON r.id=c.report WHERE c.d=d.id) dispute
         FROM deals d JOIN listings l ON d.l=l.id LEFT JOIN rental_terms t ON t.d=d.id LEFT JOIN service_orders svc ON svc.d=d.id
+        LEFT JOIN pickups p ON p.d=d.id AND d.stage IN ('Reserved','Booked')
         WHERE d.u=? OR l.owner=? ORDER BY d.id DESC""",
-            (u,u,u,u),
+            (u,now(),u,u,u,u),
         ).fetchall()
         for order in deals:
+            pickup = order.pop("pickup_json")
             if order["stage"] in ("Reserved","Booked"):
-                order["pickup"]=q('''SELECT proposed,place,meeting,status,version,CASE WHEN ? AND expires>? THEN code END code FROM pickups WHERE d=?''',
-                                 (order["u"]==u,now(),order["id"])).fetchone()
+                order["pickup"] = json.loads(pickup) if pickup else None
         settings = q(
             "SELECT settings FROM campus_preferences WHERE u=?", (u,)
         ).fetchone()

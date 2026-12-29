@@ -61,6 +61,7 @@ Current score **95/100**. D1 passed locally in release_smoke.py against 4e4fb8a.
 | 18 | Motion and photo inspection | P0 | 2× pan, active navigation, saved feedback, panel transitions | N/A | N/A | Emulated | Exchange and motion Chromium | IMPLEMENTED | VERIFIED | [05722b5](https://github.com/ompatil279/Campusly/commit/05722b51cec16b46e0c9edd66df2b01e08f394d3) | Device frame profiling, final zoom height regression |
 | 19 | Versioned database upgrades | P0 | Existing screens unchanged | Atomic migration, verified restore, structured migration log | SQLite versions 1 and 2 | Emulated | 46 backend, recovery restart rerun and activity Chromium | IMPLEMENTED | VERIFIED | [bcbf82a](https://github.com/ompatil279/Campusly/commit/bcbf82ae49e50d96850f0f0a2db1f710de5f6fc4) | Production scaling and recovery drill |
 | 20a | Release rehearsal | P0 | Activity on Chromium, Firefox and WebKit | Local Uvicorn and previous revision | Isolated upgrade and rollback | Emulated | 46 backend, five Chromium suites, Firefox and WebKit activity, rollback | IMPLEMENTED | VERIFIED | [097d6af](https://github.com/ompatil279/Campusly/commit/097d6af0bc8abd413423254ec18265ab768bfffd) | Physical devices, hosted checks |
+| 21 | Pickup query efficiency | P1 | Existing order UI | Joined pickups with buyer-only codes | No migration | Chromium emulation | 47 backend, exchange browser | IMPLEMENTED | TESTED | Current change | Hosted timing |
 
 ## Release checkpoint
 

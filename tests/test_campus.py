@@ -376,6 +376,38 @@ class Exchange(unittest.TestCase):
         found=self.post(self.p,"Found",0)
         self.assertEqual(self.a.get(f"/campus/{lost}").json()["matches"],[found])
 
+    def test_pickup_query_count(self):
+        with self.s.db() as q:
+            def snapshot(user):
+                queries = []
+                def counted(sql, *args):
+                    queries.append(sql)
+                    return q(sql, *args)
+                orders = self.s.campus_state(counted, dict(id=user, admin=0))["deals"]
+                return len(queries), {o["id"]: o for o in orders}
+
+            baseline, _ = snapshot(1)
+            for i in range(1, 101):
+                q("""INSERT INTO listings(owner,kind,title,description,category,price,details,expires,created)
+                     VALUES(2,'Sale','Book','New','Books',300,'{}','2099-01-01',1)""")
+                stage = "Completed" if i == 1 else "Booked" if i % 2 else "Reserved"
+                q("INSERT INTO deals(l,u,price,stage) VALUES(?,1,300,?)", (i,stage))
+                if i != 2:
+                    expiry = self.s.now() + (60 if i != 3 else -60)
+                    q("INSERT INTO pickups VALUES(?,2,'Hall','2099-01-01T18:00',1,'Agreed',?,?)",
+                      (i,str(i),expiry))
+            count, buyer = snapshot(1)
+            self.assertEqual(count, baseline)
+            self.assertEqual(len(buyer), 100)
+            self.assertNotIn("pickup", buyer[1])
+            self.assertIsNone(buyer[2]["pickup"])
+            self.assertIsNone(buyer[3]["pickup"]["code"])
+            self.assertEqual(buyer[4]["pickup"]["code"], "4")
+            _, seller = snapshot(2)
+            self.assertNotIn("pickup_json", seller[4])
+            self.assertIsNone(seller[4]["pickup"]["code"])
+            self.assertFalse(snapshot(3)[1])
+
     def test_pickup(self):
         i=self.post(self.a,"Sale")
         j=self.change(self.b,"offer",id=i,price=300,note="Gate")["deal"]
