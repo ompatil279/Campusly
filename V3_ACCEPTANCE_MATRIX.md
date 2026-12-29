@@ -16,3 +16,12 @@ R1 through R6 verified against the fetched changes through eeb7394 and the linke
 [testing report](TESTING_REPORT.md), [performance results](PERFORMANCE_BASELINE.md)
 and [revision log](DEVELOPMENT_STATUS.md). Recruitment milestone total 100/100.
 No score has been assigned to the broader V3 backlog.
+
+## Order loading milestone
+
+| ID | Weight | Evidence required | Status |
+|---|---:|---|---|
+| O1 | 35 | Summary under half the full order bytes with stable IDs and fields | TESTED |
+| O2 | 25 | Detail access restricted to participants and current buyer code | TESTED |
+| O3 | 25 | Client loads summary and opens selected detail with chat | NOT STARTED |
+| O4 | 15 | Browser regression including filters and pickup place | NOT STARTED |

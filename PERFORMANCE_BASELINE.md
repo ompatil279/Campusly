@@ -20,3 +20,11 @@ The SQL still processes each matching row. This is a local function measurement 
 |---|---:|---|---:|
 | 70023b0 | 101 | 0.717, 0.702, 0.724 | 0.717 |
 | R2 owner aggregation | 1 | 0.612, 0.672, 0.668 | 0.668 |
+
+## O1 order response size
+
+100 reserved sale orders (title Book, price 300), 50 proposed pickups (Hall),
+measured with compact JSON separators in UTF-8 on the deals array only.
+Full 41,185 bytes. Summary 11,685 bytes, down 71.6%. No HTTP compression applied.
+The regression in test_pickup_query_count uses a separate fixture with mixed
+stages and checks the summary stays below half the full size.

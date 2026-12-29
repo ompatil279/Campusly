@@ -172,7 +172,46 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
         )
         return a
 
-    def index(q, me):
+    def order_details(q, u, order_id=None):
+        scope = " AND d.id=?" if order_id is not None else ""
+        params = (u, now(), u, u, u, u)
+        if order_id is not None:
+            params += (order_id,)
+        deals = q(
+            """SELECT d.*,l.title,l.owner,l.kind,t.unit,t.units,t.rate,t.begins,t.until_at,svc.terms service_terms,svc.demo_amount,
+        CASE WHEN p.d IS NOT NULL THEN json_object(
+            'proposed',p.proposed,'place',p.place,'meeting',p.meeting,
+            'status',p.status,'version',p.version,
+            'code',CASE WHEN d.u=? AND p.expires>? THEN p.code END
+        ) END pickup_json,
+        (SELECT count(*) FROM deal_chat m WHERE m.d=d.id AND m.u!=? AND m.id>coalesce(
+            (SELECT last FROM channel_reads WHERE kind='order' AND channel=d.id AND u=?),0)) unread,
+        (SELECT status FROM rental_cases c JOIN reports r ON r.id=c.report WHERE c.d=d.id) dispute
+        FROM deals d JOIN listings l ON d.l=l.id LEFT JOIN rental_terms t ON t.d=d.id LEFT JOIN service_orders svc ON svc.d=d.id
+        LEFT JOIN pickups p ON p.d=d.id AND d.stage IN ('Reserved','Booked')
+        WHERE (d.u=? OR l.owner=?)""" + scope + " ORDER BY d.id DESC",
+            params,
+        ).fetchall()
+        for order in deals:
+            pickup = order.pop("pickup_json")
+            if order["stage"] in ("Reserved","Booked"):
+                order["pickup"] = json.loads(pickup) if pickup else None
+        return deals
+
+    def order_summaries(q, u):
+        rows = q("""SELECT d.id,d.l,d.u,d.price,d.stage,l.title,l.owner,l.kind,p.place,
+            (SELECT count(*) FROM deal_chat m WHERE m.d=d.id AND m.u!=? AND m.id>coalesce(
+                (SELECT last FROM channel_reads WHERE kind='order' AND channel=d.id AND u=?),0)) unread
+            FROM deals d JOIN listings l ON d.l=l.id
+            LEFT JOIN pickups p ON p.d=d.id AND d.stage IN ('Reserved','Booked')
+            WHERE d.u=? OR l.owner=? ORDER BY d.id DESC""", (u,u,u,u)).fetchall()
+        for row in rows:
+            place = row.pop("place")
+            if place is not None:
+                row["pickup"] = {"place": place}
+        return rows
+
+    def index(q, me, compact_orders=False):
         expire_discounts(q, now())
         rentals.expire(q)
         auctions.settle(q, now(), blocked, notify)
@@ -195,25 +234,7 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
         for item in items:
             if item["kind"]=="Wanted" and item["owner"]!=u and not me["admin"] and json.loads(item["details"]).get("private"):
                 item["owner"]=None
-        deals = q(
-            """SELECT d.*,l.title,l.owner,l.kind,t.unit,t.units,t.rate,t.begins,t.until_at,svc.terms service_terms,svc.demo_amount,
-        CASE WHEN p.d IS NOT NULL THEN json_object(
-            'proposed',p.proposed,'place',p.place,'meeting',p.meeting,
-            'status',p.status,'version',p.version,
-            'code',CASE WHEN d.u=? AND p.expires>? THEN p.code END
-        ) END pickup_json,
-        (SELECT count(*) FROM deal_chat m WHERE m.d=d.id AND m.u!=? AND m.id>coalesce(
-            (SELECT last FROM channel_reads WHERE kind='order' AND channel=d.id AND u=?),0)) unread,
-        (SELECT status FROM rental_cases c JOIN reports r ON r.id=c.report WHERE c.d=d.id) dispute
-        FROM deals d JOIN listings l ON d.l=l.id LEFT JOIN rental_terms t ON t.d=d.id LEFT JOIN service_orders svc ON svc.d=d.id
-        LEFT JOIN pickups p ON p.d=d.id AND d.stage IN ('Reserved','Booked')
-        WHERE d.u=? OR l.owner=? ORDER BY d.id DESC""",
-            (u,now(),u,u,u,u),
-        ).fetchall()
-        for order in deals:
-            pickup = order.pop("pickup_json")
-            if order["stage"] in ("Reserved","Booked"):
-                order["pickup"] = json.loads(pickup) if pickup else None
+        deals = order_summaries(q, u) if compact_orders else order_details(q, u)
         settings = q(
             "SELECT settings FROM campus_preferences WHERE u=?", (u,)
         ).fetchone()
@@ -276,9 +297,13 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
             )
 
     @app.get("/thread/{i}")
-    def thread(i: int, req: Request, before: int = 0):
+    def thread(i: int, req: Request, before: int = 0, detail: bool = False):
         with db() as q:
             u = user(q, req)["id"]
+            if detail:
+                orders = order_details(q, u, i)
+                allow(orders)
+                return dict(order=orders[0], messages=channels.page(q, "order", i, before))
             allow(
                 q(
                     "SELECT 1 FROM deals d JOIN listings l ON d.l=l.id WHERE d.id=? AND (u=? OR owner=?)",

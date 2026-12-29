@@ -1,3 +1,7 @@
+## V3 order API
+
+49 Python tests passed after correcting the buyer and seller fixture selection. Chromium activity passed. The pickup regression checks access denial, code expiry, summary size, order and chat parity.
+
 ## V3 browser verification
 
 49 Python tests passed on 9a45055. Chromium browser, exchange, design, motion and activity suites passed. The extended activity test also passed after the badge edit. Three isolated accounts create an agreement, publish a role, apply and close it. The applicant sees one Closed badge without reloading, with no horizontal overflow at 360 px.

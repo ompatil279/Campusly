@@ -347,7 +347,7 @@ def suggestions(req: Request, d: dict):
 
 
 @app.get("/state")
-def state(req: Request):
+def state(req: Request, compact_orders: bool = False):
     with db() as q:
         me = user(q, req)
         u = me["id"]
@@ -376,7 +376,7 @@ def state(req: Request):
             u,
         )
         out = dict(
-            campus=campus_state(q,me),
+            campus=campus_state(q, me, compact_orders),
             previews=rows("""SELECT listing,project FROM previews v
                 LEFT JOIN listings l ON l.id=v.listing LEFT JOIN projects p ON p.id=v.project
                 WHERE l.owner=? OR p.owner=?""", u, u),

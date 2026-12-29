@@ -1,3 +1,7 @@
+## Order loading
+
+- Added optional compact order state and participant-only details alongside chat.
+
 ## V3 development
 
 - Display a single Closed badge when both a role and the application close.

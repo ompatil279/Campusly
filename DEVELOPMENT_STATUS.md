@@ -1,3 +1,7 @@
+# V3 order loading
+
+O1 and O2 · high priority · TESTED · Optional summaries and participant-only details. Existing SQLite schema. Browser adoption pending. See TESTING_REPORT.md.
+
 # V3 recruitment milestone
 
 Phase 00 VERIFIED [9c992a4](https://github.com/ompatil279/Campusly/commit/9c992a42d1756928d9188ee74255b010daa18abb).

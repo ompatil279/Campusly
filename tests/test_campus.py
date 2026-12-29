@@ -408,6 +408,24 @@ class Exchange(unittest.TestCase):
             self.assertIsNone(seller[4]["pickup"]["code"])
             self.assertFalse(snapshot(3)[1])
 
+        import json
+
+        compact = self.b.get("/state?compact_orders=true").json()["campus"]["deals"]
+        self.assertEqual([o["id"] for o in compact], list(range(100, 0, -1)))
+        for summary in compact:
+            full = buyer[summary["id"]]
+            for key in ("id", "l", "u", "owner", "title", "price", "kind", "stage", "unread"):
+                self.assertEqual(summary[key], full[key])
+            self.assertEqual(summary.get("pickup"), {"place": "Hall"} if full.get("pickup") else None)
+        self.assertLess(len(json.dumps(compact)), len(json.dumps(list(buyer.values()))) / 2)
+        path = "/thread/4?detail=true"
+        self.assertEqual(self.c.get(path).status_code, 403)
+        self.assertEqual(self.b.get("/thread/999?detail=true").status_code, 403)
+        self.assertEqual(self.b.get(path).json()["order"], buyer[4])
+        self.assertEqual(self.a.get(path).json()["order"], seller[4])
+        self.assertEqual(self.b.get(path).json()["messages"], self.b.get("/thread/4").json())
+        self.assertIsNone(self.b.get("/thread/3?detail=true").json()["order"]["pickup"]["code"])
+
     def test_pickup(self):
         i=self.post(self.a,"Sale")
         j=self.change(self.b,"offer",id=i,price=300,note="Gate")["deal"]

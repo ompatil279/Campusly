@@ -21,3 +21,10 @@ Next candidate after inspection of market.py and web/exchange.js is order histor
 The server returns all participant deals even when the browser shows just the first page.
 Measure response bytes before changing this contract. Keep search across all pages,
 unread badges, participant access and pickup visibility in regression coverage.
+
+## Order loading
+
+05 Add opt-in summaries and fetch the selected order with its chat.
+06 Use the summary mode for browser refreshes and verify search and pickup details.
+Deploy the server first. Old clients can continue using the full state.
+Server pagination remains separate because dashboard totals and inbox search need all summaries.
