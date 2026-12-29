@@ -1,3 +1,7 @@
+# V3 recruitment milestone
+
+Phase 00 TESTED on 45f3413. See [roadmap](CAMPUSLY_V3_ROADMAP.md) and [acceptance](V3_ACCEPTANCE_MATRIX.md). V2 history follows.
+
 # Campusly 2.0
 
 [Roadmap](CAMPUSLY_V2_ROADMAP.md) · [Feature inventory](FEATURE_MATRIX.md) · [Scoring](ACCEPTANCE_TESTS.md)

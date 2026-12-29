@@ -1,3 +1,7 @@
+## V3 development
+
+- Added a reproducible team recruitment benchmark and separate acceptance criteria.
+
 # Changes
 
 ## 28 December 2026 · V2 draft

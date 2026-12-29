@@ -1,3 +1,7 @@
+## V3 baseline
+
+45f3413 on Python 3.12.16 passed 47 unit tests and Chromium activity checks with synthetic records. See PERFORMANCE_BASELINE.md.
+
 # Campusly V2 release rehearsal · 28 December 2026
 
 **95/100 on the [sampled gates](ACCEPTANCE_TESTS.md).** Physical phone testing is outstanding. The [current matrix](FEATURE_MATRIX.md) tracks features outside the sample. All records and screenshots in the rehearsal were synthetic.
