@@ -6,8 +6,8 @@ This is a scoped milestone, independent of the V2 product score.
 | ID | Weight | Evidence required | Status |
 |---|---:|---|---|
 | R1 | 25 | Closing a role triggers sync after commit and excludes late applications | VERIFIED |
-| R2 | 25 | 100 openings with matching pitches in one SQL statement | TESTED |
-| R3 | 10 | Hide pitches from nonowners and filter suspended or blocked applicants | TESTED |
-| R4 | 20 | Connected narrow browser updates without a manual reload | NOT STARTED |
-| R5 | 15 | Full unit suite and five Chromium suites pass on revised application | NOT STARTED |
+| R2 | 25 | 100 openings with matching pitches in one SQL statement | VERIFIED |
+| R3 | 10 | Hide pitches from nonowners and filter suspended or blocked applicants | VERIFIED |
+| R4 | 20 | Connected narrow browser updates without a manual reload | TESTED |
+| R5 | 15 | Full unit suite and five Chromium suites pass on revised application | TESTED |
 | R6 | 5 | Record measurements, revisions and deployment notes | IN PROGRESS |

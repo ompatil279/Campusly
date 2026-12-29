@@ -64,7 +64,7 @@ function roleCard(role) {
       !role.mine || ["Left","Withdrawn"].includes(role.mine) ? btn("rolePitch:apply:"+role.id,"Apply for role","","primary") : "");
   }
   return '<article class="card stack">' + row(tag(role.activity),tag(role.closed ? "Closed" : role.filled+" / "+role.seats+" filled"),
-    role.mine ? tag(role.mine) : "") + "<h3>"+esc(role.title)+"</h3><p>"+esc(role.skills)+" · "+esc(role.hours)+"</p>" +
+    role.mine && !(role.closed && role.mine==="Closed") ? tag(role.mine) : "") + "<h3>"+esc(role.title)+"</h3><p>"+esc(role.skills)+" · "+esc(role.hours)+"</p>" +
     controls + (role.workspace && page!=="Team" ? btn("go:Team:"+role.workspace,"Open team workspace") : "") + "</article>";
 }
 function roleBoard(team) {

@@ -1,5 +1,6 @@
 ## V3 development
 
+- Display a single Closed badge when both a role and the application close.
 - Load applicant lists in the role query, restricted to the owner.
 - Closing a role refreshes connected sessions. Repeated closes leave the state unchanged without another broadcast.
 - Added a reproducible team recruitment benchmark and separate acceptance criteria.

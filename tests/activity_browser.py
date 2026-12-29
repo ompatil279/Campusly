@@ -1,4 +1,4 @@
-"""Test visibility in two isolated phone contexts."""
+"""Test activity and team roles across isolated phone contexts."""
 import os
 import shutil
 from playwright.sync_api import sync_playwright
@@ -104,6 +104,39 @@ with serve(8345) as url, sync_playwright() as pw:
     query.fill("library")
     results.get_by_role("button",name="Tripod",exact=False).click()
     dialog.get_by_text("Library",exact=True).wait_for()
+    # Closing a role must update an applicant's open board without navigation.
+    applicant = account("Applicant")
+    terms = dict(title="Map", description="Campus routes", category="Web",
+                 deliverables="App", scope="Navigation", deadline="2099-01-01",
+                 budget="5000", currency="INR", milestones="Delivery", ip="Shared",
+                 revisions="2", cancellation="Mutual")
+    project = post(requester, "do/publish", terms=terms)["p"]
+    room = post(seller, "do/discuss", p=project)["r"]
+    post(seller, "do/offer", r=room, terms=terms)
+    for party in (requester, seller):
+        post(party, "do/approve", r=room, v=1)
+    post(requester, "roles/create", r=room, title="Map designer", skills="UX",
+         activity="Research", hours="Weekends", seats=1)
+    for page in (requester, applicant):
+        page.goto("about:blank")
+        page.goto(url + "/#/Workspace")
+        page.get_by_text("Map designer", exact=True).wait_for()
+    applicant.get_by_role("button", name="Apply for role").click()
+    applicant.locator("#rolePitch textarea").fill("Available on Saturday")
+    applicant.get_by_role("button", name="Send application").click()
+    withdraw = applicant.get_by_role("button", name="Withdraw application")
+    withdraw.wait_for()
+    requester.get_by_text("Available on Saturday", exact=True).wait_for()
+    assert applicant.evaluate("document.body.scrollWidth <= innerWidth")
+    applicant.screenshot(path="build/role-" + engine + ".png", animations="disabled")
+    requester.get_by_role("button", name="Close role", exact=True).click()
+    requester.get_by_role("dialog").get_by_role("button", name="Close role").click()
+    withdraw.wait_for(state="hidden")
+    card = applicant.locator("article").filter(has_text="Map designer")
+    card.get_by_text("Closed", exact=True).wait_for()
+    applicant.screenshot(path="build/role-closed-" + engine + ".png", animations="disabled")
+    assert not card.get_by_role("button", name="Apply for role").count()
+    assert applicant.evaluate("document.body.scrollWidth <= innerWidth")
     assert not errors,errors
     browser.close()
     print(engine,"activity checks passed")

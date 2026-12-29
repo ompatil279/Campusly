@@ -1,3 +1,9 @@
+## V3 browser verification
+
+49 Python tests passed on 9a45055. Chromium browser, exchange, design, motion and activity suites passed. The extended activity test also passed after the badge edit. Three isolated accounts create an agreement, publish a role, apply and close it. The applicant sees one Closed badge without reloading, with no horizontal overflow at 360 px.
+
+[Applied](docs/v3/applied.png) · [Closed](docs/v3/closed.png)
+
 ## V3 R2 and R3
 
 The 100-role regression checks a single SQL statement, stable order, matched pitches, empty roles, both block directions, suspension, applicant status and no raw pitch field for nonowners. See PERFORMANCE_BASELINE.md for timing.
