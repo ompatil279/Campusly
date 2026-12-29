@@ -1,3 +1,7 @@
+## V3 R1
+
+Both role tests passed, covering owner authorization, committed status at notification time, retry behavior and rejected late applications. Read path unchanged at 101 statements.
+
 ## V3 baseline
 
 45f3413 on Python 3.12.16 passed 47 unit tests and Chromium activity checks with synthetic records. See PERFORMANCE_BASELINE.md.

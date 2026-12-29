@@ -234,7 +234,7 @@ class Flow(unittest.TestCase):
         self.assertEqual(b.get(path).status_code,403)
         self.assertNotIn("Python",b.get("/state").text)
 
-    def test_role_membership(self):
+    def create_role(self):
         a,b,c = self.a,self.b,self.c
         p = self.post(a,"publish",terms=self.t)["p"]
         r = self.post(b,"discuss",p=p)["r"]
@@ -244,6 +244,33 @@ class Flow(unittest.TestCase):
         data = dict(r=r,title="Designer",skills="UX",activity="Research",hours="Weekends",seats=1)
         self.assertEqual(b.post("/roles/create",json=data).status_code,403)
         role = a.post("/roles/create",json=data).json()["role"]
+        return role, r
+
+    def test_role_close_sync(self):
+        role, _ = self.create_role()
+        payload = dict(role=role, pitch="Available")
+        self.assertEqual(self.c.post("/roles/apply", json=payload).status_code, 200)
+        observed = []
+
+        class Listener:
+            async def send_text(socket, message):
+                with self.s.db() as q:
+                    row = q("SELECT status FROM applicants WHERE role=?", (role,)).fetchone()
+                    observed.append((message, row["status"]))
+
+        with patch.dict(self.s.clients, {Listener(): 2, Listener(): 3}):
+            self.assertEqual(self.c.post("/roles/close", json=payload).status_code, 403)
+            self.assertFalse(observed)
+            self.assertEqual(self.a.post("/roles/close", json=payload).json(), {"role": role})
+            self.assertEqual(self.a.post("/roles/close", json=payload).status_code, 200)
+            self.assertEqual(observed, [("sync", "Closed")] * 2)
+        self.assertEqual(self.b.get("/state").json()["roles"], [])
+        self.assertEqual(self.c.get("/state").json()["roles"][0]["mine"], "Closed")
+        self.assertEqual(self.c.post("/roles/apply", json=payload).status_code, 403)
+
+    def test_role_membership(self):
+        a,b,c = self.a,self.b,self.c
+        role, r = self.create_role()
         payload = dict(role=role,pitch="My application")
         self.assertEqual(c.post("/roles/apply",json=payload).status_code,200)
         self.assertNotIn("My application",b.get("/state").text)
