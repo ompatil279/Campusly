@@ -9,3 +9,15 @@ No migration or new services are required.
 - 03 Check the live workflow across browser sessions, including a narrow viewport.
 
 Reassess the next bottleneck after these checks. Keep hosted and physical device results separate.
+
+## Deployment and follow-up
+
+Phases 00–03 verified locally against the integration branch. Deploy teams.py and
+web/teams.js together using the existing Python service and restart the app.
+No schema, data conversion or environment changes. Verify the live refresh through
+the hosted WebSocket proxy before release. No hosted test or release performed here.
+
+Next candidate after inspection of market.py and web/exchange.js is order history.
+The server returns all participant deals even when the browser shows just the first page.
+Measure response bytes before changing this contract. Keep search across all pages,
+unread badges, participant access and pickup visibility in regression coverage.

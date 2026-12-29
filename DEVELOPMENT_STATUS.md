@@ -6,7 +6,9 @@ R1 high priority · VERIFIED [70023b0](https://github.com/ompatil279/Campusly/co
 
 R2 and R3 high priority · VERIFIED [9a45055](https://github.com/ompatil279/Campusly/commit/9a4505535cb74a034c1b8c47239ad7585af65fc9) · Owner-only SQL aggregation retains the existing browser response and schema. Query budget and access tests passed. Mobile Chromium passed.
 
-R4 and R5 · medium priority · TESTED · 360 px applicant view shows a single closure label after a live refresh. No backend or schema change. See TESTING_REPORT.md. Physical devices remain untested.
+R4 and R5 · medium priority · VERIFIED [eeb7394](https://github.com/ompatil279/Campusly/commit/eeb73948c1405cb928ee60d82e493d538907d58d) · 360 px applicant view shows a single closure label after a live refresh. No backend or schema change. See TESTING_REPORT.md. Physical devices remain untested.
+
+R6 · documentation · Reviewed benchmarks, browser captures and deployment notes against eeb7394. The draft PR tracks the final evidence revision.
 
 Baseline measured on 45f3413. See [roadmap](CAMPUSLY_V3_ROADMAP.md) and [acceptance](V3_ACCEPTANCE_MATRIX.md). V2 history follows.
 
