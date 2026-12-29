@@ -889,12 +889,71 @@ function orderLink(o) {
     "card",
   );
 }
-views.Orders = () =>
-  title("Orders & offers") +
-  btn("insights","My insights","chart-column","active") +
-  "<p>Handoffs require both participants. Campusly does not move funds.</p>" +
-  (campus().deals.map(orderLink).join("") ||
-    empty("Offers and bookings will appear here."));
+const orderFilters = ["All orders", "Offers", "Pickups", "Unread", "Completed", "Cancelled"];
+const orderBatch = 20;
+
+function orderResults(query, filter, limit) {
+  const terms = query.trim().toLowerCase().split(/\s+/);
+  const names = terms[0] ? new Map(S.people.map(p => [p.id, p.name])) : null;
+  const matches = campus().deals.filter(o => {
+    if (filter === "Offers" && o.stage !== "Offered") return false;
+    if (filter === "Pickups" && (!["Reserved", "Booked"].includes(o.stage) || o.kind === "Service")) return false;
+    if (filter === "Unread" && !o.unread) return false;
+    if (filter === "Completed" && o.stage !== "Completed") return false;
+    if (filter === "Cancelled" && !["Cancelled", "Declined"].includes(o.stage)) return false;
+    if (!terms[0]) return true;
+    const peer = names.get(o.owner === S.me.id ? o.u : o.owner);
+    const content = [o.title, peer, o.kind, o.stage, o.pickup?.place].join(" ").toLowerCase();
+    return terms.every(word => content.includes(word));
+  });
+  const shown = Math.min(limit, matches.length);
+  return '<small role="status">' + (matches.length === 1 ? "1 order" : shown ? shown + " of " + matches.length + " orders" :
+    "No matching orders. Try another search or clear the filters.") + "</small>" +
+    matches.slice(0, shown).map(orderLink).join("") +
+    (shown < matches.length ? btn("moreOrders", "Show more orders", "chevron-down") : "");
+}
+
+views.Orders = () => {
+  // Preserve the current view across live updates without persisting searches.
+  const previous = $("#orderTools");
+  const sameMember = previous?.dataset.member === String(S.me.id);
+  const query = sameMember ? $("#orderQuery").value : "";
+  const filter = sameMember ? $("#orderStage").value : orderFilters[0];
+  const limit = sameMember ? Number(previous.dataset.limit) : orderBatch;
+  return row(title("Orders & offers"), btn("insights","My insights","chart-column","active")) +
+    "<p>Handoffs require both participants. Campusly does not move funds.</p>" +
+    (campus().deals.length ?
+      '<div class="row" id="orderTools" data-member="' + S.me.id + '" data-limit="' + limit + '">' +
+      '<input type="search" id="orderQuery" aria-label="Search orders" placeholder="Item, member or pickup location" value="' +
+      esc(query) + '"><select id="orderStage" aria-label="Filter orders">' +
+      orderFilters.map(label => "<option" + (label === filter ? " selected" : "") + ">" + label + "</option>").join("") +
+      "</select>" + btn("resetOrders", "Clear filters", "rotate-ccw") + "</div>" +
+      '<div class="stack" id="orderResults">' + orderResults(query, filter, limit) + "</div>" :
+      empty("Offers and bookings will appear here."));
+};
+
+function refreshOrders(limit = orderBatch) {
+  $("#orderTools").dataset.limit = limit;
+  $("#orderResults").innerHTML = orderResults($("#orderQuery").value, $("#orderStage").value, limit);
+  icons();
+}
+document.addEventListener("input", e => {
+  if (e.target.id === "orderQuery") refreshOrders();
+});
+document.addEventListener("change", e => {
+  if (e.target.id === "orderStage") refreshOrders();
+});
+actions.resetOrders = () => {
+  $("#orderQuery").value = "";
+  $("#orderStage").selectedIndex = 0;
+  refreshOrders();
+  $("#orderQuery").focus();
+};
+actions.moreOrders = () => {
+  const count = Number($("#orderTools").dataset.limit);
+  refreshOrders(count + orderBatch);
+  $("#orderResults").querySelectorAll(".card")[count]?.focus();
+};
 const threadHTML = (msgs) =>
   msgs
     .map(

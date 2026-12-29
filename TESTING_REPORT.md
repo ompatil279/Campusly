@@ -106,3 +106,7 @@ Chromium at 1440 × 900 on an empty signed-in Market page, with 3 warm-up frames
 ## Order refresh · 30 December 2026
 
 With 100 synthetic reserved orders and 50 scheduled pickups, the marketplace part of /state executed 109 SQLite statements at 0ce36c1 and 9 with the join. The returned data matched in 60 alternating paired runs after two warm-ups. Local median elapsed time fell from 2.434 ms to 2.153 ms. This excludes HTTP, rendering and other state sections. test_pickup_query_count checks constant statement count, mixed stages, missing pickups, expiration and access. All 47 backend checks and the Chromium exchange flow passed.
+
+## Order history · 30 December 2026
+
+The Chromium activity test created 21 synthetic offers, checked the 20-card boundary, loaded the last result, filtered unread orders and opened a pickup by location. Member and item search, clearing and empty results passed. The exchange flow passed after scoping the completion assertion to the active order dialog. [Phone layout](docs/v2/orders.png). Filtering is local and does not reduce network payloads.

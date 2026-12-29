@@ -251,7 +251,7 @@ with serve() as url, sync_playwright() as pw:
         click(buyer, "Post rating")
         buyer.locator("#rate").wait_for(state="hidden")
         click(seller, "Refresh order")
-        seller.get_by_text("Completed", exact=True).wait_for()
+        seller.locator("#sheet").get_by_text("Completed", exact=True).wait_for()
         shot(seller, "handoff")
         buyer.goto("about:blank")
         buyer.goto(url + "/#passport-1")

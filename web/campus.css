@@ -884,3 +884,11 @@ body:has(#connection:not(:empty)) #sheet[open]::before {
     .showcase button:hover { transform: perspective(800px) rotateX(2deg) translateY(-2px); }
   }
 }
+
+#orderTools > input { flex: 2 1 260px; min-width: 0; }
+#orderTools > select { flex: 1 1 140px; min-width: 0; }
+#orderTools > button { min-height: 44px; }
+@media (max-width: 480px) {
+  #orderTools > input { flex-basis: 100%; }
+  #orderTools > select { flex-basis: 110px; }
+}
