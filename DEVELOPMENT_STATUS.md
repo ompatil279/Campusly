@@ -62,7 +62,7 @@ Current score **95/100**. D1 passed locally in release_smoke.py against 4e4fb8a.
 | 19 | Versioned database upgrades | P0 | Existing screens unchanged | Atomic migration, verified restore, structured migration log | SQLite versions 1 and 2 | Emulated | 46 backend, recovery restart rerun and activity Chromium | IMPLEMENTED | VERIFIED | [bcbf82a](https://github.com/ompatil279/Campusly/commit/bcbf82ae49e50d96850f0f0a2db1f710de5f6fc4) | Production scaling and recovery drill |
 | 20a | Release rehearsal | P0 | Activity on Chromium, Firefox and WebKit | Local Uvicorn and previous revision | Isolated upgrade and rollback | Emulated | 46 backend, five Chromium suites, Firefox and WebKit activity, rollback | IMPLEMENTED | VERIFIED | [097d6af](https://github.com/ompatil279/Campusly/commit/097d6af0bc8abd413423254ec18265ab768bfffd) | Physical devices, hosted checks |
 | 21 | Pickup query efficiency | P1 | Existing order UI | Joined pickups with buyer-only codes | No migration | Chromium emulation | 47 backend, exchange browser | IMPLEMENTED | VERIFIED | [4a3c9d1](https://github.com/ompatil279/Campusly/commit/4a3c9d105926e4bbfa1157485c4222a079b17d1f) | Hosted timing |
-| 22 | Order history | Search, status filters and 20-card batches | Existing authorized state | No migration | 320 and 390 px | Chromium activity and exchange | IMPLEMENTED | TESTED | Current change | Full history still transferred |
+| 22 | Order history | Search, status filters and 20-card batches | Existing authorized state | No migration | 320 and 390 px | Chromium activity and exchange | IMPLEMENTED | VERIFIED | [8fdffa2](https://github.com/ompatil279/Campusly/commit/8fdffa27e4448623940f6f53db9293d33b8b9d31) | Full history still transferred |
 
 ## Release checkpoint
 
