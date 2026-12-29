@@ -2,7 +2,9 @@
 
 Phase 00 VERIFIED [9c992a4](https://github.com/ompatil279/Campusly/commit/9c992a42d1756928d9188ee74255b010daa18abb).
 
-R1 high priority · TESTED · Server sends a refresh after closing pending applications. Existing views and schema retained. Two-client regression passed. Narrow viewport check pending.
+R1 high priority · VERIFIED [70023b0](https://github.com/ompatil279/Campusly/commit/70023b04bdb933d93b6810021cacffd81f1abc74) · Server sends a refresh after closing pending applications. Existing views and schema retained. Two-client regression passed. Narrow viewport check pending.
+
+R2 and R3 high priority · TESTED · Owner-only SQL aggregation retains the existing browser response and schema. Query budget and access tests passed. Mobile integration pending.
 
 Baseline measured on 45f3413. See [roadmap](CAMPUSLY_V3_ROADMAP.md) and [acceptance](V3_ACCEPTANCE_MATRIX.md). V2 history follows.
 

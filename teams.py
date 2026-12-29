@@ -1,4 +1,6 @@
 """A role advert is public to members. Only acceptance grants Studio access."""
+import json
+
 from fastapi import Request
 
 ACTIVITIES = ("Hackathon","Startup","Research","College club","Competition","Open source","Independent")
@@ -6,6 +8,12 @@ ACTIVITIES = ("Hackathon","Startup","Research","College club","Competition","Ope
 
 def openings(q, u):
     rows = q("""SELECT o.id,o.owner,o.title,o.activity,o.skills,o.hours,o.seats,o.closed,
+                  CASE WHEN o.owner=? THEN (
+                      SELECT json_group_array(json_object('u',ap.u,'status',ap.status,'pitch',ap.pitch))
+                      FROM applicants ap JOIN users person ON person.id=ap.u
+                      WHERE ap.role=o.id AND NOT person.suspended AND NOT EXISTS(
+                          SELECT 1 FROM blocks WHERE (u=o.owner AND b=ap.u) OR (b=o.owner AND u=ap.u))
+                  ) END applicant_json,
                   (SELECT count(*) FROM applicants WHERE role=o.id AND status='Accepted') filled,
                   (SELECT status FROM applicants WHERE role=o.id AND u=?) mine,
                   CASE WHEN o.owner=? OR EXISTS(SELECT 1 FROM team WHERE r=o.r AND u=?)
@@ -15,12 +23,11 @@ def openings(q, u):
                 WHERE p.state IN ('In progress','Revision requested') AND NOT a.suspended
                 AND NOT EXISTS(SELECT 1 FROM blocks WHERE (u=? AND b=o.owner) OR (b=? AND u=o.owner))
                 AND (NOT o.closed OR o.owner=? OR EXISTS(SELECT 1 FROM applicants WHERE role=o.id AND u=?))
-                ORDER BY o.id DESC""",(u,)*8).fetchall()
+                ORDER BY o.id DESC""",(u,)*9).fetchall()
     for row in rows:
-        if row["owner"] == u:
-            row["applicants"] = q("""SELECT a.u,a.status,a.pitch FROM applicants a JOIN users p ON a.u=p.id
-                WHERE role=? AND NOT p.suspended AND NOT EXISTS(SELECT 1 FROM blocks
-                WHERE (u=? AND b=a.u) OR (b=? AND u=a.u))""",(row["id"],u,u)).fetchall()
+        applicants = row.pop("applicant_json")
+        if applicants is not None:
+            row["applicants"] = json.loads(applicants)
     return rows
 
 

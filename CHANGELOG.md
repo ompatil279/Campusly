@@ -1,5 +1,6 @@
 ## V3 development
 
+- Load applicant lists in the role query, restricted to the owner.
 - Closing a role refreshes connected sessions. Repeated closes leave the state unchanged without another broadcast.
 - Added a reproducible team recruitment benchmark and separate acceptance criteria.
 

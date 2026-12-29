@@ -1,3 +1,7 @@
+## V3 R2 and R3
+
+The 100-role regression checks a single SQL statement, stable order, matched pitches, empty roles, both block directions, suspension, applicant status and no raw pitch field for nonowners. See PERFORMANCE_BASELINE.md for timing.
+
 ## V3 R1
 
 Both role tests passed, covering owner authorization, committed status at notification time, retry behavior and rejected late applications. Read path unchanged at 101 statements.
