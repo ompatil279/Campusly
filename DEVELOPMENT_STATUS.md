@@ -1,6 +1,8 @@
 # V3 order loading
 
-O1 and O2 · high priority · TESTED · Optional summaries and participant-only details. Existing SQLite schema. Browser adoption pending. See TESTING_REPORT.md.
+O1 and O2 · high priority · VERIFIED [84ad802](https://github.com/ompatil279/Campusly/commit/84ad8021f89fcdfb239b1dbac4161243a112eefa) · Optional summaries and participant-only details. Existing SQLite schema. Browser uses the summary mode. See TESTING_REPORT.md.
+
+O3 and O4 · high priority · TESTED · Browser loads order details with messages. 390 px order search and pickup version passed. No database changes. Follow up on ignored clicks during refresh.
 
 # V3 recruitment milestone
 

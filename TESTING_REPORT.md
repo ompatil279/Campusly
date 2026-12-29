@@ -1,3 +1,7 @@
+## V3 order browser
+
+Chromium browser, design, motion, activity and exchange passed. Activity checks compact data, pickup version and messages after searching 21 orders. Corrected a selector to include the chat row. Exchange initially timed out opening Create under concurrent load, then passed alone. Investigate dismissal timing separately.
+
 ## V3 order API
 
 49 Python tests passed after correcting the buyer and seller fixture selection. Chromium activity passed. The pickup regression checks access denial, code expiry, summary size, order and chat parity.

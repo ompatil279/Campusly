@@ -384,7 +384,7 @@ async function go(n, id = 0, push = true) {
 actions.go = go;
 async function sync(live = false) {
   const token = ++epoch;
-  const data = await api("state");
+  const data = await api("state?compact_orders=true");
   data.projects.forEach((p) => (p.t = JSON.parse(p.terms)));
   const detail = rid
     ? await api((page === "Team" ? "team/" : "room/") + rid)

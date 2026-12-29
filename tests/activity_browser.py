@@ -91,7 +91,12 @@ with serve(8345) as url, sync_playwright() as pw:
     post(seller,"campus/accept",id=2,deal=1)
     post(requester,"campus/meet",id=2,deal=1,place="Library",meeting="2099-01-01T12:00")
     post(requester,"campus/talk",id=2,deal=1,body="See you there",nonce="orders_test_12345")
-    seller.goto(url+"/#/Orders")
+    with seller.expect_response(url + "/state?compact_orders=true") as refresh:
+        seller.goto(url+"/#/Orders")
+    summaries = refresh.value.json()["campus"]["deals"]
+    assert len(summaries) == 21
+    assert summaries[-1]["pickup"] == {"place": "Library"}
+    assert all("note" not in row and "seller_ok" not in row for row in summaries)
     results.get_by_text("20 of 21 orders").wait_for()
     assert results.locator(".card").count()==20
     seller.set_viewport_size({"width":390,"height":844})
@@ -102,8 +107,12 @@ with serve(8345) as url, sync_playwright() as pw:
     results.get_by_text("1 order",exact=True).wait_for()
     stage.select_option("Pickups")
     query.fill("library")
-    results.get_by_role("button",name="Tripod",exact=False).click()
+    with seller.expect_response(url + "/thread/1?detail=true") as detail:
+        results.get_by_role("button",name="Tripod",exact=False).click()
+    assert detail.value.json()["order"]["pickup"]["version"] == 1
     dialog.get_by_text("Library",exact=True).wait_for()
+    dialog.locator("#dealMessages .line").filter(has_text="See you there").wait_for()
+    assert dialog.locator("#pickupFailure").get_attribute("data-version") == "1"
     # Closing a role must update an applicant's open board without navigation.
     applicant = account("Applicant")
     terms = dict(title="Map", description="Campus routes", category="Web",

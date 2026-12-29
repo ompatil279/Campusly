@@ -968,10 +968,9 @@ const threadHTML = (msgs) =>
     )
     .join("");
 actions.order = async (id) => {
-  const o = orderById(id),
-    owner = o.owner === S.me.id,
-    confirmed = owner ? o.seller_ok : o.buyer_ok,
-    msgs = await api("thread/" + id);
+  const {order: o, messages: msgs} = await api("thread/" + id + "?detail=true");
+  const owner = o.owner === S.me.id,
+    confirmed = owner ? o.seller_ok : o.buyer_ok;
   markChannel("order",id,msgs);
   const op = (n, t) => btn("orderAction:" + n + ":" + id, t, "", "active");
   modal(

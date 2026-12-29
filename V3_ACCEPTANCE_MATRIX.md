@@ -21,7 +21,7 @@ No score has been assigned to the broader V3 backlog.
 
 | ID | Weight | Evidence required | Status |
 |---|---:|---|---|
-| O1 | 35 | Summary under half the full order bytes with stable IDs and fields | TESTED |
-| O2 | 25 | Detail access restricted to participants and current buyer code | TESTED |
-| O3 | 25 | Client loads summary and opens selected detail with chat | NOT STARTED |
-| O4 | 15 | Browser regression including filters and pickup place | NOT STARTED |
+| O1 | 35 | Summary under half the full order bytes with stable IDs and fields | VERIFIED |
+| O2 | 25 | Detail access restricted to participants and current buyer code | VERIFIED |
+| O3 | 25 | Client loads summary and opens selected detail with chat | TESTED |
+| O4 | 15 | Browser regression including filters and pickup place | TESTED |

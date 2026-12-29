@@ -1,6 +1,7 @@
 ## Order loading
 
 - Added optional compact order state and participant-only details alongside chat.
+- Browser refreshes omit full order details. Opening an order loads details with chat and binds the displayed pickup version to the report form.
 
 ## V3 development
 

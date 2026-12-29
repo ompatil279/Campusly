@@ -1,7 +1,7 @@
 function pickupPanel(o,owner){
   if (!["Booked","Reserved"].includes(o.stage) || o.kind==="Service") return "";
   const p=o.pickup, editable=!o.seller_ok && !o.buyer_ok;
-  const form=(id,html,label)=>'<form class="stack" id="'+id+'" data-id="'+o.id+'">'+html+submit(label)+'</form>';
+  const form=(id,html,label)=>'<form class="stack" id="'+id+'" data-id="'+o.id+'" data-version="'+(p?.version ?? "")+'">'+html+submit(label)+'</form>';
   const control=(op,label)=>btn("pickupAction:"+op+":"+o.id+":"+p.version,label,"","active");
   return '<section class="stack">'+
     (p ? info({Meeting:p.meeting.replace("T"," "),Place:p.place,Status:p.status})+
@@ -19,4 +19,4 @@ function pickupPanel(o,owner){
 actions.pickupAction=(op,id,version)=>updateOrder(op,id,{version});
 forms.meetingPlan=(d,f)=>updateOrder("meet",f.dataset.id,d);
 forms.handover=(d,f)=>updateOrder("confirm",f.dataset.id,d);
-forms.pickupFailure=(d,f)=>updateOrder("failed_pickup",f.dataset.id,{...d,version:orderById(f.dataset.id).pickup.version});
+forms.pickupFailure=(d,f)=>updateOrder("failed_pickup",f.dataset.id,{...d,version:Number(f.dataset.version)});
