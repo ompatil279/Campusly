@@ -49,3 +49,9 @@ In Projects, combine Saved only, Due within 7 days (today through seven days ahe
 Add comma-separated skills to your profile. In Projects, **Matches my skills** keeps projects sharing at least one whole skill. **For you** ranks by distinct matches, ignoring letter case and repeated spaces. **Fewest proposals** shows the least crowded listings first.
 
 Bookmark two or three projects and select **Compare saved**. You can compare any open bookmarks on the selected campus, even if current search filters hide them. Compare budgets in their original currencies, deadlines in UTC, proposals, skills, difficulty, location and deliverables. “Other skills” lists project skills absent from your profile. The comparison uses existing project data and creates no new records.
+
+## Planning project deadlines
+
+The blue weekly chart counts open projects matching campus, search and filters before a day is selected. Each bar shows the number due that day. Choose a date to narrow the cards, choose it again to clear, or browse another week. Changing weeks clears the date selection. Dates follow UTC. Checked skill labels match your profile.
+
+**Export deadlines** previews all open bookmarks on the selected campus regardless of the current search. Uncheck unwanted projects and download the .ics file. Import it into your preferred calendar as a one-time snapshot. Events include titles and dates, so use a private calendar. No calendar account connection or background sync is required.

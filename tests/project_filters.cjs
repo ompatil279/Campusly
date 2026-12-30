@@ -4,6 +4,7 @@ const vm = require("node:vm");
 const fs = require("node:fs");
 let search = "", focused = "";
 const ctx = vm.createContext({
+  TextEncoder,
   Date: class extends Date {
     constructor(...args) { super(...(args.length ? args : ["2026-12-30T12:00:00Z"])); }
   },
@@ -92,7 +93,7 @@ assert.equal(run("match(S.projects[1])"), 1);
 assert.equal(run("match(S.projects[2])"), 2);
 
 run(`
-  const feedback = {};
+  const feedback = {focus() {}};
   document.querySelector = () => feedback;
   modal = (title, html) => { feedback.html = html; };
   S.projects[0].t.title = "<Design>";
@@ -122,3 +123,60 @@ assert.match(compare("1","2","3"), /Choose different/);
 run("S.projects[0].saved = S.projects[1].saved = false; actions.pickProjects()");
 assert.match(run("feedback.html"), /Bookmark at least two/);
 console.log("Saved project comparison checks passed");
+
+run("actions.clear()");
+const board = results(["&#60;Design&#62;", ...all.slice(1)]);
+run('S.projects[0].t.title = "Design"');
+assert.match(board, /2 projects due/);
+assert.match(board, /31 Dec, 1 deadline/);
+assert.match(board, /Due tomorrow/);
+assert.match(board, /&#60;Design&#62;/);
+assert.match(board, /Matches your profile/);
+run('actions.projectDay("2026-12-31")');
+results(["Data"]);
+run('actions.projectDay("2026-12-31")');
+results(all);
+run('actions.projectWeek("next")');
+assert.match(results(all), /2 projects due/);
+run('actions.projectDay("2027-01-06")');
+results(["Design"]);
+run('actions.projectWeek("back")');
+results(all);
+run('actions.projectDay("2027-01-01")');
+results([]);
+run('actions.clear()');
+results(all);
+console.log("Deadline navigation, counts and escaping passed");
+
+run('S.projects[3].saved = false; actions.deadlineExport()');
+assert.match(run("feedback.html"), /Bookmark an open project/);
+run('S.projects[0].saved = true; actions.deadlineExport()');
+assert.match(run("feedback.html"), /2027-01-06/);
+assert.doesNotMatch(run("feedback.html"), /Expired|Elsewhere|Physics/);
+ctx.testTitle = "Café, AI; Project\\Plan\r\nBEGIN:VEVENT " + "अभ्यास".repeat(18);
+run("S.projects[0].t.title = testTitle");
+const file = run("projectCalendarFile(savedOpenProjects())");
+assert.equal(file.split("\r\nBEGIN:VEVENT\r\n").length, 2);
+assert.ok(file.endsWith("END:VCALENDAR\r\n"));
+assert.ok(file.includes("DTSTART;VALUE=DATE:20270106\r\n"));
+assert.ok(file.includes("CLASS:PRIVATE"));
+assert.ok(file.replace(/\r\n /g,"").includes("Café\\, AI\\; Project\\\\Plan BEGIN:VEVENT " + "अभ्यास".repeat(18)));
+for (const line of file.split("\r\n")) assert.ok(Buffer.byteLength(line) <= 75);
+assert.equal(run("projectCalendarFile([])"), "");
+assert.equal(run('projectCalendarFile([{id:1,t:{deadline:"2027-02-30"}}])'), "");
+console.log("Calendar preview, date validation and UTF-8 export passed");
+
+let downloaded;
+ctx.Blob = Blob;
+ctx.URL = {createObjectURL(blob) { downloaded = blob; return "blob:test"; }};
+ctx.document.body = {append() {}};
+ctx.document.createElement = () => ({click() {}, remove() {}});
+ctx.setTimeout = () => {};
+ctx.FormData = class { constructor(form) { this.form = form; } getAll() { return this.form; } };
+run("sheet.close = () => {}; forms.deadlineFile({}, ['1','6'])");
+assert.equal(downloaded, undefined);
+assert.match(run("feedback.textContent"), /still open and saved/);
+run("S.projects[3].saved = true; forms.deadlineFile({}, ['1'])");
+assert.equal(downloaded.type, "text/calendar;charset=utf-8");
+assert.equal(downloaded.size, Buffer.byteLength(file));
+console.log("Calendar selection and stale bookmark checks passed");
