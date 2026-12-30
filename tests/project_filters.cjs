@@ -92,7 +92,7 @@ assert.equal(run("match(S.projects[1])"), 1);
 assert.equal(run("match(S.projects[2])"), 2);
 
 run(`
-  const feedback = {};
+  const feedback = {focus() {}};
   document.querySelector = () => feedback;
   modal = (title, html) => { feedback.html = html; };
   S.projects[0].t.title = "<Design>";
@@ -122,3 +122,27 @@ assert.match(compare("1","2","3"), /Choose different/);
 run("S.projects[0].saved = S.projects[1].saved = false; actions.pickProjects()");
 assert.match(run("feedback.html"), /Bookmark at least two/);
 console.log("Saved project comparison checks passed");
+
+run("actions.clear()");
+const board = results(["&#60;Design&#62;", ...all.slice(1)]);
+run('S.projects[0].t.title = "Design"');
+assert.match(board, /2 projects due/);
+assert.match(board, /31 Dec, 1 deadline/);
+assert.match(board, /Due tomorrow/);
+assert.match(board, /&#60;Design&#62;/);
+assert.match(board, /Matches your profile/);
+run('actions.projectDay("2026-12-31")');
+results(["Data"]);
+run('actions.projectDay("2026-12-31")');
+results(all);
+run('actions.projectWeek("next")');
+assert.match(results(all), /2 projects due/);
+run('actions.projectDay("2027-01-06")');
+results(["Design"]);
+run('actions.projectWeek("back")');
+results(all);
+run('actions.projectDay("2027-01-01")');
+results([]);
+run('actions.clear()');
+results(all);
+console.log("Deadline navigation, counts and escaping passed");

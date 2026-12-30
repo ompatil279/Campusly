@@ -873,6 +873,82 @@ const projectShortcuts = {
   dueSoon: "Due within 7 days",
   unclaimed: "No proposals",
 };
+function projectWeek(offset = 0) {
+  const start = Date.parse(today()) + offset * 7 * 86400000;
+  return Array.from({length: 7}, (_, i) =>
+    new Date(start + i * 86400000).toISOString().slice(0, 10));
+}
+
+function deadlineStrip(projects, days, selected) {
+  const counts = new Map(days.map(d => [d, 0]));
+  for (const {t} of projects) {
+    if (counts.has(t.deadline)) counts.set(t.deadline, counts.get(t.deadline) + 1);
+  }
+  const dateLabel = (day, options) =>
+    new Date(day).toLocaleDateString("en-GB", {...options, timeZone: "UTC"});
+  const short = day => dateLabel(day, {day:"numeric", month:"short"});
+  const total = [...counts.values()].reduce((a,b) => a + b, 0);
+  const peak = Math.max(1, ...counts.values());
+  const cells = days.map(day => {
+    const count = counts.get(day);
+    const label = short(day) + ", " + count + (count === 1 ? " deadline" : " deadlines");
+    const height = Math.ceil(32 * count / peak);
+    return `<button type="button" data-act="projectDay:${day}" aria-label="${esc(label)}"
+      aria-pressed="${day === selected}" ${day === today() ? 'aria-current="date"' : ""}>
+      <span>${dateLabel(day, {weekday:"short"})}</span><b>${day.slice(-2)}</b>
+      <svg aria-hidden="true" viewBox="0 0 32 34"><rect x="1" y="${33-height}" width="30" height="${height}" rx="4"/></svg>
+      <strong>${count}</strong></button>`;
+  }).join("");
+  return `<section class="deadline-strip" aria-label="Project deadlines">
+    <div class="deadline-summary"><span>DEADLINES · UTC</span>
+    <h2>${total} ${total === 1 ? "project" : "projects"} due</h2>
+    <div class="row">${'<button type="button" data-act="projectWeek:back" aria-label="Previous week" ' + (filter.weekOffset ? "" : "disabled") + '>' + icon("chevron-left") + '</button>'}
+    <b>${short(days[0])} – ${short(days[6])}</b>
+    ${'<button type="button" data-act="projectWeek:next" aria-label="Next week">' + icon("chevron-right") + '</button>'}</div>
+    ${selected ? btn("projectDay:"+selected,"Clear "+short(selected),"x") :
+      filter.weekOffset ? btn("projectWeek:today","Back to today","calendar") : "<small>Select a day to filter projects</small>"}
+    </div><div class="deadline-days">${cells}</div></section>`;
+}
+
+function updateProjectCalendar(changes, action) {
+  const form = $("#search");
+  if (form) Object.assign(filter, Object.fromEntries(new FormData(form)));
+  Object.assign(filter, changes);
+  render();
+  $(`.deadline-days [data-act="${action}"], .deadline-summary [data-act="${action}"]:not([data-act^="projectDay:"])`)?.focus({preventScroll:true});
+}
+actions.projectWeek = direction => {
+  const offset = filter.weekOffset || 0;
+  const weekOffset = direction === "today" ? 0 : Math.max(0, offset + (direction === "next" ? 1 : -1));
+  updateProjectCalendar({weekOffset, selectedDay:""}, "projectWeek:" + (weekOffset ? direction : "next"));
+};
+actions.projectDay = day => {
+  if (!projectWeek(filter.weekOffset).includes(day)) return;
+  updateProjectCalendar({selectedDay: filter.selectedDay === day ? "" : day}, "projectDay:" + day);
+};
+
+function projectTiles(items, profile) {
+  if (!items.length) return cards([]);
+  return '<div class="grid listings project-tiles">' + items.map(p => {
+    const {shared, other} = projectFit(p, profile);
+    const days = (Date.parse(p.t.deadline) - Date.parse(today())) / 86400000;
+    const due = days === 0 ? "Due today" : days === 1 ? "Due tomorrow" : days + " days left";
+    const skills = [...shared, ...other];
+    const chips = skills.slice(0, 4).map((skill, i) =>
+      i < shared.length ? '<span class="tag" title="Matches your profile">' + icon("check") + esc(skill) + '</span>'
+        : '<span class="tag neutral-skill">' + esc(skill) + '</span>').join("");
+    const saveLabel = (p.saved ? "Remove bookmark for " : "Bookmark ") + p.t.title;
+    return `<article class="card project-tile">
+      <div class="row between"><span class="project-kind">${esc(p.t.category || "Project")}</span>
+      <button type="button" class="plain" aria-label="${esc(saveLabel)}" aria-pressed="${!!p.saved}" data-act="save:${p.id}">${icon("bookmark")}</button></div>
+      <div><h3>${esc(p.t.title)}</h3><small>${esc(person(p.owner).name)} · ${p.proposals} ${p.proposals === 1 ? "proposal" : "proposals"}</small></div>
+      <p>${esc(p.t.description?.slice(0,140))}</p>
+      <div class="row">${chips}${skills.length > 4 ? tag("+" + (skills.length - 4)) : ""}</div>
+      <small class="row">${icon("calendar-days")}${due} · ${esc(p.t.deadline)}</small>
+      <div class="row between line"><b class="money">${money(p.t)}</b>${btn("details:"+p.id,"View","arrow-up-right","active")}</div>
+    </article>`;
+  }).join("") + "</div>";
+}
 views.Explore = () => {
   const end = new Date(today() + "T00:00:00Z");
   end.setUTCDate(end.getUTCDate() + 7);
@@ -911,6 +987,10 @@ views.Explore = () => {
       (!f.deadline || p.t.deadline <= f.deadline) &&
       (!f.after || p.created >= Date.parse(f.after) / 1000),
   );
+  const days = projectWeek(f.weekOffset);
+  const selected = days.includes(f.selectedDay) ? f.selectedDay : "";
+  const strip = deadlineStrip(list, days, selected);
+  if (selected) list = list.filter(p => p.t.deadline === selected);
   const scores = new Map();
   if (f.sort === "For you") {
     for (const p of list) scores.set(p.id, match(p, profile));
@@ -928,6 +1008,7 @@ views.Explore = () => {
   );
   return (
     row(title("Explore projects"), btn("pickProjects", "Compare saved", "columns-2", "active")) +
+    strip +
     (f.sort === "For you" && !profile.size ? "<small>Add comma-separated skills to your profile to personalize results.</small>" : "") +
     '<div class="row" role="group" aria-label="Quick project filters">' +
     Object.entries(profile.size || f.skillMatch ? {...projectShortcuts, skillMatch: "Matches my skills"} : projectShortcuts).map(([key, label]) => {
@@ -986,7 +1067,7 @@ views.Explore = () => {
       )
       .join("") +
     "</div>" +
-    cards(list)
+    projectTiles(list, profile)
   );
 };
 forms.search = (d) => {

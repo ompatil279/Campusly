@@ -920,3 +920,55 @@ body:has(#connection:not(:empty)) #sheet[open]::before {
   color: var(--soft);
 }
 .project-comparison button { display: block; margin-top: 8px; }
+
+/* Project explorer */
+.deadline-strip {
+  display: grid;
+  grid-template-columns: minmax(210px, 2fr) minmax(320px, 3fr);
+  align-items: center;
+  gap: 24px;
+  padding: clamp(18px, 3vw, 32px);
+  border-radius: var(--card-radius);
+  color: white;
+  background: radial-gradient(ellipse at 85% 130%, #37a5ff 0%, transparent 58%),
+    linear-gradient(115deg, #092e82, #074aca 58%, #0655dc);
+  box-shadow: 0 10px 24px #063d9b21;
+}
+.deadline-summary { display: grid; gap: 10px; justify-items: start; }
+.deadline-summary > span { font-size: 11px; letter-spacing: .14em; font-weight: 700; }
+.deadline-summary h2 { font-size: clamp(24px, 3vw, 34px); }
+.deadline-summary small { color: #eff7ff; }
+.deadline-summary .row { font-size: 13px; }
+.deadline-strip button {
+  background: #ffffff12; color: white; border-color: #ffffff30;
+  padding: 8px; border-radius: 12px;
+}
+.deadline-strip button:disabled { opacity: .45; cursor: default; }
+.deadline-strip button:focus-visible { outline: 3px solid white; outline-offset: 2px; }
+.deadline-strip button:hover:not(:disabled) { background: #ffffff30; }
+.deadline-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 6px; }
+.deadline-days button { display: grid; justify-items: center; padding: 12px 0; gap: 5px; }
+.deadline-days button[aria-current] { border-color: white; }
+.deadline-days button[aria-pressed="true"],
+.deadline-days button[aria-pressed="true"]:hover { color: #073eaa; background: white; }
+.deadline-days svg { width: 28px; height: 34px; fill: currentColor; }
+.deadline-days span { font-size: 11px; }
+.deadline-days b { font-size: 19px; }
+.project-tiles .project-tile {
+  display: grid; grid-template-rows: auto auto 1fr auto auto auto;
+  gap: 13px; border: 1px solid var(--edge); padding-top: 14px;
+}
+.project-tile:hover { border-color: var(--accent); box-shadow: var(--lift); }
+.project-tile h3 { font-size: 21px; margin-bottom: 6px; }
+.project-kind { font-size: 12px; font-weight: 700; color: var(--accent); letter-spacing: .04em; }
+.project-tile button[aria-pressed="true"] svg { color: var(--accent); fill: currentColor; }
+.project-tile .tag svg { width: 14px; height: 14px; }
+.project-tile .neutral-skill { color: var(--soft); background: var(--bg); }
+.project-tile .row { gap: 6px; }
+@media (max-width: 900px) {
+  .deadline-strip { grid-template-columns: minmax(0,1fr); gap: 14px; padding: 16px; }
+  .deadline-days { gap: 3px; }
+  .deadline-days button { border-radius: 9px; padding: 8px 0; }
+  .deadline-days svg { width: 20px; height: 24px; }
+  .deadline-days span { font-size: 10px; }
+}
