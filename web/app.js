@@ -813,6 +813,61 @@ function projectFit(p, profile) {
 // The home dashboard also ranks projects through this helper.
 const match = (p, profile = projectSkillMap(JSON.parse(S.me.profile).skills)) =>
   projectFit(p, profile).shared.length;
+const savedOpenProjects = () => openProjects().filter(p => p.saved);
+actions.pickProjects = () => {
+  const saved = savedOpenProjects();
+  if (saved.length < 2) {
+    modal("Compare projects", "<p>Bookmark at least two open projects on this campus to compare them.</p>");
+    return;
+  }
+  const picker = (name, label, selected) =>
+    '<label>' + label + '<select name="' + name + '">' +
+    (selected === undefined ? '<option value="">None</option>' : "") +
+    saved.map(p => '<option value="' + p.id + '"' +
+      (p === selected ? " selected" : "") + '>' + esc(p.t.title) + " · #" + p.id +
+      '</option>').join("") + "</select></label>";
+  modal("Compare saved projects", '<form class="stack" id="compareProjects">' +
+    picker("first", "First project", saved[0]) +
+    picker("second", "Second project", saved[1]) +
+    picker("third", "Third project (optional)") + submit("Compare") + "</form>");
+};
+forms.compareProjects = ({first, second, third}) => {
+  const saved = savedOpenProjects();
+  const ids = [first, second];
+  if (third) ids.push(third);
+  const projects = ids.map(id => saved.find(p => String(p.id) === id));
+  if (projects.some(p => !p) || new Set(projects).size !== projects.length) {
+    $("#feedback").textContent = "Choose different projects that are still saved and open.";
+    return;
+  }
+  const profile = projectSkillMap(JSON.parse(S.me.profile).skills);
+  const start = Date.parse(today());
+  const columns = projects.map(p => ({
+    p, fit: projectFit(p, profile),
+    days: (Date.parse(p.t.deadline) - start) / 86400000,
+  }));
+  const rows = [
+    ["Budget", c => money(c.p.t)],
+    ["Pricing", c => c.p.t.pricing],
+    ["Deadline", c => c.p.t.deadline],
+    ["Time left", c => c.days === 0 ? "Due today" : c.days === 1 ? "1 day" : c.days + " days"],
+    ["Proposals", c => c.p.proposals],
+    ["Shared skills", c => c.fit.shared.join(", ") || "None listed"],
+    ["Other skills", c => c.fit.other.join(", ") || "None listed"],
+    ["Difficulty", c => c.p.t.difficulty],
+    ["Location", c => c.p.t.location],
+    ["Deliverables", c => c.p.t.deliverables],
+  ];
+  modal("Project comparison",
+    '<div class="project-comparison" tabindex="0" role="region" aria-label="Project details">' +
+    '<table><thead><tr><th scope="col">Project</th>' +
+    projects.map(p => '<th scope="col">' + esc(p.t.title) + " · #" + p.id +
+      btn("details:" + p.id, "View", "", "active") + "</th>").join("") +
+    "</tr></thead><tbody>" +
+    rows.map(([label, value]) => '<tr><th scope="row">' + label + "</th>" +
+      columns.map(c => "<td>" + esc(value(c) ?? "—") + "</td>").join("") + "</tr>").join("") +
+    "</tbody></table></div>" + btn("pickProjects", "Change projects", "columns-2"));
+};
 const projectShortcuts = {
   bookmarked: "Saved only",
   dueSoon: "Due within 7 days",
@@ -872,7 +927,7 @@ views.Explore = () => {
       })[f.sort] || 0,
   );
   return (
-    title("Explore projects") +
+    row(title("Explore projects"), btn("pickProjects", "Compare saved", "columns-2", "active")) +
     (f.sort === "For you" && !profile.size ? "<small>Add comma-separated skills to your profile to personalize results.</small>" : "") +
     '<div class="row" role="group" aria-label="Quick project filters">' +
     Object.entries(profile.size || f.skillMatch ? {...projectShortcuts, skillMatch: "Matches my skills"} : projectShortcuts).map(([key, label]) => {

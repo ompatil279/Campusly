@@ -90,3 +90,35 @@ console.log("Skill and proposal ranking checks passed");
 assert.equal(run("match(S.projects[0])"), 0);
 assert.equal(run("match(S.projects[1])"), 1);
 assert.equal(run("match(S.projects[2])"), 2);
+
+run(`
+  const feedback = {};
+  document.querySelector = () => feedback;
+  modal = (title, html) => { feedback.html = html; };
+  S.projects[0].t.title = "<Design>";
+  S.projects[1].saved = true;
+  S.projects[2].t.deliverables = "A & B";
+  actions.pickProjects();
+`);
+assert.match(run("feedback.html"), /&#60;Design&#62;/);
+assert.doesNotMatch(run("feedback.html"), /Expired|Elsewhere/);
+const compare = (first, second, third = "") => {
+  ctx.selection = {first, second, third};
+  run("feedback.textContent = ''; forms.compareProjects(selection)");
+  return run("feedback.textContent || feedback.html");
+};
+assert.match(compare("1","1"), /Choose different/);
+assert.match(compare("1","5"), /Choose different/);
+assert.match(compare("1","6"), /Choose different/);
+const pair = compare("1","2");
+assert.match(pair, /7 days/);
+assert.match(pair, /Due today/);
+assert.match(pair, /<td>Java<\/td>/);
+assert.match(pair, /<td>JavaScript<\/td>/);
+assert.match(pair, /<td>0<\/td>/);
+assert.match(compare("1","2","3"), /A &#38; B/);
+run("S.projects[2].saved = false");
+assert.match(compare("1","2","3"), /Choose different/);
+run("S.projects[0].saved = S.projects[1].saved = false; actions.pickProjects()");
+assert.match(run("feedback.html"), /Bookmark at least two/);
+console.log("Saved project comparison checks passed");
