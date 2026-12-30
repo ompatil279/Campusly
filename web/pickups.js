@@ -44,12 +44,18 @@ actions.pickupSchedule = async () => {
 };
 
 function pickupDownload(id, version) {
-  return btn("pickupCalendar:" + id + ":" + version, "Add to calendar", "calendar") +
+  return '<label>Calendar reminder<select id="pickupReminder' + id + '">' +
+    '<option value="0">No reminder</option><option value="15">15 minutes before</option>' +
+    '<option value="30">30 minutes before</option><option value="60">1 hour before</option>' +
+    '</select></label>' +
+    btn("pickupCalendar:" + id + ":" + version, "Add to calendar", "calendar") +
     "<small>Campus local time. Download again if the meeting changes.</small>";
 }
 
 actions.pickupCalendar = async (id, version) => {
-  const response = await fetch("/pickups/" + id + ".ics?version=" + version);
+  const reminder = $("#pickupReminder" + id).value;
+  const params = new URLSearchParams({version, reminder});
+  const response = await fetch("/pickups/" + id + ".ics?" + params);
   if (!response.ok) throw new Error("Pickup unavailable. Reopen the schedule for the latest time.");
   const link = document.createElement("a");
   link.href = URL.createObjectURL(await response.blob());

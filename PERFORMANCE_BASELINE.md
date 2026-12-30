@@ -37,3 +37,6 @@ after authentication. It returns active meetings only. No latency claim.
 
 Calendar downloads add one lookup scoped to the selected order when requested.
 Routine state payload and query count are unchanged. No new dependency.
+
+P5 · Same synthetic confirmed meeting, 282 bytes without an alarm and 369 bytes
+with a 15, 30 or 60 minute display alarm. No extra request or database query.

@@ -1,3 +1,9 @@
+## Calendar reminders
+
+51 Python tests and Chromium activity and exchange flows passed. An independent check using icalendar 7.3.3 parsed four files downloaded in Chromium. The default had no alarm and each other file had one display alarm with the chosen lead time. The parser was used only for testing. Physical device alerts remain untested.
+
+[Mobile reminder picker](docs/v3/pickup-reminder.png)
+
 ## Pickup calendar
 
 51 Python tests and all five Chromium suites passed. The 360 px test saved the event and verified the place and time. Server checks cover stale versions, participant restrictions, UTF-8 folding, escaped text, no-store and omission of private notes and handover codes. No physical calendar app was tested.

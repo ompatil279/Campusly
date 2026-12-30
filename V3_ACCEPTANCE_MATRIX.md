@@ -37,5 +37,7 @@ open Create, release the response and check that the service form still opens.
 |---|---:|---|---|
 | P1 | 30 | Ordered schedule, participant visibility, blocked and failed exclusions | VERIFIED |
 | P2 | 20 | Phone layout and navigation to the proposal | VERIFIED |
-| P3 | 30 | Confirmed current version only, private calendar data | TESTED |
-| P4 | 20 | Download and verify event on phone viewport | TESTED |
+| P3 | 30 | Confirmed current version only, private calendar data | VERIFIED |
+| P4 | 20 | Download and verify event on phone viewport | VERIFIED |
+
+P5 · Optional calendar reminder extension · TESTED. Default off, 15, 30 and 60 minutes checked in downloaded files. No additional weight in the original P1–P4 score.

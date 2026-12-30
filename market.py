@@ -302,14 +302,15 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
             return pickups.schedule(q, user(q, req)["id"])
 
     @app.get("/pickups/{i}.ics")
-    def pickup_event(i: int, version: int, req: Request):
+    def pickup_event(i: int, version: int, req: Request, reminder: int = 0):
         with db() as q:
             meetings = pickups.schedule(q, user(q, req)["id"], i)
             allow(meetings)
             meeting = meetings[0]
             valid(meeting["status"] == "Agreed" and meeting["version"] == version,
                   "Meeting changed. Refresh the pickup schedule.", 409)
-            return Response(pickups.calendar_event(meeting), media_type="text/calendar",
+            valid(reminder in (0, 15, 30, 60), "Choose a listed reminder time")
+            return Response(pickups.calendar_event(meeting, reminder), media_type="text/calendar",
                             headers={"Content-Disposition": f"attachment; filename=pickup-{i}.ics"})
 
     @app.get("/thread/{i}")

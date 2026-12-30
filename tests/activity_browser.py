@@ -141,12 +141,16 @@ with serve(8345) as url, sync_playwright() as pw:
     requester.goto(url + "/#/Orders")
     requester.get_by_role("button", name="Pickup schedule").click()
     requester.locator("#sheet").get_by_text("Confirmed", exact=True).wait_for()
+    reminder = requester.get_by_label("Calendar reminder")
+    assert reminder.input_value() == "0"
+    reminder.select_option("30")
     with requester.expect_download() as download:
         requester.get_by_role("button", name="Add to calendar").click()
     assert download.value.suggested_filename == "pickup-1.ics"
     event = download.value.path().read_text()
     assert "LOCATION:Library" in event and "DTSTART:20990101T120000" in event
     assert "See you there" not in event
+    assert "TRIGGER:-PT30M" in event and event.count("BEGIN:VALARM") == 1
     assert requester.locator("#sheet").evaluate("el => el.scrollWidth <= el.clientWidth")
     # Closing a role must update an applicant's open board without navigation.
     applicant = account("Applicant")

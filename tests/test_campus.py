@@ -480,6 +480,16 @@ class Exchange(unittest.TestCase):
             self.assertIn(r"LOCATION:Library\, Hall\; B\nATTENDEE:No " + "पुणे" * 12, body)
             self.assertNotIn(code, body)
             self.assertNotIn("Private note", body)
+            self.assertNotIn("VALARM", body)
+        for minutes in (15, 30, 60):
+            alarm = self.b.get(f"{path}&reminder={minutes}").text
+            self.assertEqual(alarm.count("BEGIN:VALARM"), 1)
+            self.assertIn(f"TRIGGER:-PT{minutes}M\r\n", alarm)
+            self.assertIn("DESCRIPTION:Campusly pickup\r\nEND:VALARM", alarm)
+            self.assertNotIn(code, alarm)
+        self.assertEqual(self.c.get(path + "&reminder=15").status_code, 403)
+        for invalid in (-1, 10, 999):
+            self.assertEqual(self.b.get(f"{path}&reminder={invalid}").status_code, 422)
         self.change(self.a, "meet", **data, place="Gate", meeting="2099-01-02T14:30")
         self.change(self.b, "agree", **data, version=2)
         self.assertEqual(self.a.get(path).status_code, 409)

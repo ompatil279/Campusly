@@ -1,5 +1,6 @@
 ## Pickup coordination
 
+- Choose an optional reminder when saving a confirmed pickup to a calendar.
 - View active pickup proposals and confirmed meetings in date order from Orders.
 - Export agreed pickup times and locations as private calendar files. Re-download after rescheduling.
 

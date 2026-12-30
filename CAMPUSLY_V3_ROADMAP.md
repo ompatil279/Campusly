@@ -37,3 +37,6 @@ state response deliberately held until after Create opens.
 08 Show the participant's active pickup plans in time order and link to the matching conversation.
 09 Download an agreed pickup as a calendar event. Recheck agreement and version at download.
 Both changes use the existing pickups table. Deploy Python routes before browser assets.
+
+10 Allow optional calendar reminders for confirmed meetings. Deploy server before
+browser assets. Alerts depend on calendar import and device notification settings.

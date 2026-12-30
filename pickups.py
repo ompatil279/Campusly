@@ -56,7 +56,7 @@ def verify(q,j,d,mine,now,allow,valid):
         q("UPDATE pickups SET code=NULL,expires=NULL WHERE d=?",(j,))
 
 
-def calendar_event(meeting):
+def calendar_event(meeting, reminder=0):
     """Use floating local time, matching the campus time entered by the participants."""
     def escape(value):
         return (value.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,")
@@ -79,6 +79,9 @@ def calendar_event(meeting):
         f"SEQUENCE:{meeting['version']}", datetime.now(UTC).strftime("DTSTAMP:%Y%m%dT%H%M%SZ"),
         start.strftime("DTSTART:%Y%m%dT%H%M%S"), "CLASS:PRIVATE",
         "SUMMARY:Pickup - " + escape(meeting["title"]), "LOCATION:" + escape(meeting["place"]),
-        "END:VEVENT", "END:VCALENDAR",
     ]
+    if reminder:
+        lines.extend(["BEGIN:VALARM", "ACTION:DISPLAY", f"TRIGGER:-PT{reminder}M",
+                      "DESCRIPTION:Campusly pickup", "END:VALARM"])
+    lines.extend(["END:VEVENT", "END:VCALENDAR"])
     return "".join(part + "\r\n" for line in lines for part in fold(line))
