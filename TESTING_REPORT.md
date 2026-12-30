@@ -1,3 +1,9 @@
+## Pickup calendar
+
+51 Python tests and all five Chromium suites passed. The 360 px test saved the event and verified the place and time. Server checks cover stale versions, participant restrictions, UTF-8 folding, escaped text, no-store and omission of private notes and handover codes. No physical calendar app was tested.
+
+[390 px schedule with synthetic meetings](docs/v3/pickup-schedule.png)
+
 ## Pickup schedule
 
 50 Python tests passed. Chromium activity passed at 390 px after checking unread status before opening the proposal. The schedule fits the dialog and opens the correct order. Project filter checks also passed.

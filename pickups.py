@@ -1,9 +1,11 @@
 """Optional meeting for reserved orders. Only the buyer sees the code."""
-from datetime import datetime
+from datetime import UTC, datetime
 import secrets
 
 
-def schedule(q, u):
+def schedule(q, u, order_id=None):
+    scope = " AND d.id=?" if order_id is not None else ""
+    params = (u, u, u) if order_id is None else (u, u, u, order_id)
     return q("""SELECT d.id, l.title, p.place, p.meeting, p.status, p.version,
                        p.proposed != ? AND p.status='Proposed' AS needs_reply
                 FROM pickups p JOIN deals d ON d.id=p.d JOIN listings l ON l.id=d.l
@@ -11,7 +13,7 @@ def schedule(q, u):
                   AND p.status IN ('Proposed','Agreed')
                   AND NOT EXISTS (SELECT 1 FROM blocks WHERE
                       (u=d.u AND b=l.owner) OR (u=l.owner AND b=d.u))
-                ORDER BY p.meeting, d.id""", (u, u, u)).fetchall()
+                """ + scope + " ORDER BY p.meeting, d.id", params).fetchall()
 
 
 def update(q,u,j,d,action,now,text,allow,valid,amount,other):
@@ -52,3 +54,31 @@ def verify(q,j,d,mine,now,allow,valid):
         valid(p["code"] and p["expires"]>now() and p["code"]==d.get("code"),
               "Ask for a current handover code")
         q("UPDATE pickups SET code=NULL,expires=NULL WHERE d=?",(j,))
+
+
+def calendar_event(meeting):
+    """Use floating local time, matching the campus time entered by the participants."""
+    def escape(value):
+        return (value.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,")
+                .replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\\n"))
+
+    def fold(line):
+        # Keep physical lines within 75 octets, including the continuation space.
+        part = ""
+        for char in line:
+            if len((part + char).encode()) > 75:
+                yield part
+                part = " "
+            part += char
+        yield part
+
+    start = datetime.strptime(meeting["meeting"], "%Y-%m-%dT%H:%M")
+    lines = [
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Campusly//Pickups//EN",
+        "BEGIN:VEVENT", f"UID:pickup-{meeting['id']}@campusly",
+        f"SEQUENCE:{meeting['version']}", datetime.now(UTC).strftime("DTSTAMP:%Y%m%dT%H%M%SZ"),
+        start.strftime("DTSTART:%Y%m%dT%H%M%S"), "CLASS:PRIVATE",
+        "SUMMARY:Pickup - " + escape(meeting["title"]), "LOCATION:" + escape(meeting["place"]),
+        "END:VEVENT", "END:VCALENDAR",
+    ]
+    return "".join(part + "\r\n" for line in lines for part in fold(line))

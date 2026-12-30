@@ -301,6 +301,17 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
         with db() as q:
             return pickups.schedule(q, user(q, req)["id"])
 
+    @app.get("/pickups/{i}.ics")
+    def pickup_event(i: int, version: int, req: Request):
+        with db() as q:
+            meetings = pickups.schedule(q, user(q, req)["id"], i)
+            allow(meetings)
+            meeting = meetings[0]
+            valid(meeting["status"] == "Agreed" and meeting["version"] == version,
+                  "Meeting changed. Refresh the pickup schedule.", 409)
+            return Response(pickups.calendar_event(meeting), media_type="text/calendar",
+                            headers={"Content-Disposition": f"attachment; filename=pickup-{i}.ics"})
+
     @app.get("/thread/{i}")
     def thread(i: int, req: Request, before: int = 0, detail: bool = False):
         with db() as q:

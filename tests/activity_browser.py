@@ -107,6 +107,7 @@ with serve(8345) as url, sync_playwright() as pw:
     results.get_by_text("1 order",exact=True).wait_for()
     seller.get_by_role("button", name="Pickup schedule").click()
     dialog.get_by_text("Needs your reply", exact=True).wait_for()
+    assert not dialog.get_by_role("button", name="Add to calendar").count()
     dialog.get_by_text("Library", exact=True).wait_for()
     assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth")
     dialog.get_by_role("button", name="Review proposal").click()
@@ -134,6 +135,19 @@ with serve(8345) as url, sync_playwright() as pw:
         held[0].continue_()
     create.click()
     dialog.locator('[name="title"]').wait_for()
+    # Confirm the proposal in another session and download the current meeting.
+    post(seller, "campus/agree", id=2, deal=1, version=1)
+    requester.goto("about:blank")
+    requester.goto(url + "/#/Orders")
+    requester.get_by_role("button", name="Pickup schedule").click()
+    requester.locator("#sheet").get_by_text("Confirmed", exact=True).wait_for()
+    with requester.expect_download() as download:
+        requester.get_by_role("button", name="Add to calendar").click()
+    assert download.value.suggested_filename == "pickup-1.ics"
+    event = download.value.path().read_text()
+    assert "LOCATION:Library" in event and "DTSTART:20990101T120000" in event
+    assert "See you there" not in event
+    assert requester.locator("#sheet").evaluate("el => el.scrollWidth <= el.clientWidth")
     # Closing a role must update an applicant's open board without navigation.
     applicant = account("Applicant")
     terms = dict(title="Map", description="Campus routes", category="Web",

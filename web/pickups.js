@@ -5,6 +5,7 @@ function pickupPanel(o,owner){
   const control=(op,label)=>btn("pickupAction:"+op+":"+o.id+":"+p.version,label,"","active");
   return '<section class="stack">'+
     (p ? info({Meeting:p.meeting.replace("T"," "),Place:p.place,Status:p.status})+
+      (p.status==="Agreed" ? pickupDownload(o.id, p.version) : "")+
       (p.status==="Proposed" && p.proposed!==S.me.id ? control("agree","Agree to meeting"):"")+
       (p.status==="Agreed" && !o.seller_ok ? owner ?
         form("handover",input("code","Buyer’s one-time code"),"Confirm with code") :
@@ -34,9 +35,25 @@ actions.pickupSchedule = async () => {
       row(tag(label), '<time datetime="' + esc(m.meeting) + '">' + esc(when) + '</time>') +
       '<strong>' + esc(m.title) + '</strong><span>' + esc(m.place) + '</span>' +
       btn("order:" + m.id, m.needs_reply ? "Review proposal" : "Open order", "package", "active") +
+      (m.status === "Agreed" ? pickupDownload(m.id, m.version) : "") +
       '</article>';
   });
   modal("Pickup schedule", cards.length ?
     '<small>Active orders · All times are campus local.</small>' + cards.join("") :
     empty("No pickups planned. Open a reserved order to suggest a meeting."));
+};
+
+function pickupDownload(id, version) {
+  return btn("pickupCalendar:" + id + ":" + version, "Add to calendar", "calendar") +
+    "<small>Campus local time. Download again if the meeting changes.</small>";
+}
+
+actions.pickupCalendar = async (id, version) => {
+  const response = await fetch("/pickups/" + id + ".ics?version=" + version);
+  if (!response.ok) throw new Error("Pickup unavailable. Reopen the schedule for the latest time.");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(await response.blob());
+  link.download = "pickup-" + id + ".ics";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 };

@@ -34,3 +34,6 @@ stages and checks the summary stays below half the full size.
 The previous Orders view had no schedule. The new schedule adds no fields or queries
 to routine state refreshes. Opening it makes one request with one schedule SELECT
 after authentication. It returns active meetings only. No latency claim.
+
+Calendar downloads add one lookup scoped to the selected order when requested.
+Routine state payload and query count are unchanged. No new dependency.

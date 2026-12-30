@@ -455,6 +455,36 @@ class Exchange(unittest.TestCase):
         self.assertEqual(agenda(self.b), [])
         self.assertEqual(agenda(self.a), [])
 
+    def test_pickup_calendar(self):
+        listing = self.post(self.a, "Sale")
+        deal = self.change(self.b, "offer", id=listing, price=300, note="Private note")["deal"]
+        data = dict(id=listing, deal=deal)
+        self.change(self.a, "accept", **data)
+        place = "Library, Hall; B\nATTENDEE:No " + "पुणे" * 12
+        self.change(self.a, "meet", **data, place=place, meeting="2099-01-01T12:00")
+        path = f"/pickups/{deal}.ics?version=1"
+        self.assertEqual(self.b.get(path).status_code, 409)
+        self.change(self.b, "agree", **data, version=1)
+        self.change(self.b, "issue_code", **data, version=1)
+        code = self.state(self.b)["deals"][0]["pickup"]["code"]
+        self.assertEqual(self.c.get(path).status_code, 403)
+        for client in (self.a, self.b):
+            event = client.get(path)
+            self.assertEqual(event.status_code, 200)
+            self.assertIn("text/calendar", event.headers["content-type"])
+            self.assertIn("no-store", event.headers["cache-control"])
+            self.assertIn("attachment", event.headers["content-disposition"])
+            self.assertTrue(all(len(line) <= 75 for line in event.content.split(b"\r\n")))
+            body = event.text.replace("\r\n ", "")
+            self.assertIn("DTSTART:20990101T120000\r\n", body)
+            self.assertIn(r"LOCATION:Library\, Hall\; B\nATTENDEE:No " + "पुणे" * 12, body)
+            self.assertNotIn(code, body)
+            self.assertNotIn("Private note", body)
+        self.change(self.a, "meet", **data, place="Gate", meeting="2099-01-02T14:30")
+        self.change(self.b, "agree", **data, version=2)
+        self.assertEqual(self.a.get(path).status_code, 409)
+        self.assertIn("SEQUENCE:2", self.a.get(f"/pickups/{deal}.ics?version=2").text)
+
     def test_pickup(self):
         i=self.post(self.a,"Sale")
         j=self.change(self.b,"offer",id=i,price=300,note="Gate")["deal"]

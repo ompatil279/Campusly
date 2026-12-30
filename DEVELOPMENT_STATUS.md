@@ -1,6 +1,8 @@
 # V3 pickup coordination
 
-P1–P2 · high priority · TESTED · Orders schedule and direct proposal review, using the existing SQLite data. Calendar export pending.
+P1–P2 · high priority · VERIFIED [ebb0303](https://github.com/ompatil279/Campusly/commit/ebb03038c2421d8a40660c464927b953f70ba3e1) · Orders schedule and direct proposal review, using the existing SQLite data.
+
+P3–P4 · medium priority · TESTED · Calendar button on schedule and order views, version-checked server download, no migration. Mobile Chromium download passed. Calendar app imports remain untested. See PR 3 for the revision.
 
 # V3 order loading
 

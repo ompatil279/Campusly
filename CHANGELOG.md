@@ -1,6 +1,7 @@
 ## Pickup coordination
 
 - View active pickup proposals and confirmed meetings in date order from Orders.
+- Export agreed pickup times and locations as private calendar files. Re-download after rescheduling.
 
 ## Order loading
 

@@ -35,7 +35,7 @@ open Create, release the response and check that the service form still opens.
 
 | ID | Weight | Evidence | Status |
 |---|---:|---|---|
-| P1 | 30 | Ordered schedule, participant visibility, blocked and failed exclusions | TESTED |
-| P2 | 20 | Phone layout and navigation to the proposal | TESTED |
-| P3 | 30 | Confirmed current version only, private calendar data | NOT STARTED |
-| P4 | 20 | Download and verify event on phone viewport | NOT STARTED |
+| P1 | 30 | Ordered schedule, participant visibility, blocked and failed exclusions | VERIFIED |
+| P2 | 20 | Phone layout and navigation to the proposal | VERIFIED |
+| P3 | 30 | Confirmed current version only, private calendar data | TESTED |
+| P4 | 20 | Download and verify event on phone viewport | TESTED |
