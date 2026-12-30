@@ -511,6 +511,23 @@ def upload_content_matches(name: str, data: bytes) -> bool:
     return False
 
 
+def storage_usage(q, u):
+    row = q("SELECT count(*) n, coalesce(sum(length(content)),0) bytes FROM files WHERE u=?", (u,)).fetchone()
+    return dict(files=row["n"], bytes=row["bytes"], max_files=100, max_bytes=100000000)
+
+
+def enforce_storage_quota(q, u, size):
+    usage = storage_usage(q, u)
+    check(usage["files"] < usage["max_files"] and usage["bytes"] + size <= usage["max_bytes"],
+          "Storage quota exceeded", 413)
+
+
+@app.get("/storage")
+def storage(req: Request):
+    with db() as q:
+        return storage_usage(q, user(q, req)["id"])
+
+
 @app.post("/file/{kind}/{i}")
 async def upload(kind: str, i: int, file: UploadFile, req: Request):
     require(kind in ("room", "project"), "Unknown upload category")
@@ -540,6 +557,7 @@ async def upload(kind: str, i: int, file: UploadFile, req: Request):
                 and not q("SELECT 1 FROM rooms WHERE p=?", (i,)).fetchone()
             )
             p, r = i, None
+        enforce_storage_quota(q, u, len(data))
         q(
             "INSERT INTO files(p,r,u,name,content,created) VALUES(?,?,?,?,?,?)",
             (p, r, u, name, data, now()),
