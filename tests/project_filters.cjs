@@ -68,3 +68,57 @@ toggle("bookmarked");
 run('actions.sort("Urgent")');
 results(["Data", "Design", "Physics"]);
 console.log("Project filter checks passed");
+
+run("actions.clear()");
+assert.doesNotMatch(results(all), /Matches my skills/);
+run(`
+  S.me.profile = JSON.stringify({skills:" java, Java, C++, machine learning "});
+  S.projects[0].t.skills = "JavaScript";
+  S.projects[1].t.skills = "JAVA, Java";
+  S.projects[2].t.skills = "C++, Machine   learning, SQL";
+  S.projects[3].t.skills = "Java, Rust";
+`);
+toggle("skillMatch");
+results(["Math", "Physics", "Data"]);
+run('actions.sort("For you")');
+results(["Physics", "Math", "Data"]);
+toggle("dueSoon");
+results(["Math", "Data"]);
+run("actions.clear(); S.projects[0].proposals = 4; actions.sort('Fewest proposals')");
+results(["Math", "Physics", "Data", "Design"]);
+console.log("Skill and proposal ranking checks passed");
+assert.equal(run("match(S.projects[0])"), 0);
+assert.equal(run("match(S.projects[1])"), 1);
+assert.equal(run("match(S.projects[2])"), 2);
+
+run(`
+  const feedback = {};
+  document.querySelector = () => feedback;
+  modal = (title, html) => { feedback.html = html; };
+  S.projects[0].t.title = "<Design>";
+  S.projects[1].saved = true;
+  S.projects[2].t.deliverables = "A & B";
+  actions.pickProjects();
+`);
+assert.match(run("feedback.html"), /&#60;Design&#62;/);
+assert.doesNotMatch(run("feedback.html"), /Expired|Elsewhere/);
+const compare = (first, second, third = "") => {
+  ctx.selection = {first, second, third};
+  run("feedback.textContent = ''; forms.compareProjects(selection)");
+  return run("feedback.textContent || feedback.html");
+};
+assert.match(compare("1","1"), /Choose different/);
+assert.match(compare("1","5"), /Choose different/);
+assert.match(compare("1","6"), /Choose different/);
+const pair = compare("1","2");
+assert.match(pair, /7 days/);
+assert.match(pair, /Due today/);
+assert.match(pair, /<td>Java<\/td>/);
+assert.match(pair, /<td>JavaScript<\/td>/);
+assert.match(pair, /<td>0<\/td>/);
+assert.match(compare("1","2","3"), /A &#38; B/);
+run("S.projects[2].saved = false");
+assert.match(compare("1","2","3"), /Choose different/);
+run("S.projects[0].saved = S.projects[1].saved = false; actions.pickProjects()");
+assert.match(run("feedback.html"), /Bookmark at least two/);
+console.log("Saved project comparison checks passed");

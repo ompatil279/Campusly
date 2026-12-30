@@ -43,3 +43,9 @@ Install requirements-dev.txt in the virtual environment. Run `python -m unittest
 ## Project quick filters
 
 In Projects, combine Saved only, Due within 7 days (today through seven days ahead, UTC), and No proposals with search and sorting. Reset clears the selection. The count covers matching open projects on the selected campus. Run `node tests/project_filters.cjs` to check the view and filter actions with synthetic projects.
+
+## Choosing a project
+
+Add comma-separated skills to your profile. In Projects, **Matches my skills** keeps projects sharing at least one whole skill. **For you** ranks by distinct matches, ignoring letter case and repeated spaces. **Fewest proposals** shows the least crowded listings first.
+
+Bookmark two or three projects and select **Compare saved**. You can compare any open bookmarks on the selected campus, even if current search filters hide them. Compare budgets in their original currencies, deadlines in UTC, proposals, skills, difficulty, location and deliverables. “Other skills” lists project skills absent from your profile. The comparison uses existing project data and creates no new records.

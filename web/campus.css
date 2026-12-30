@@ -892,3 +892,31 @@ body:has(#connection:not(:empty)) #sheet[open]::before {
   #orderTools > input { flex-basis: 100%; }
   #orderTools > select { flex-basis: 110px; }
 }
+
+/* Keep row labels visible when comparing three projects on a phone. */
+.project-comparison {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--edge);
+  border-radius: var(--field-radius);
+}
+.project-comparison table { width: 100%; border-spacing: 0; }
+.project-comparison :is(th, td) {
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  min-width: 9rem;
+  padding: 12px;
+  border-bottom: 1px solid var(--edge);
+}
+.project-comparison th { background: var(--tint); }
+.project-comparison th:first-child {
+  position: sticky;
+  left: 0;
+  min-width: 6rem;
+  width: 7rem;
+  background: var(--paper);
+  color: var(--soft);
+}
+.project-comparison button { display: block; margin-top: 8px; }
