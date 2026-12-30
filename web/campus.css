@@ -972,3 +972,13 @@ body:has(#connection:not(:empty)) #sheet[open]::before {
   .deadline-days svg { width: 20px; height: 24px; }
   .deadline-days span { font-size: 10px; }
 }
+
+.export-projects { max-height: 48vh; overflow-y: auto; }
+.export-projects label {
+  display: grid; grid-template-columns: 24px minmax(0,1fr) auto;
+  align-items: center; gap: 10px; padding: 14px 6px;
+  border-bottom: 1px solid var(--edge); cursor: pointer;
+}
+.export-projects input[type="checkbox"] {
+  width: 18px; height: 18px; padding: 0; margin: 0; accent-color: var(--solid);
+}

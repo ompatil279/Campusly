@@ -873,6 +873,69 @@ const projectShortcuts = {
   dueSoon: "Due within 7 days",
   unclaimed: "No proposals",
 };
+// Calendar export stays on the device. Fold content lines by UTF-8 byte count.
+function projectCalendarFile(projects) {
+  const encoder = new TextEncoder();
+  const fold = line => {
+    let result = "", length = 0;
+    for (const character of line) {
+      const bytes = encoder.encode(character).length;
+      if (length + bytes > 75) {
+        result += "\r\n ";
+        length = 1;
+      }
+      result += character;
+      length += bytes;
+    }
+    return result;
+  };
+  const stamp = new Date().toISOString().slice(0,19).replace(/[-:]/g, "") + "Z";
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Campusly//Project deadlines//EN"];
+  for (const p of projects) {
+    const {deadline, title} = p.t;
+    if (!/^\d{4}-\d\d-\d\d$/.test(deadline) || !Number.isFinite(Date.parse(deadline)) ||
+        new Date(deadline).toISOString().slice(0,10) !== deadline || !Number.isSafeInteger(p.id)) continue;
+    const summary = String(title).replace(/[\x00-\x1f\x7f]+/g, " ").replace(/[\\;,]/g, ch => "\\" + ch);
+    lines.push("BEGIN:VEVENT", "UID:project-" + p.id + "@campusly.local",
+      "DTSTAMP:" + stamp, "DTSTART;VALUE=DATE:" + deadline.replaceAll("-", ""),
+      "CLASS:PRIVATE", "TRANSP:TRANSPARENT", "SUMMARY:Due — " + summary, "END:VEVENT");
+  }
+  if (lines.length === 3) return "";
+  return [...lines, "END:VCALENDAR"].map(fold).join("\r\n") + "\r\n";
+}
+
+actions.deadlineExport = () => {
+  const saved = savedOpenProjects().sort((a,b) => a.t.deadline.localeCompare(b.t.deadline));
+  if (!saved.length) {
+    modal("Export deadlines", "<p>Bookmark an open project on this campus to export its deadline.</p>");
+    return;
+  }
+  modal("Export deadlines",
+    '<p>Choose saved projects on this campus. Each title and due date becomes an all-day calendar event. The file is a snapshot and will not sync later changes.</p>' +
+    '<form id="deadlineFile"><div class="export-projects">' +
+    saved.map(p => '<label><input type="checkbox" name="project" value="' + p.id +
+      '" checked><span>' + esc(p.t.title) + '</span><small>' + esc(p.t.deadline) + '</small></label>').join("") +
+    '</div>' + submit("Download .ics") + "</form>");
+};
+forms.deadlineFile = (_, form) => {
+  const selected = new Set(new FormData(form).getAll("project"));
+  const current = savedOpenProjects().filter(p => selected.has(String(p.id)));
+  if (!selected.size || current.length !== selected.size) {
+    $("#feedback").textContent = "Select at least one project that is still open and saved.";
+    return;
+  }
+  const content = projectCalendarFile(current);
+  if (!content) return toast("No valid deadlines to export.");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([content], {type:"text/calendar;charset=utf-8"}));
+  link.download = "campusly-deadlines.ics";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  sheet.close();
+};
+
 function projectWeek(offset = 0) {
   const start = Date.parse(today()) + offset * 7 * 86400000;
   return Array.from({length: 7}, (_, i) =>
@@ -1007,7 +1070,7 @@ views.Explore = () => {
       })[f.sort] || 0,
   );
   return (
-    row(title("Explore projects"), btn("pickProjects", "Compare saved", "columns-2", "active")) +
+    row(title("Explore projects"), btn("pickProjects", "Compare saved", "columns-2", "active"), btn("deadlineExport", "Export deadlines", "calendar-plus")) +
     strip +
     (f.sort === "For you" && !profile.size ? "<small>Add comma-separated skills to your profile to personalize results.</small>" : "") +
     '<div class="row" role="group" aria-label="Quick project filters">' +
