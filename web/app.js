@@ -794,12 +794,25 @@ function cards(items) {
 }
 const openProjects = () =>
   S.projects.filter((p) => onCampus(p.owner) && p.state === "Published" && p.t.deadline >= today());
-const match = (p) =>
-  (JSON.parse(S.me.profile).skills || "")
-    .toLowerCase()
-    .split(",")
-    .filter((s) => s.trim() && p.t.skills?.toLowerCase().includes(s.trim()))
-    .length;
+// Compare complete comma-separated skills so Java and JavaScript stay distinct.
+function projectSkillMap(value) {
+  const skills = new Map();
+  for (const part of String(value || "").split(",")) {
+    const label = part.trim().replace(/\s+/g, " ");
+    if (label) skills.set(label.toLowerCase(), label);
+  }
+  return skills;
+}
+function projectFit(p, profile) {
+  const shared = [], other = [];
+  for (const [key, label] of projectSkillMap(p.t.skills)) {
+    (profile.has(key) ? shared : other).push(label);
+  }
+  return {shared, other};
+}
+// The home dashboard also ranks projects through this helper.
+const match = (p, profile = projectSkillMap(JSON.parse(S.me.profile).skills)) =>
+  projectFit(p, profile).shared.length;
 const projectShortcuts = {
   bookmarked: "Saved only",
   dueSoon: "Due within 7 days",
@@ -809,11 +822,13 @@ views.Explore = () => {
   const end = new Date(today() + "T00:00:00Z");
   end.setUTCDate(end.getUTCDate() + 7);
   const cutoff = end.toISOString().slice(0, 10);
+  const profile = projectSkillMap(JSON.parse(S.me.profile).skills);
   const f = filter,
     options = [
       "Newest",
       "For you",
       "Trending",
+      "Fewest proposals",
       "High budget",
       "Urgent",
       "Saved",
@@ -822,6 +837,7 @@ views.Explore = () => {
     (p) =>
       ((f.sort !== "Saved" && !f.bookmarked) || p.saved) &&
       (!f.dueSoon || p.t.deadline <= cutoff) &&
+      (!f.skillMatch || match(p, profile) > 0) &&
       (!f.unclaimed || p.proposals === 0) &&
       (!f.search || p.terms.toLowerCase().includes(f.search.toLowerCase())) &&
       [
@@ -840,10 +856,15 @@ views.Explore = () => {
       (!f.deadline || p.t.deadline <= f.deadline) &&
       (!f.after || p.created >= Date.parse(f.after) / 1000),
   );
+  const scores = new Map();
+  if (f.sort === "For you") {
+    for (const p of list) scores.set(p.id, match(p, profile));
+  }
   list.sort(
     (a, b) =>
       ({
-        "For you": match(b) - match(a),
+        "For you": scores.get(b.id) - scores.get(a.id),
+        "Fewest proposals": a.proposals - b.proposals,
         Trending: b.proposals - a.proposals,
         "High budget":
           a.t.currency.localeCompare(b.t.currency) || b.t.budget - a.t.budget,
@@ -852,8 +873,9 @@ views.Explore = () => {
   );
   return (
     title("Explore projects") +
+    (f.sort === "For you" && !profile.size ? "<small>Add comma-separated skills to your profile to personalize results.</small>" : "") +
     '<div class="row" role="group" aria-label="Quick project filters">' +
-    Object.entries(projectShortcuts).map(([key, label]) => {
+    Object.entries(profile.size || f.skillMatch ? {...projectShortcuts, skillMatch: "Matches my skills"} : projectShortcuts).map(([key, label]) => {
       const active = !!f[key] || (key === "bookmarked" && f.sort === "Saved");
       return `<button type="button" class="${active ? "active" : "plain"}" data-act="projectQuick:${key}" aria-pressed="${active}">${label}</button>`;
     }).join("") +
@@ -917,7 +939,7 @@ forms.search = (d) => {
   render();
 };
 actions.projectQuick = (key) => {
-  if (!Object.hasOwn(projectShortcuts, key)) return;
+  if (key !== "skillMatch" && !Object.hasOwn(projectShortcuts, key)) return;
   const form = $("#search");
   if (form) Object.assign(filter, Object.fromEntries(new FormData(form)));
   if (key === "bookmarked" && filter.sort === "Saved") {
