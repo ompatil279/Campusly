@@ -1,0 +1,70 @@
+// Run the real view and action handlers without a server or browser.
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const fs = require("node:fs");
+let search = "", focused = "";
+const ctx = vm.createContext({
+  Date: class extends Date {
+    constructor(...args) { super(...(args.length ? args : ["2026-12-30T12:00:00Z"])); }
+  },
+  document: {
+    addEventListener() {},
+    querySelector(selector) { return {focus() { focused = selector; }}; },
+  },
+  window: {addEventListener() {}},
+  setInterval() {},
+  FormData: class { constructor() { return [["search", search]]; } },
+  onCampus: id => id === 2,
+});
+const run = code => vm.runInContext(code, ctx);
+run(fs.readFileSync(require.resolve("../web/app.js"), "utf8"));
+run(`
+
+  page = "Projects";
+  const item = (id, title, deadline, saved, proposals, owner=2) => ({
+    id, owner, state:"Published", terms:title, saved, proposals,
+    t:{title, deadline, currency:"INR", budget:100, skills:"Python"}
+  });
+  S = {people:[], me:{id:1, profile:"{}"}, projects:[
+    item(1,"Design","2027-01-06",true,0),
+    item(2,"Math","2026-12-30",false,0),
+    item(3,"Physics","2027-01-07",true,0),
+    item(4,"Data","2026-12-31",true,1),
+    item(5,"Expired","2026-12-29",true,0),
+    item(6,"Elsewhere","2027-01-01",true,0,3)
+  ]};
+  render = () => {};
+`);
+function results(expected) {
+  const html = run("views.Explore()");
+  assert.deepEqual(Array.from(html.matchAll(/<h3>(.*?)<\/h3>/g), m => m[1]), expected);
+  assert.ok(html.includes('role="status">' + expected.length + ' project' +
+    (expected.length === 1 ? "" : "s") + '</small>'));
+  return html;
+}
+const toggle = key => run("actions.projectQuick(" + JSON.stringify(key) + ")");
+const all = ["Design", "Math", "Physics", "Data"];
+results(all);
+toggle("dueSoon");
+results(["Design", "Math", "Data"]);
+toggle("unclaimed");
+results(["Design", "Math"]);
+toggle("bookmarked");
+assert.match(results(["Design"]), /projectQuick:bookmarked" aria-pressed="true"/);
+assert.match(focused, /bookmarked/);
+search = "Math";
+toggle("dueSoon");
+results([]);
+toggle("bookmarked");
+results(["Math"]);
+search = "";
+run("actions.clear()");
+results(all);
+run('actions.sort("Saved")');
+results(["Design", "Physics", "Data"]);
+toggle("bookmarked");
+results(all);
+toggle("bookmarked");
+run('actions.sort("Urgent")');
+results(["Data", "Design", "Physics"]);
+console.log("Project filter checks passed");

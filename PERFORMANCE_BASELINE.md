@@ -1,0 +1,42 @@
+# V3 performance
+
+Run python tests/roles_benchmark.py on Python 3.12. One owner, 100 openings,
+one application each, temporary SQLite database. One correctness and query count pass,
+then median elapsed time over 100 warm calls to teams.openings. Excludes HTTP and rendering.
+
+| Revision | SQL statements | Median |
+|---|---:|---:|
+| 45f3413 | 101 | 0.826 ms |
+
+Use statement count as the regression gate. Wall time varies by host load.
+
+## R2 paired comparison
+
+Repeated both implementations three times in alternating order on the same seeded database.
+Each entry is a median over 100 calls. The median of those medians fell about 6.8%.
+The SQL still processes each matching row. This is a local function measurement only.
+
+| Implementation | Statements | Three medians (ms) | Middle value (ms) |
+|---|---:|---|---:|
+| 70023b0 | 101 | 0.717, 0.702, 0.724 | 0.717 |
+| R2 owner aggregation | 1 | 0.612, 0.672, 0.668 | 0.668 |
+
+## O1 order response size
+
+100 reserved sale orders (title Book, price 300), 50 proposed pickups (Hall),
+measured with compact JSON separators in UTF-8 on the deals array only.
+Full 41,185 bytes. Summary 11,685 bytes, down 71.6%. No HTTP compression applied.
+The regression in test_pickup_query_count uses a separate fixture with mixed
+stages and checks the summary stays below half the full size.
+
+## Pickup coordination
+
+The previous Orders view had no schedule. The new schedule adds no fields or queries
+to routine state refreshes. Opening it makes one request with one schedule SELECT
+after authentication. It returns active meetings only. No latency claim.
+
+Calendar downloads add one lookup scoped to the selected order when requested.
+Routine state payload and query count are unchanged. No new dependency.
+
+P5 · Same synthetic confirmed meeting, 282 bytes without an alarm and 369 bytes
+with a 15, 30 or 60 minute display alarm. No extra request or database query.

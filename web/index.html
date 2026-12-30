@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content" />
     <meta name="theme-color" content="#f5f7fb" />
     <meta
       name="description"
@@ -12,20 +12,55 @@
     <title>Campusly · Student marketplace</title>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/campus.svg" />
+    <script src="/appearance.js"></script>
     <link rel="stylesheet" href="/style.css" />
     <script defer src="/icons.js"></script>
     <script defer src="/app.js"></script>
     <link rel="stylesheet" href="/campus.css" />
     <script defer src="/campus.js"></script>
     <script defer src="/exchange.js"></script>
+    <script defer src="/stores.js"></script>
+    <script defer src="/rentals.js"></script>
+    <script defer src="/packages.js"></script>
+    <script defer src="/deals.js"></script>
+    <script defer src="/studio.js"></script>
+    <script defer src="/messages.js"></script>
+    <script defer src="/passport.js"></script>
+    <script defer src="/teams.js"></script>
+    <script defer src="/radar.js"></script>
+    <script defer src="/clubs.js"></script>
+    <script defer src="/groups.js"></script>
+    <script defer src="/pickups.js"></script>
+    <script defer src="/activity.js"></script>
+    <script defer src="/insights.js"></script>
+    <script defer src="/copilot.js"></script>
+    <script defer src="/shell.js"></script>
+    <script defer src="/dashboard.js"></script>
+    <script defer src="/filters.js"></script>
   </head>
   <body>
-    <div id="app"><div class="skeleton">Opening Campusly…</div></div>
-    <dialog id="viewer">
-      <button data-act="unzoom">Close preview</button
-      ><img id="large" alt="Listing photo" />
+    <a class="skip" href="#main">Skip to content</a>
+    <div id="app"><div class="skeleton" role="status">Opening Campusly…</div></div>
+    <dialog id="viewer" aria-label="Listing photo">
+      <div class="row"><button data-act="unzoom">Close preview</button><button id="magnify" data-act="magnify" aria-pressed="false">Zoom 2×</button></div
+      ><div class="photo-frame"><img id="large" alt="Listing photo" /></div>
+      <div class="controls">
+        <button data-act="cycle:-1">Previous</button>
+        <span id="position" role="status"></span>
+        <button data-act="cycle:1">Next</button>
+      </div>
     </dialog>
-    <dialog id="sheet"></dialog>
+    <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+    <dialog id="decision" aria-labelledby="question">
+      <div class="stack">
+        <h2 id="question"></h2>
+        <div class="row">
+          <button autofocus type="button">Go back</button>
+          <button type="button" class="primary">Continue</button>
+        </div>
+      </div>
+    </dialog>
+    <div id="connection" role="status"></div>
     <div id="toast" role="status"></div>
   </body>
 </html>

@@ -53,7 +53,7 @@ const action = (name, d) => api("campus/" + name, d),
   owned = (x) => x.owner === S.me.id;
 const inr = (n) => "₹" + Number(n).toLocaleString("en-IN"),
   priceText = (x) =>
-    x.price ? inr(x.price) + (x.kind === "Rental" ? " / day" : "") : "";
+    x.price ? (x.auction ? "Auction · " : x.flash_end ? "Deal · " : "") + inr(x.price) + (x.kind === "Rental" ? " / day" : "") : "";
 const info = (obj) =>
   Object.entries(obj)
     .filter(([, v]) => v)
@@ -69,16 +69,23 @@ const info = (obj) =>
 let comparing = [],
   take = 12,
   sortMode = "Newest";
-actions.compose = () =>
-  modal(
-    "Create",
-    '<div class="chooser">' +
-      btn("go:Create", "Post a project", "folder-plus", "active") +
-      Object.entries(typesOfPost)
-        .map(([k, [label, i]]) => btn("newItem:" + k, label, i))
-        .join("") +
-      "</div>",
-  );
+const createGroups = [
+  ["Marketplace", ["Sale", "Wanted", "Rental", "Exchange", "Group buy"]],
+  ["Work together", ["Project", "Service", "Team", "Skill swap"]],
+  ["Campus life", ["Opportunity", "Post", "Lost", "Found"]],
+];
+actions.compose = () => {
+  const groups = createGroups.map(([heading, kinds]) => {
+    const controls = kinds.map((kind) => {
+      if (kind === "Project") return btn("go:Create", "Post a project", "folder-plus");
+      const [label, icon] = typesOfPost[kind];
+      return btn("newItem:" + kind, label, icon);
+    });
+    return "<section><h3>" + heading + '</h3><div class="chooser">' +
+      controls.join("") + "</div></section>";
+  });
+  modal("Create", '<div class="stack creation">' + groups.join("") + "</div>");
+};
 actions.newItem = (k) => {
   const paid = ["Sale", "Service", "Rental", "Group buy", "Wanted"].includes(k);
   const cat =
@@ -137,7 +144,7 @@ actions.newItem = (k) => {
             "pricing",
             "Pricing",
             "",
-            k === "Service" ? ["Negotiable"] : ["Negotiable", "Fixed"],
+            k === "Service" ? ["Package"] : ["Negotiable", "Fixed"],
           )
         : "") +
       (["Sale", "Rental", "Exchange"].includes(k)
@@ -149,26 +156,37 @@ actions.newItem = (k) => {
             "Needs repair",
           ]) + input("original", "Original price · INR", "", "number")
         : "") +
-      (k === "Service"
-        ? input("standard", "Standard · INR", "", "number") +
-          input("premium", "Premium · INR", "", "number") +
-          input("duration", "Delivery time") +
-          input("revisions", "Revisions")
-        : "") +
+      (k === "Rental" ? input("hourly", "Optional fixed hourly rate · INR", "", "number") : "") +
       (k === "Opportunity"
         ? needed("organizer", "Organizer") +
+          input("event_date", "Event date · optional", "", "date") +
           input("eligibility", "Eligibility") +
           input("terms", "Stipend and terms") +
           input("link", "Registration link", "", "url")
         : "") +
       (k === "Group buy"
         ? needed("target", "Quantity target", "number") +
-          input("terms", "Pricing tiers")
+          input("minimum","Minimum units","","number")+input("tiers","Discounts · quantity:price per line","","area")
         : "") +
       input("location", "Public meeting spot") +
       input("skills", "Skills or keywords") +
       input("urgent", "Priority", "", ["Normal", "Urgent"]) +
-      '</div><label>Up to five photos · 5 MB each<input type="file" name="images" accept="image/png,image/jpeg,image/webp" multiple></label><small>Visible to members. Keep private details out of listings. Only offer permitted academic help.</small>' +
+      "</div>" +
+      (k==="Wanted" ? input("request_kind","Looking for","",["Buy or rent","Rental only"])+
+        input("identity","Public identity","",["Show my name","Hide my name"])+
+        "<small>Hidden requests use matches only. Omit identifying details and photos. Moderators can see the author. Contacting a match reveals your profile.</small>":"")+
+      (k === "Post" ? input("poll", "Poll · one choice per line, up to six", "", "area") : "") +
+      (k === "Service" ? serviceEditor() : "") +
+      (k === "Sale" ? '<details><summary>Run an auction</summary>' +
+        '<p>Use the selling price as your starting bid. List one item. Leave all three fields blank for a regular sale.</p>' +
+        input("auction_minutes", "Minutes from publication · up to 10,080", "", "number") +
+        input("increment", "Minimum increase · INR", "", "number") +
+        input("reserve", "Public reserve · defaults to starting bid", "", "number") +
+        '</details><details><summary>Sell a bundle</summary>' +
+        '<p>List two to ten items together. Enter one per line, for example Notebook | 120. Set the selling price below their combined value.</p>' +
+        input("bundle", "Item name | separate price in INR", "", "area") + "</details>" : "") +
+      '<label>Up to five photos · 5 MB each<input type="file" name="images" accept="image/png,image/jpeg,image/webp" multiple></label><small>Visible to members. Keep private details out of listings. Only offer permitted academic help.</small>' +
+      listingHelp() +
       submit("Publish listing") +
       "</form>",
   );
@@ -212,7 +230,7 @@ function itemGrid(arr) {
         const m = meta(x),
           pic = photos(x)[0];
         return (
-          '<article class="card stack"><button class="photo" data-act="item:' +
+          '<article class="card stack"><button class="photo" data-act="quickLook:' +
           x.id +
           '" aria-label="Open ' +
           esc(x.title) +
@@ -220,9 +238,10 @@ function itemGrid(arr) {
           (pic
             ? '<img loading="lazy" src="/picture/' + pic + '" alt="">'
             : icon(typesOfPost[x.kind][1])) +
+          (pic ? '<span class="count">' + icon("images") + photos(x).length + '</span>' : "") +
           '</button><div class="stack pad"><div class="row between">' +
           row(
-            tag(x.kind),
+            tag(m.bundle ? m.bundle.length + " item bundle" : x.kind),
             x.checked
               ? tag("Verified")
               : x.kind === "Opportunity"
@@ -247,7 +266,7 @@ function itemGrid(arr) {
             [
               m.condition,
               x.category,
-              person(x.owner).name,
+              x.owner ? person(x.owner).name : "Private requester",
               x.rating ? x.rating + "/5" : "",
             ]
               .filter(Boolean)
@@ -285,7 +304,7 @@ function people(words = []) {
   const data = S.people
     .filter(
       (p) =>
-        p.id !== S.me.id &&
+        p.id !== S.me.id && onCampus(p.id) &&
         words.every((w) =>
           (p.name + " " + p.profile).toLowerCase().includes(w),
         ),
@@ -327,7 +346,7 @@ actions.follow = async (id) => {
   await action("follow", { id: +id });
   await sync();
 };
-views.People = () => title("Discover people") + campusSearch() + people();
+views.People = () => title("Discover people") + people();
 views.Projects = views.Explore;
 const optionsList = ["stats", "suggest", "recent", "activity"];
 const settings = () => campus().settings,
@@ -391,6 +410,7 @@ function discover(n) {
         : +price > +cut[2].replaceAll(",", "")));
   const arr = items().filter(
     (x) =>
+      (section === "Mine" || onCampus(x.owner)) &&
       (global ||
         feeds[n].includes(x.kind) ||
         ["Mine", "Saved", "Recent", "Applied"].includes(section)) &&
@@ -422,8 +442,10 @@ function discover(n) {
     title(n === "Market" ? "Marketplace" : global ? "Search Campusly" : n) +
     btn("compose", "Create", "plus", "primary") +
     "</div>" +
-    campusSearch() +
     row(
+      n === "Community" ? btn("radar","Campus Radar","radar","active") : "",
+      n === "Community" ? btn("clubs","Clubs","users") : "",
+      n === "Market" ? btn("advanced", "Product filters", "sliders-horizontal", "active") : "",
       btn("clearItems", "Clear", "rotate-ccw"),
       searchText
         ? btn(
@@ -493,29 +515,105 @@ actions.compare = (id) => {
       "</div><p>Open another listing to add it.</p>",
   );
 };
-actions.zoom = (i) => {
-  $("#large").src = "/picture/" + Number(i);
+actions.quickLook = (id) => {
+  const x = listingById(id);
+  if (!x) throw Error("Listing unavailable");
+  const first = photos(x)[0];
+  const ids = [...new Set(Array.from(document.querySelectorAll("main .shop .photo"),
+    button => Number(button.dataset.act.split(":")[1])))];
+  const index = ids.indexOf(x.id);
+  const browse = ids.length > 1 && index >= 0;
+  const next = by => "quickLook:" + ids[(index + by + ids.length) % ids.length];
+  modal(x.title, '<div class="stack" id="product-preview">' +
+    (browse ? row(btn(next(-1), "Previous item", "arrow-left"),
+      tag((index + 1) + " / " + ids.length), btn(next(1), "Next item", "arrow-right")) : "") +
+    (first ? '<img class="quick-photo" src="/picture/' + first + '" alt="Listing cover">' : "") +
+    row(tag(x.kind), tag(x.state), "<strong>" + priceText(x) + "</strong>") +
+    "<p>" + esc(x.description.slice(0, 200)) + "</p>" +
+    row(btn("item:" + id, "View details", "arrow-right", "primary"),
+      btn("compare:" + id, "Compare", "columns-2")) + "</div>");
+  if (!browse) return;
+  const panel = $("#product-preview");
+  let start;
+  panel.addEventListener("touchstart", e => {
+    start = e.touches.length === 1 ? e.touches[0] : null;
+  }, {passive: true});
+  panel.addEventListener("touchcancel", () => { start = null; });
+  panel.addEventListener("touchend", e => {
+    const from = start;
+    start = null;
+    if (!from || !e.changedTouches.length) return;
+    const dx = e.changedTouches[0].clientX - from.clientX;
+    const dy = e.changedTouches[0].clientY - from.clientY;
+    if (Math.abs(dx) > Math.max(60, 2 * Math.abs(dy)))
+      actions.quickLook(ids[(index + (dx < 0 ? 1 : -1) + ids.length) % ids.length]);
+  });
+};
+let galleryImages = [], currentPhoto = 0;
+function displayPhoto() {
+  $("#viewer").classList.remove("magnified");
+  $("#magnify").setAttribute("aria-pressed","false");
+  $("#large").src = "/picture/" + galleryImages[currentPhoto];
+  $("#position").textContent = (currentPhoto + 1) + " / " + galleryImages.length;
+  $("#viewer .controls").hidden = galleryImages.length < 2;
+}
+actions.zoom = (id, index) => {
+  galleryImages = photos(listingById(id));
+  currentPhoto = +index;
+  displayPhoto();
   $("#viewer").showModal();
 };
+actions.cycle = (by) => {
+  currentPhoto = (currentPhoto + Number(by) + galleryImages.length) % galleryImages.length;
+  displayPhoto();
+};
+actions.magnify=()=>{
+  const zoom=$("#viewer").classList.toggle("magnified");
+  $("#magnify").setAttribute("aria-pressed",String(zoom));
+  const frame=$("#viewer .photo-frame");
+  frame.scrollTo((frame.scrollWidth-frame.clientWidth)/2,(frame.scrollHeight-frame.clientHeight)/2);
+};
 actions.unzoom = () => $("#viewer").close();
+$("#viewer").addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    e.preventDefault();
+    actions.cycle(e.key === "ArrowLeft" ? -1 : 1);
+  }
+});
+let touchStart;
+$("#large").addEventListener("touchstart", e => {
+  touchStart = e.touches.length === 1 ? e.touches[0] : null;
+}, {passive: true});
+$("#large").addEventListener("touchend", e => {
+  if($("#viewer").classList.contains("magnified")) return;
+  if (!touchStart || !e.changedTouches.length) return;
+  const dx = e.changedTouches[0].clientX - touchStart.clientX;
+  const dy = e.changedTouches[0].clientY - touchStart.clientY;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2) actions.cycle(dx > 0 ? -1 : 1);
+  touchStart = null;
+});
+$("#viewer").addEventListener("close", () => {
+  galleryImages = [];
+  $("#large").removeAttribute("src");
+});
 function offerForm(x) {
+  if (meta(x).packages) return serviceForm(x);
   const rental = x.kind === "Rental";
   return (
-    '<form id="bid" data-id="' +
+    '<form id="bid" data-quote="' + x.price + '" data-id="' +
     x.id +
     '">' +
     (x.price
       ? input(
           "price",
-          rental ? "Daily offer · INR" : "Offer · INR",
+          rental ? "Rate per unit · INR" : "Offer · INR",
           x.price,
           "number",
           true,
         )
       : "") +
     (rental
-      ? input("starts", "Pickup date", "", "date", true) +
-        input("ends", "Return date", "", "date", true)
+      ? rentalDates(x)
       : "") +
     input(
       "note",
@@ -536,11 +634,34 @@ function offerForm(x) {
     "</form>"
   );
 }
+function auctionPanel(id, sale, own) {
+  const top = sale.history[0];
+  const minimum = top ? top.price + sale.increment : sale.opening;
+  const live = sale.status === "Live";
+  return '<section class="stack"><h3>Auction · ' + esc(sale.status) + '</h3>' +
+    info({Deadline: stamp(sale.deadline), Starting: inr(sale.opening),
+      Reserve: inr(sale.reserve), Increment: inr(sale.increment)}) +
+    '<p>Only the highest bid at or above reserve wins. Bids are final. The seller can close before the first bid. Either party can cancel the winning order before handoff starts. Cancellation ends the sale.</p>' +
+    (live && !own ? top?.mine ? '<strong>You lead this auction</strong>' :
+      '<form id="auctionBid" data-id="' + id + '" data-version="' + (top?.id || 0) + '">' +
+      input("price", "Bid at least " + inr(minimum), minimum, "number", true) +
+      submit("Place bid") + '</form>' : "") +
+    (live ? btn("item:" + id, "Refresh bids") : "") +
+    '<details><summary>Latest bids · up to 50</summary>' +
+    (sale.history.map(b => row(inr(b.price), stamp(b.stamp), b.mine ? "Your bid" : "")).join("") ||
+    "<p>No bids yet</p>") + "</details></section>";
+}
+forms.auctionBid = async (d, f) => {
+  const id = Number(f.dataset.id);
+  await action("bid", {id, version: f.dataset.version, price: d.price});
+  await sync();
+  await actions.item(id);
+};
 actions.item = async (id) => {
   id = +id;
   const x = listingById(id);
   if (!x) throw Error("Listing unavailable");
-  const { link, ...m } = meta(x),
+  const { link, bundle, packages, poll, event_date, tiers, private:masked, rent_only, ...m } = meta(x),
     own = owned(x),
     live = available(x),
     d = await api("campus/" + id),
@@ -556,12 +677,10 @@ actions.item = async (id) => {
         ? '<div class="gallery">' +
           pics
             .map(
-              (i) =>
-                '<button class="plain" data-act="zoom:' +
-                i +
-                '"><img alt="Enlarge listing photo" src="/picture/' +
-                i +
-                '"></button>',
+              (i, index) =>
+                '<button class="plain" data-act="zoom:' + id + ":" + index +
+                '"><img loading="lazy" alt="Enlarge photo ' + (index + 1) +
+                '" src="/picture/' + i + '"></button>',
             )
             .join("") +
           "</div>"
@@ -578,8 +697,28 @@ actions.item = async (id) => {
       '<p class="copy">' +
       esc(x.description) +
       "</p>" +
-      btn("member:" + x.owner, person(x.owner).name, "user", "active") +
-      info({ ...m, Expires: x.expires }) +
+      (x.owner ? btn("member:" + x.owner, person(x.owner).name, "user", "active") : tag("Private requester")) +
+      (masked ? tag("Matches only"):"")+(rent_only?tag("Rental only"):"")+
+      (d.matches.length ? "<h3>Possible matches</h3>"+d.matches.map(listingById).filter(Boolean)
+        .map(y=>btn("item:"+y.id,y.title+" · "+y.kind,"arrow-up-right","active")).join(""):"") +
+      (["Sale", "Rental", "Service"].includes(k) ?
+        "<small>" + (d.response_hours == null ? "No seller reply estimate yet" :
+        "Average first chat reply · " + (d.response_hours || "under 0.1") +
+        " h across up to 30 answered offers") + "</small>" : "") +
+      (d.store ? btn("store:" + x.owner, "Visit store", "store", "active") : "") +
+      (d.auction ? auctionPanel(id, d.auction, own) : "") +
+      (x.flash_end ? "<p>Regular price " + inr(x.regular) +
+        " · Discount ends " + stamp(x.flash_end) + "</p>" : "") +
+      (bundle ? '<section class="stack"><h3>Sold together</h3>' +
+        bundle.map(part => row(esc(part.label), tag(inr(part.price)))).join("") +
+        "<strong>Save " + inr(bundle.reduce((sum, part) => sum + part.price, 0) - x.price) +
+        " on the listed separate prices</strong></section>" : "") +
+      (packages && own ? Object.entries(packages).map(([name,t]) =>
+        "<details><summary>" + esc(name) + " · " + inr(name === "Basic" ? x.price : t.price) +
+        "</summary>" + packageTerms(t) + "</details>").join("") : "") +
+      info({ ...m, pricing: d.auction ? "Auction" : m.pricing, Expires: x.expires }) +
+      (own && live && ["Sale", "Team", "Opportunity", "Service"].includes(k)
+        ? publicControl("listing", id) : "") +
       (link
         ? '<a target="_blank" rel="noopener noreferrer" href="' +
           esc(link) +
@@ -592,9 +731,7 @@ actions.item = async (id) => {
           x.joined +
           '"></progress>' +
           tag(x.joined + " of " + m.target + " units") +
-          d.members
-            .map((v) => "<p>" + esc(person(v.u).name) + " · " + v.qty + "</p>")
-            .join("")
+          groupPanel(x,d.group_order,own,live)
         : "") +
       row(
         btn("saveItem:" + id, x.saved ? "Unsave" : "Save", "heart"),
@@ -611,17 +748,20 @@ actions.item = async (id) => {
       id +
       '"></details>' +
       (x.price
-        ? "<details><summary>Price history</summary>" +
+        ? '<details><summary>Price history</summary>' + priceChart(d.prices) +
           d.prices
             .map((v) => "<p>" + stamp(v.stamp) + " · " + inr(v.price) + "</p>")
             .join("") +
           "</details>"
         : "") +
+      (!d.auction && !own && live && ["Sale", "Rental", "Service"].includes(k) && x.price > 1
+        ? watchForm(id, d.watch) : "") +
       (own
         ? row(
-            live && x.price ? op("price", "Change price") : "",
-            x.state === "Open" ? op("close", "Close listing") : "",
-            !live && ["Sold", "Closed", "Open"].includes(x.state)
+            k !== "Group buy" && live && x.price && !x.flash_end && !d.auction ? op("price", "Change price") : "",
+            live && k === "Sale" && !x.flash_end && !d.auction ? btn("discount:" + id, "Timed discount", "clock") : "",
+            x.state === "Open" && (!d.auction || (d.auction.status === "Live" && !d.auction.history.length)) ? op("close", "Close listing") : "",
+            k !== "Group buy" && !d.auction && !live && ["Sold", "Closed", "Open"].includes(x.state)
               ? op("relist", "Relist")
               : "",
           ) +
@@ -644,8 +784,10 @@ actions.item = async (id) => {
               : "",
           )
         : "") +
+      (k === "Rental" ? calendarPanel(x, d, own) : "") +
+      radarDetail(x,d,own,live) +
       orders.map(orderLink).join("") +
-      (live &&
+      (!masked && !d.auction && live &&
       !own &&
       !["Post", "Opportunity", "Group buy", "Team"].includes(k) &&
       !orders.some((y) => y.stage === "Offered")
@@ -654,7 +796,7 @@ actions.item = async (id) => {
       (live
         ? row(
             op("like", (mine("like") ? "Unlike" : "Like") + " · " + x.likes),
-            ["Team", "Group buy"].includes(k)
+            k === "Team"
               ? op("join", mine("join") ? "Leave" : "Join")
               : "",
             k === "Opportunity"
@@ -665,7 +807,7 @@ actions.item = async (id) => {
       d.reviews
         .map((v) => "<p>" + v.stars + "/5 · " + esc(v.feedback) + "</p>")
         .join("") +
-      (live
+      (live && !masked
         ? '<form id="respond" data-id="' +
           id +
           '">' +
@@ -688,6 +830,8 @@ actions.item = async (id) => {
       ) +
       "</div>",
   );
+  if (packages) bindService(x);
+  if (k === "Rental") bindCalendar(x, d);
   if (!x.hidden) await action("view", { id });
 };
 actions.modify = async (n, id) => {
@@ -716,8 +860,20 @@ forms.respond = async (d, f) => {
   await action("comment", { id: +f.dataset.id, ...d });
   await actions.item(f.dataset.id);
 };
+actions.discount = (id) => modal("Timed discount",
+  '<form id="flash" data-id="' + Number(id) + '">' +
+  input("price", "Discounted price · INR", "", "number", true) +
+  input("minutes", "Duration in minutes · up to 10080", "60", "number", true) +
+  "<p>The original price returns automatically. Submitted offers keep their quoted amounts.</p>" +
+  submit("Start discount") + "</form>");
+forms.flash = async (d, f) => {
+  const id = Number(f.dataset.id);
+  await action("flash", {id, ...d});
+  await sync();
+  await actions.item(id);
+};
 forms.bid = async (d, f) => {
-  const { deal: id } = await action("offer", { id: +f.dataset.id, ...d });
+  const { deal: id } = await action("offer", { id: +f.dataset.id, quote: +f.dataset.quote, ...d });
   await sync();
   await actions.order(id);
 };
@@ -728,16 +884,76 @@ function orderLink(o) {
       " · " +
       o.stage +
       " · " +
-      person(o.owner === S.me.id ? o.u : o.owner).name,
+      person(o.owner === S.me.id ? o.u : o.owner).name + (o.unread ? " · " + o.unread + " unread" : ""),
     "package",
     "card",
   );
 }
-views.Orders = () =>
-  title("Orders & offers") +
-  "<p>Handoffs require both participants. Campusly does not move funds.</p>" +
-  (campus().deals.map(orderLink).join("") ||
-    empty("Offers and bookings will appear here."));
+const orderFilters = ["All orders", "Offers", "Pickups", "Unread", "Completed", "Cancelled"];
+const orderBatch = 20;
+
+function orderResults(query, filter, limit) {
+  const terms = query.trim().toLowerCase().split(/\s+/);
+  const names = terms[0] ? new Map(S.people.map(p => [p.id, p.name])) : null;
+  const matches = campus().deals.filter(o => {
+    if (filter === "Offers" && o.stage !== "Offered") return false;
+    if (filter === "Pickups" && (!["Reserved", "Booked"].includes(o.stage) || o.kind === "Service")) return false;
+    if (filter === "Unread" && !o.unread) return false;
+    if (filter === "Completed" && o.stage !== "Completed") return false;
+    if (filter === "Cancelled" && !["Cancelled", "Declined"].includes(o.stage)) return false;
+    if (!terms[0]) return true;
+    const peer = names.get(o.owner === S.me.id ? o.u : o.owner);
+    const content = [o.title, peer, o.kind, o.stage, o.pickup?.place].join(" ").toLowerCase();
+    return terms.every(word => content.includes(word));
+  });
+  const shown = Math.min(limit, matches.length);
+  return '<small role="status">' + (matches.length === 1 ? "1 order" : shown ? shown + " of " + matches.length + " orders" :
+    "No matching orders. Try another search or clear the filters.") + "</small>" +
+    matches.slice(0, shown).map(orderLink).join("") +
+    (shown < matches.length ? btn("moreOrders", "Show more orders", "chevron-down") : "");
+}
+
+views.Orders = () => {
+  // Preserve the current view across live updates without persisting searches.
+  const previous = $("#orderTools");
+  const sameMember = previous?.dataset.member === String(S.me.id);
+  const query = sameMember ? $("#orderQuery").value : "";
+  const filter = sameMember ? $("#orderStage").value : orderFilters[0];
+  const limit = sameMember ? Number(previous.dataset.limit) : orderBatch;
+  return row(title("Orders & offers"), btn("pickupSchedule","Pickup schedule","calendar","active"), btn("insights","My insights","chart-column","active")) +
+    "<p>Handoffs require both participants. Campusly does not move funds.</p>" +
+    (campus().deals.length ?
+      '<div class="row" id="orderTools" data-member="' + S.me.id + '" data-limit="' + limit + '">' +
+      '<input type="search" id="orderQuery" aria-label="Search orders" placeholder="Item, member or pickup location" value="' +
+      esc(query) + '"><select id="orderStage" aria-label="Filter orders">' +
+      orderFilters.map(label => "<option" + (label === filter ? " selected" : "") + ">" + label + "</option>").join("") +
+      "</select>" + btn("resetOrders", "Clear filters", "rotate-ccw") + "</div>" +
+      '<div class="stack" id="orderResults">' + orderResults(query, filter, limit) + "</div>" :
+      empty("Offers and bookings will appear here."));
+};
+
+function refreshOrders(limit = orderBatch) {
+  $("#orderTools").dataset.limit = limit;
+  $("#orderResults").innerHTML = orderResults($("#orderQuery").value, $("#orderStage").value, limit);
+  icons();
+}
+document.addEventListener("input", e => {
+  if (e.target.id === "orderQuery") refreshOrders();
+});
+document.addEventListener("change", e => {
+  if (e.target.id === "orderStage") refreshOrders();
+});
+actions.resetOrders = () => {
+  $("#orderQuery").value = "";
+  $("#orderStage").selectedIndex = 0;
+  refreshOrders();
+  $("#orderQuery").focus();
+};
+actions.moreOrders = () => {
+  const count = Number($("#orderTools").dataset.limit);
+  refreshOrders(count + orderBatch);
+  $("#orderResults").querySelectorAll(".card")[count]?.focus();
+};
 const threadHTML = (msgs) =>
   msgs
     .map(
@@ -752,10 +968,10 @@ const threadHTML = (msgs) =>
     )
     .join("");
 actions.order = async (id) => {
-  const o = orderById(id),
-    owner = o.owner === S.me.id,
-    confirmed = owner ? o.seller_ok : o.buyer_ok,
-    msgs = await api("thread/" + id);
+  const {order: o, messages: msgs} = await api("thread/" + id + "?detail=true");
+  const owner = o.owner === S.me.id,
+    confirmed = owner ? o.seller_ok : o.buyer_ok;
+  markChannel("order",id,msgs);
   const op = (n, t) => btn("orderAction:" + n + ":" + id, t, "", "active");
   modal(
     o.title,
@@ -763,19 +979,22 @@ actions.order = async (id) => {
       row(
         tag(o.stage),
         tag(o.kind),
-        tag(o.price ? inr(o.price) + (o.starts ? " / day" : "") : "No cash"),
+        tag(o.price ? inr(o.price) + (o.unit ? " total" : o.starts ? " / day" : "") : "No cash"),
       ) +
       "<p>" +
       esc(o.note) +
       "</p>" +
-      info({ From: person(o.u).name, Pickup: o.starts, Return: o.ends }) +
+      (o.unit ? row(tag(o.units + " × " + inr(o.rate) + " per " + o.unit)) : "") +
+      info({ From: person(o.u).name, Pickup: o.unit === "Hour" ? o.begins : o.starts,
+        Return: o.unit === "Hour" ? o.until_at : o.ends }) +
+      pickupPanel(o,owner) +
       "<small>Confirm only after the exchange or delivery. This records a handoff, not payment.</small>" +
       row(
         owner && o.stage === "Offered" ? op("accept", "Accept & reserve") : "",
-        ["Offered", "Reserved"].includes(o.stage) && !o.buyer_ok && !o.seller_ok
+        ["Offered", "Booked", "Reserved"].includes(o.stage) && !o.buyer_ok && !o.seller_ok
           ? op("cancel", "Cancel offer")
           : "",
-        ["Reserved", "Returning"].includes(o.stage)
+        ["Booked", "Reserved", "Returning"].includes(o.stage) && o.dispute !== "Open" && (!o.pickup || confirmed || (!owner && o.pickup.status==="Agreed"))
           ? confirmed
             ? tag("Waiting for the other person")
             : op(
@@ -786,6 +1005,8 @@ actions.order = async (id) => {
         !owner && o.stage === "Borrowed" ? op("return", "Record return") : "",
         op("refresh", "Refresh order"),
       ) +
+      (o.service_terms ? serviceOrder(o, owner) : "") +
+      (o.kind === "Rental" ? rentalReturn(o) : "") +
       (!owner && !o.stars && o.stage === "Completed"
         ? '<form id="rate" data-id="' +
           id +
@@ -796,7 +1017,7 @@ actions.order = async (id) => {
           "</form>"
         : "") +
       '<div id="dealMessages">' +
-      threadHTML(msgs) +
+      olderChannel("order",id,msgs) + threadHTML(msgs) +
       '</div><form id="talk" data-id="' +
       id +
       '">' +
@@ -811,7 +1032,11 @@ async function updateOrder(n, id, data = {}) {
   await sync();
   await actions.order(id);
 }
-forms.talk = (d, f) => updateOrder("talk", f.dataset.id, d);
+forms.talk = async (d, f) => {
+  const o = orderById(f.dataset.id);
+  await channelSend("order",o.id,d,payload=>action("talk",{id:o.l,deal:o.id,...payload}));
+  await updateOrder("refresh",o.id);
+};
 forms.rate = (d, f) => updateOrder("review", f.dataset.id, d);
 actions.orderAction = (n, id) => {
   if (n === "return") {
@@ -826,6 +1051,7 @@ const profileFields = [
   "headline",
   "college",
   "department",
+  "year",
   "graduation",
   "bio",
   "skills",
@@ -840,86 +1066,12 @@ const profileFields = [
   "preferences",
   "photo",
 ];
-function dashboardExtras() {
-  const opts = sections(),
-    recent = items()
-      .filter((x) => x.viewed)
-      .sort((a, b) => b.viewed - a.viewed)
-      .slice(0, 3),
-    skills = termsIn(JSON.parse(S.me.profile).skills || "");
-  const suggested = items()
-    .filter((x) => available(x) && !owned(x))
-    .sort((a, b) => score(b) - score(a))
-    .slice(0, 3);
-  function score(x) {
-    return skills.filter((s) =>
-      (x.description + x.category + meta(x).skills).toLowerCase().includes(s),
-    ).length;
-  }
-  return (
-    '<div class="row between">' +
-    title("Campus picks") +
-    btn("customize", "Customize", "sliders-horizontal", "link") +
-    '</div><div class="choices">' +
-    gates() +
-    "</div>" +
-    row(
-      btn("go:Orders", "My offers & orders", "package", "active"),
-      btn("savedItems", "Saved items", "heart"),
-      btn("go:Opportunities", "Deadlines", "calendar"),
-    ) +
-    (opts.includes("suggest") && suggested.length
-      ? title("New & matching listings") + itemGrid(suggested)
-      : "") +
-    (opts.includes("recent") && recent.length
-      ? title("Recently viewed") + itemGrid(recent)
-      : "") +
-    (opts.includes("activity") && S.events.length
-      ? "<details><summary>Recent activity</summary>" +
-        S.events
-          .slice(0, 5)
-          .map((e) => "<p>" + stamp(e.created) + " · " + esc(e.body) + "</p>")
-          .join("") +
-        "</details>"
-      : "")
-  );
-}
 actions.savedItems = async () => {
   await go("Market");
   section = "Saved";
   render();
 };
-actions.customize = () =>
-  modal(
-    "Dashboard sections",
-    '<form id="preferences">' +
-      Object.entries({
-        stats: "Project metrics",
-        recent: "Recently viewed",
-        suggest: "Matching listings",
-        activity: "Activity",
-      })
-        .map(
-          ([k, t]) =>
-            '<label class="row"><input style="width:auto" name="' +
-            k +
-            '" type="checkbox" ' +
-            (sections().includes(k) ? "checked" : "") +
-            ">" +
-            t +
-            "</label>",
-        )
-        .join("") +
-      submit("Save preferences") +
-      "</form>",
-  );
-forms.preferences = async (d) => {
-  await action("settings", { ...d, searches: settings().searches });
-  sheet.close();
-  await sync();
-};
 const adminView = views.Admin,
-  inbox = views.Messages,
   accountView = views.Profile,
   ledgerView = views.Payments;
 views.Admin = () =>
@@ -934,9 +1086,6 @@ views.Admin = () =>
     )
     .join("") +
   "</details>";
-views.Messages = () =>
-  btn("go:Orders", "Marketplace conversations", "messages-square", "active") +
-  inbox();
 views.Profile = () => {
   const p = JSON.parse(S.me.profile),
     count = profileFields.filter((k) => p[k]).length;
@@ -950,8 +1099,10 @@ views.Profile = () => {
     '" value="' +
     count +
     '"></progress>' +
+    btn("passport:" + S.me.id,"View Passport","user","primary") +
     btn("print", "Print or save PDF", "printer") +
     "</div>" +
+    btn(campus().store ? "store:" + S.me.id : "editStore", campus().store ? "My store" : "Create store", "store", "active") +
     accountView()
   );
 };
@@ -980,10 +1131,10 @@ views.Payments = () =>
   ) +
   btn("go:Orders", "View orders", "package");
 function openLink() {
-  const m = location.hash.match(/^#listing-(\d+)$/);
+  const m = location.hash.match(/^#(listing|store|passport)-(\d+)$/);
   if (m && S) {
     history.replaceState(null, "", location.pathname);
-    actions.item(+m[1]).catch((e) => toast(e.message));
+    actions[m[1] === "listing" ? "item" : m[1]](+m[2]).catch((e) => toast(e.message));
   }
 }
 window.addEventListener("hashchange", openLink);

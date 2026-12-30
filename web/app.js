@@ -15,13 +15,16 @@ let S,
 const esc = (x) =>
   String(x ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const icon = (n) => (n ? '<i data-lucide="' + n + '"></i>' : "");
+const iconNames = {searchNow: "Search", dismiss: "Close dialog", frontMenu: "Open menu"};
 const btn = (a, t, i = "", cl = "plain") =>
   '<button type="button" class="' +
   cl +
   '" data-act="' +
   esc(a) +
   '" aria-label="' +
-  esc(t || i) +
+  esc(t || iconNames[a] || i) +
+  '" title="' +
+  esc(t ? "" : iconNames[a] || i) +
   '">' +
   icon(i) +
   (t ? esc(t) : "") +
@@ -76,7 +79,10 @@ const themeControl = () =>
   icon("moon") +
   icon("sun") +
   "</button>";
-const icons = () => lucide.createIcons();
+const icons = () => {
+  lucide.createIcons();
+  appearance.apply();
+};
 const person = (id) =>
   S.people.find((x) => x.id === id) || {
     name: "Unavailable member",
@@ -98,10 +104,25 @@ function toast(t) {
   el.textContent = t;
   timer = setTimeout(() => (el.textContent = ""), 6000);
 }
+// Keep the underlying sheet mounted so cancelling preserves unsaved fields.
+function ask(question, action) {
+  const dialog = $("#decision");
+  if (dialog.open) return Promise.resolve(false);
+  const [back, proceed] = dialog.querySelectorAll("button");
+  $("#question").textContent = question;
+  proceed.textContent = action;
+  dialog.returnValue = "";
+  back.onclick = () => dialog.close("cancel");
+  proceed.onclick = () => dialog.close("yes");
+  return new Promise((resolve) => {
+    dialog.onclose = () => resolve(dialog.returnValue === "yes");
+    dialog.showModal();
+  });
+}
 function modal(t, html) {
   sheet.innerHTML =
     '<div class="stack"><div class="row between">' +
-    title(t) +
+    '<h2 id="sheet-title">' + esc(t) + "</h2>" +
     btn("dismiss", "", "x") +
     '</div><div id="feedback" role="alert" class="error"></div>' +
     html +
@@ -165,6 +186,7 @@ document.addEventListener("submit", (e) => {
 function auth() {
   if (mode === "welcome") {
     root.innerHTML = landing();
+    animateHero();
     return;
   }
   const login = mode === "login",
@@ -178,7 +200,7 @@ function auth() {
     "</button>" +
     themeControl() +
     "</div></header>" +
-    '<main class="auth"><div class="cover">' +
+    '<main id="main" tabindex="-1" class="auth"><div class="cover">' +
     "<h1>Find your people.<br><em>Build together.</em></h1><p>Post a project, agree on a budget and work together from the first idea to delivery.</p>" +
     art +
     '</div><section class="stack"><h2>' +
@@ -240,28 +262,35 @@ forms.auth = async (d) => {
     return;
   }
   mode = "welcome";
-  page = views[afterLogin] ? afterLogin : "Home";
+  const selling = afterLogin === "Sell";
+  if (afterLogin === "Home") afterLogin = linkedPage() || "Home";
+  page = selling ? "Market" : views[afterLogin] ? afterLogin : "Home";
   rid = 0;
   afterLogin = "Home";
   await sync();
+  if (!/^#(listing|store|passport)-/.test(location.hash)) history.replaceState(null, "", page === "Home" ? location.pathname : pageLink(page));
+  if (selling) actions.newItem("Sale");
   connect();
 };
 actions.logout = async () => {
   await api("auth/logout", {});
+  history.replaceState(null, "", location.pathname);
   location.reload();
 };
-actions.dismiss = () => sheet.close();
-actions.theme = () => {
-  localStorage.theme = document.documentElement.classList.toggle("dark")
-    ? "dark"
-    : "light";
+actions.dismiss = () => {
+  sheet.close();
+  // Let the next action run while the order list refreshes. Live sync
+  // respects newer navigation, open dialogs and pending edits.
+  if (S && page === "Orders") sync(true).catch(e => toast(e.message));
 };
-document.documentElement.classList.toggle(
-  "dark",
-  localStorage.theme === "dark",
-);
+actions.theme = () => appearance.toggle("theme");
+actions.density = () => appearance.toggle("density");
+const densityControl = () =>
+  btn("density", "Compact spacing", "list", "plain density");
 const nav = {
   Market: "shopping-bag",
+  Projects: "folders",
+  Saved: "bookmark",
   Services: "briefcase-business",
   Orders: "package",
   Opportunities: "calendar",
@@ -285,7 +314,7 @@ function links(all = false) {
     .map((n) =>
       btn(
         n === "Create" ? "compose" : "go:" + n,
-        n,
+        channelName(n),
         nav[n],
         (page === n ? "active" : "plain") +
           (!all &&
@@ -304,15 +333,11 @@ function render() {
   }
   const alerts = S.events.filter((x) => !x.seen).length;
   root.innerHTML =
-    '<header><div class="bar">' +
+    '<header class="member"><div class="bar">' +
     '<button type="button" class="brand plain" data-act="go:Home" aria-label="Campusly home">' +
     icon("layers-3") +
     "Campusly</button>" +
-    '<nav class="wide" aria-label="Main">' +
-    ["Home", "Explore", "Market", "Orders", "Messages", "Workspace", "Services"]
-      .map((n) => btn("go:" + n, n, "", n === page ? "active" : "plain"))
-      .join("") +
-    "</nav>" +
+    discoveryBar() +
     '<div class="tools">' +
     btn("compose", "Create", "plus", "primary quick") +
     themeControl() +
@@ -328,16 +353,17 @@ function render() {
     '<nav class="dock" aria-label="Mobile">' +
     links() +
     "</nav>" +
-    '<main class="stack content">' +
-    views[page]() +
-    (S.ai ? assistant() : "") +
-    "</main>";
+    '<div class="shell">' + sidebar() +
+    '<main id="main" tabindex="-1" class="stack content">' +
+    breadcrumbs() + views[page]() +
+    assistant() +
+    "</main></div>";
   icons();
   openLink();
   if ($(".chat")) $(".chat").scrollTop = $(".chat").scrollHeight;
 }
-actions.menu = () => modal("Navigate", "<nav>" + links(true) + "</nav>");
-async function go(n, id = 0) {
+actions.menu = () => modal("Navigate", menuContent());
+async function go(n, id = 0, push = true) {
   sheet.close();
   if (
     ["Market", "Opportunities", "Services", "Community", "Search"].includes(n)
@@ -349,12 +375,18 @@ async function go(n, id = 0) {
   rid = Number(id);
   reply = 0;
   await sync();
+  if (push) recordRoute();
+  if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+    $("#main")?.animate([{opacity:.75, transform:"translateY(4px)"},{opacity:1,transform:"none"}],{duration:150,easing:"ease-out"});
+    $(".rail .active")?.animate([{transform:"translateX(-4px)"},{transform:"none"}],{duration:140});
+  }
+  rememberPage();
   scrollTo(0, 0);
 }
 actions.go = go;
 async function sync(live = false) {
   const token = ++epoch;
-  const data = await api("state");
+  const data = await api("state?compact_orders=true");
   data.projects.forEach((p) => (p.t = JSON.parse(p.terms)));
   const detail = rid
     ? await api((page === "Team" ? "team/" : "room/") + rid)
@@ -401,7 +433,8 @@ function connect() {
         api("thread/" + thread)
           .then((msgs) => {
             if ($("#talk")?.dataset.id === thread) {
-              $("#dealMessages").innerHTML = threadHTML(msgs);
+              markChannel("order",thread,msgs);
+              $("#dealMessages").innerHTML = olderChannel("order",thread,msgs) + threadHTML(msgs);
               $("#dealMessages").scrollTop = $("#dealMessages").scrollHeight;
             }
           })
@@ -491,6 +524,7 @@ actions.member = (id) =>
   modal(
     "Member profile",
     bio(+id) +
+    btn("passport:" + id, "View Passport", "user", "active") +
       row(
         btn(
           "block:" + id,
@@ -562,7 +596,9 @@ let google = false;
 window.addEventListener("load", () =>
   api("options")
     .then((o) => {
+      page = linkedPage() || "Home";
       google = o.google;
+      publicTitles = o.showcase || {};
       return sync();
     })
     .then(connect)
@@ -652,7 +688,7 @@ function editor(t = {}, offer = false) {
       .join("") +
     "</div>" +
     (offer
-      ? submit("Send proposal")
+      ? offerDuration() + submit("Send proposal")
       : '<label>Visibility<select name="invite"><option value="">Public</option>' +
         S.people
           .filter((x) => x.id !== S.me.id)
@@ -757,14 +793,22 @@ function cards(items) {
       );
 }
 const openProjects = () =>
-  S.projects.filter((p) => p.state === "Published" && p.t.deadline >= today());
+  S.projects.filter((p) => onCampus(p.owner) && p.state === "Published" && p.t.deadline >= today());
 const match = (p) =>
   (JSON.parse(S.me.profile).skills || "")
     .toLowerCase()
     .split(",")
     .filter((s) => s.trim() && p.t.skills?.toLowerCase().includes(s.trim()))
     .length;
+const projectShortcuts = {
+  bookmarked: "Saved only",
+  dueSoon: "Due within 7 days",
+  unclaimed: "No proposals",
+};
 views.Explore = () => {
+  const end = new Date(today() + "T00:00:00Z");
+  end.setUTCDate(end.getUTCDate() + 7);
+  const cutoff = end.toISOString().slice(0, 10);
   const f = filter,
     options = [
       "Newest",
@@ -776,7 +820,9 @@ views.Explore = () => {
     ];
   let list = openProjects().filter(
     (p) =>
-      (f.sort !== "Saved" || p.saved) &&
+      ((f.sort !== "Saved" && !f.bookmarked) || p.saved) &&
+      (!f.dueSoon || p.t.deadline <= cutoff) &&
+      (!f.unclaimed || p.proposals === 0) &&
       (!f.search || p.terms.toLowerCase().includes(f.search.toLowerCase())) &&
       [
         "category",
@@ -806,6 +852,12 @@ views.Explore = () => {
   );
   return (
     title("Explore projects") +
+    '<div class="row" role="group" aria-label="Quick project filters">' +
+    Object.entries(projectShortcuts).map(([key, label]) => {
+      const active = !!f[key] || (key === "bookmarked" && f.sort === "Saved");
+      return `<button type="button" class="${active ? "active" : "plain"}" data-act="projectQuick:${key}" aria-pressed="${active}">${label}</button>`;
+    }).join("") +
+    `<small role="status">${list.length} project${list.length === 1 ? "" : "s"}</small></div>` +
     '<form id="search"><div class="row"><input class="grow" name="search" aria-label="Search" placeholder="Search" title="Search projects or skills" value="' +
     esc(f.search) +
     '">' +
@@ -864,7 +916,21 @@ forms.search = (d) => {
   filter = { ...filter, ...d };
   render();
 };
+actions.projectQuick = (key) => {
+  if (!Object.hasOwn(projectShortcuts, key)) return;
+  const form = $("#search");
+  if (form) Object.assign(filter, Object.fromEntries(new FormData(form)));
+  if (key === "bookmarked" && filter.sort === "Saved") {
+    filter.sort = "Newest";
+    filter.bookmarked = false;
+  } else {
+    filter[key] = !filter[key];
+  }
+  render();
+  $(`[data-act="projectQuick:${key}"]`)?.focus({preventScroll: true});
+};
 actions.sort = (s) => {
+  if (s === "Saved") filter.bookmarked = false;
   filter.sort = s;
   render();
 };
@@ -920,6 +986,7 @@ actions.details = async (id) => {
         tag(money(p.t)),
         own ? "" : btn("member:" + p.owner, person(p.owner).name, "user"),
       ) +
+      (own && open && !p.invite ? publicControl("project", p.id) : "") +
       (!own && open
         ? row(
             btn("discuss:" + id, "Discuss", "message-circle", "primary"),
@@ -945,7 +1012,7 @@ actions.details = async (id) => {
   );
 };
 actions.cancel = async (id) => {
-  if (confirm("Cancel this project and all pending offers?")) {
+  if (await ask("Cancel this project and all pending offers?", "Cancel project")) {
     await act("cancel", { p: +id });
     sheet.close();
     await sync();
@@ -965,7 +1032,7 @@ const roomLink = (x) =>
       " · " +
       person(other(x)).name +
       " · " +
-      x.status +
+      x.status + (x.request ? " · Request" : "") + (x.muted ? " · Muted" : "") +
       (x.unread ? " (" + x.unread + " unread)" : ""),
     "messages-square",
     "card",
@@ -984,17 +1051,22 @@ views.Workspace = () =>
   title("Your workspaces") +
   roomList(S.rooms.filter((x) => x.v)) +
   title("Team chats") +
-  S.groups.map((g) => btn("go:Team:" + g.r, g.title, "users", "card")).join("");
-views.Messages = () =>
-  title("Inbox") +
-  roomList(S.rooms.filter((x) => !x.archived)) +
-  "<details><summary>Archived</summary>" +
-  roomList(S.rooms.filter((x) => x.archived)) +
-  "</details>";
+  S.groups.map((g) => btn("go:Team:" + g.r, g.title, "users", "card")).join("") + roleBoard(false);
+views.Messages = () => filteredInbox();
 actions.discuss = async (p, type) => {
   const { r } = await act("discuss", { p: +p });
   await go("Conversation", r);
   if (type && !last()) actions.offer(type);
+};
+const offerDuration = () => input("hours", "Proposal valid for · hours (1–720)", 72, "number", true);
+actions.myNotes = () => modal("Private notes",
+  '<form id="privateNote" data-room="' + rid + '">' +
+  input("body", "Only you can see these notes. Clear to delete.", R.note, "area") +
+  submit("Save private notes") + "</form>");
+forms.privateNote = async (d, form) => {
+  await act("private_note", {r: Number(form.dataset.room), body: d.body});
+  if (rid === Number(form.dataset.room)) R.note = d.body.trim();
+  sheet.close();
 };
 actions.offer = (type) => {
   const v = last(),
@@ -1004,14 +1076,14 @@ actions.offer = (type) => {
     type === "accept"
       ? '<form id="original">' +
           termsView(listing().t) +
-          submit("Send original terms") +
+          offerDuration() + submit("Send original terms") +
           "</form>"
       : editor({ ...t, reason: "" }, true),
   );
 };
-forms.original = () => forms.offer(listing().t);
-forms.offer = async (terms) => {
-  await act("offer", { r: rid, v: last()?.id, terms });
+forms.original = d => forms.offer({...listing().t, hours: d.hours});
+forms.offer = async ({hours, ...terms}) => {
+  await act("offer", { r: rid, v: last()?.id, hours, terms });
   sheet.close();
   await sync();
 };
@@ -1039,7 +1111,8 @@ function negotiation() {
   const approved = R.approvals.some((x) => x.u === S.me.id && x.v === v?.id);
   return (
     '<div class="card stack">' +
-    row(tag(listing().state), tag(room().status)) +
+    row(tag(listing().state), tag(room().status), btn("myNotes", "Private notes", "lock")) +
+    (pending && v.expires ? "<small>Proposal expires " + stamp(v.expires) + "</small>" : "") +
     "<h3>" +
     esc(t.title) +
     '</h3><b class="money">' +
@@ -1086,6 +1159,7 @@ function negotiation() {
               )
             : "<small>Waiting for a contributor proposal</small>",
         )) +
+    (current ? btn("previewTerms:" + current.id, "Preview agreement", "file-text", "active") : "") +
     historyView() +
     "</div>"
   );
@@ -1095,11 +1169,7 @@ views.Conversation = () =>
   btn("go:Messages", "Inbox", "arrow-left") +
   btn("member:" + other(room()), person(other(room())).name, "user") +
   btn("chat:archive", room().archived ? "Restore" : "Archive", "archive") +
-  '</div><div class="two"><div class="stack">' +
-  chat() +
-  "</div>" +
-  negotiation() +
-  "</div>" +
+  "</div>" + dealRoom() +
   (room().v ? workspace() : "");
 function chat() {
   const peer = other(room()),
@@ -1110,8 +1180,10 @@ function chat() {
   return (
     '<div class="card stack"><div class="row between">' +
     title("Discussion") +
-    tag(Date.now() / 1000 - person(peer).seen < 55 ? "Online" : "Offline") +
-    '</div><input id="find" type="search" placeholder="Search messages" aria-label="Search messages"><div class="chat">' +
+    (R.more ? btn("earlier","Earlier messages") : "") +
+    (person(peer).seen == null ? "" : tag(Date.now() / 1000 - person(peer).seen < 55 ? "Online" : "Offline")) +
+    "</div>" + chatControls() +
+    '<input id="find" type="search" placeholder="Search messages" aria-label="Search messages"><div class="chat">' +
     (R.messages
       .map((m) => {
         const mine = m.u === S.me.id;
@@ -1134,6 +1206,7 @@ function chat() {
           "</small>" +
           (m.body
             ? row(
+                btn("chat:star:"+m.id, m.starred ? "Unstar" : "Star", "star"),
                 ...[
                   "reply",
                   "react",
@@ -1156,12 +1229,13 @@ function chat() {
       .join("") || empty("Discuss the scope and timeline here.")) +
     '</div><small id="typing"></small><form id="message">' +
     (reply ? btn("chat:reply:0", "Cancel reply #" + reply, "x") : "") +
-    '<div class="row"><input class="grow" name="body" maxlength="4000" required placeholder="Write a message" aria-label="Message">' +
-    submit("Send") +
+    '<div class="row"><input class="grow" name="body" maxlength="4000" required placeholder="Write a message" aria-label="Message" value="' +
+    esc(composerValue()) + '">' +
+    submit(failedSends.get(conversationKey())?.body === composerValue() ? "Retry send" : "Send") +
     "</div></form><details><summary>Files & voice · " +
     R.files.length +
     "</summary>" +
-    files(R.files) +
+    roomAttachments() +
     uploader("room", rid) +
     (navigator.mediaDevices && window.MediaRecorder
       ? btn("voice", "Record voice note", "mic")
@@ -1252,15 +1326,11 @@ actions.chat = async (n, id) => {
     body = prompt("Edit message", R.messages.find((x) => x.id === +id).body);
     if (!body) return;
   }
-  if (n === "delete" && !confirm("Delete this message?")) return;
+  if (n === "delete" && !(await ask("Delete this message?", "Delete message"))) return;
   await act(n, { r: rid, id: id ? +id : undefined, body });
   await sync();
 };
-forms.message = async (d) => {
-  await act("message", { ...d, r: rid, reply: reply || null });
-  reply = 0;
-  await sync();
-};
+forms.message = d => sendProjectMessage(d);
 function historyView() {
   return (
     "<details><summary>Agreement history · " +
@@ -1349,50 +1419,15 @@ function workspace() {
           ),
         ),
     ) +
+    studioProgress(t.deadline, state) +
     (active
       ? '<form id="task"><div class="row"><input class="grow" name="body" placeholder="New task" required aria-label="Task">' +
         input("due", "Due date", "", "date") +
-        submit("Add task") +
+        taskOptions() + submit("Add task") +
         "</div></form>"
       : "") +
-    '<div class="board">' +
-    ["To do", "Doing", "Done"]
-      .map(
-        (status) =>
-          '<div class="card stack"><b>' +
-          status +
-          "</b>" +
-          R.tasks
-            .filter((x) => x.status === status)
-            .sort((a, b) => a.due.localeCompare(b.due))
-            .map(
-              (x) =>
-                '<div class="line">' +
-                esc(x.body) +
-                "<p>" +
-                esc(x.due) +
-                "</p>" +
-                (active
-                  ? row(
-                      ...["To do", "Doing", "Done"]
-                        .filter((n) => n !== status)
-                        .map((n) =>
-                          btn(
-                            "move:" + x.id + ":" + n,
-                            n,
-                            "arrow-right",
-                            "active",
-                          ),
-                        ),
-                    )
-                  : "") +
-                "</div>",
-            )
-            .join("") +
-          "</div>",
-      )
-      .join("") +
-    "</div>" +
+    studioBoard(active) +
+    btn("calendar","Studio calendar","calendar","active") + fileHistory() +
     btn("go:Team:" + rid, "Team chat & members", "users", "active") +
     ledger() +
     reviewForm() +
@@ -1523,7 +1558,9 @@ function assistant() {
   return (
     "<details><summary>Campusly AI · " +
     (S.ai ? "Review before sending" : "Provider offline") +
-    "</summary><p>Paste only information you have permission to share. Your text goes to the configured AI provider. Suggestions never change project terms or payments.</p>" +
+    "</summary>" + btn("localAdvice","Local suggestions") +
+    '<div id="localAdvice" class="copy" aria-live="polite"></div>' +
+    "<p>Paste only information you have permission to share. Your text goes to the configured AI provider. Suggestions never change project terms or payments.</p>" +
     (S.ai
       ? '<form id="assist">' +
         input("goal", "Draft or analyze", "", [
@@ -1537,9 +1574,13 @@ function assistant() {
           "Plan milestones and tasks",
           "Prepare dispute notes",
           "Flag suspicious activity",
+          "Translate to English",
+          "Translate to Hindi",
+          "Translate to Marathi",
+          "Recommend portfolio improvements",
         ]) +
         input("context", "Context", "", "area", true) +
-        '<label><input type="checkbox" required>I have consent to share this text.</label>' +
+        '<label><input type="checkbox" name="consent" required>I have consent to share this text.</label>' +
         submit("Generate suggestion") +
         '<div id="advice" class="copy"></div></form>'
       : "") +
@@ -1549,126 +1590,18 @@ function assistant() {
 forms.assist = async (d) => {
   $("#advice").textContent = "Drafting…";
   try {
+    $("#assist [name=consent]").checked = false;
     $("#advice").textContent = (
-      await api("suggest", { context: d.goal + "\n" + d.context })
+      await api("suggest", { context: d.goal + "\n" + d.context, consent:d.consent==="on" })
     ).text;
   } finally {
     if ($("#advice")?.textContent === "Drafting…")
       $("#advice").textContent = "";
   }
 };
-views.Notifications = () =>
-  row(title("Notifications"), btn("seen", "Mark all read", "check-check")) +
-  (S.events
-    .map((x) =>
-      btn(
-        x.r
-          ? "go:Conversation:" + x.r
-          : x.body.includes("invitation")
-            ? "go:Explore"
-            : "go:Orders",
-        x.body + " · " + stamp(x.created),
-        x.seen ? "check" : "bell",
-        x.seen ? "card" : "active",
-      ),
-    )
-    .join("") || empty("You’re up to date."));
 actions.seen = async () => {
   await act("seen");
   await sync();
-};
-views.Home = () => {
-  const mine = S.projects.filter((p) => p.owner === S.me.id),
-    work = S.rooms.filter((x) => x.v),
-    done = work.filter((x) =>
-      ["Closed", "Completed"].includes(project(x.p).state),
-    ),
-    pending = S.rooms.filter((x) => x.status === "Pending"),
-    reviews = S.reviews.filter((x) => x.target === S.me.id);
-  const stats = [
-    [
-      "My projects",
-      mine.filter((x) => x.state !== "Draft").length,
-      "Projects posted",
-      "folder",
-    ],
-    ["Proposals", pending.length, "Pending offers", "file-text"],
-    ["Workspace", work.length - done.length, "Active projects", "layers"],
-    [
-      "Messages",
-      S.rooms.reduce((n, x) => n + x.unread, 0),
-      "Unread messages",
-      "messages-square",
-    ],
-  ];
-  return (
-    '<section class="hero"><div class="stack"><h1>Hello, <em>' +
-    esc(S.me.name.split(" ")[0]) +
-    "</em></h1><p>What would you like to work on?</p>" +
-    row(
-      btn("go:Create", "Post a project", "plus", "primary"),
-      btn("go:Explore", "Explore projects", "chevron-right", "link"),
-    ) +
-    "</div>" +
-    art +
-    "</section>" +
-    campusSearch() +
-    dashboardExtras() +
-    '<div class="grid stats" ' +
-    (!sections().includes("stats") ? 'style="display:none"' : "") +
-    ">" +
-    stats
-      .map(
-        ([n, v, l, i]) =>
-          '<button class="card between" data-act="go:' +
-          n +
-          '">' +
-          '<span class="metric">' +
-          icon(i) +
-          "</span><span>" +
-          l +
-          "</span><h2>" +
-          v +
-          "</h2></button>",
-      )
-      .join("") +
-    "</div>" +
-    (done.length || pending.length || reviews.length
-      ? row(
-          tag(
-            done.length +
-              " completed" +
-              (work.length
-                ? " · " + Math.round((100 * done.length) / work.length) + "%"
-                : ""),
-          ),
-          tag(
-            pending.filter((x) => x.c !== S.me.id).length +
-              " pending as creator",
-          ),
-          tag(reviews.length + " reviews"),
-        )
-      : "") +
-    (S.payments.length ? title("Demo finances") + totals() : "") +
-    (work.length > done.length
-      ? title("Upcoming deadlines") +
-        S.rooms
-          .filter((x) => x.v && !done.includes(x))
-          .sort((a, b) => a.due.localeCompare(b.due))
-          .map((x) => row(tag(x.due), roomLink(x)))
-          .join("")
-      : "") +
-    '<div class="row between">' +
-    title("Projects for you") +
-    btn("go:Explore", "View all", "chevron-right", "link") +
-    "</div>" +
-    cards(
-      openProjects()
-        .filter((p) => p.owner !== S.me.id)
-        .sort((a, b) => match(b) - match(a))
-        .slice(0, 6),
-    )
-  );
 };
 function reviewForm() {
   if (!["Completed", "Closed"].includes(listing().state)) return "";
@@ -1721,6 +1654,7 @@ views.Admin = () => {
           row(
             tag(x.status),
             tag("From #" + x.u + " about #" + x.target),
+            x.rental && x.status === "Open" ? btn("evidence:" + x.rental, "View condition photos") : "",
             x.status === "Open" ? btn("admin:resolve:" + x.id, "Resolve") : "",
           ) +
           "</div>",
@@ -1779,12 +1713,15 @@ forms.fee = async (d) => {
   toast("Commission saved");
 };
 views.Team = () => {
+  markChannel("team",rid,R.messages);
   const admin = R.creator === S.me.id,
     extra = R.members.filter((id) => ![R.creator, R.contributor].includes(id));
   return (
     btn("go:Workspace", "Workspaces", "arrow-left") +
     title(S.groups.find((x) => x.r === rid)?.title) +
-    "<p>Team members see the full group discussion only. Agreements, files, private messages and payments remain between the creator and contributor.</p>" +
+    "<p>Team members see the group discussion, shared notes and meetings. Agreements, files, private messages and payments remain between the creator and contributor.</p>" +
+    sharedStudio() +
+    roleBoard(true) +
     row(...R.members.map((id) => tag(person(id).name))) +
     (admin
       ? '<form id="addMember"><select name="id" aria-label="Add team member" required><option value="">Select a member</option>' +
@@ -1809,6 +1746,7 @@ views.Team = () => {
         ),
     ) +
     '<div class="card stack"><div class="chat">' +
+    olderChannel("team",rid,R.messages) +
     R.messages
       .map(
         (m) =>
@@ -1830,11 +1768,11 @@ views.Team = () => {
 const directMessage = forms.message;
 forms.message = async (d) => {
   if (page !== "Team") return directMessage(d);
-  await api("team/" + rid + "/send", d);
+  await channelSend("team",rid,d,payload=>api("team/" + rid + "/send", payload));
   await sync();
 };
 forms.addMember = async (d) => {
-  if (confirm("Share the group chat history with this member?")) {
+  if (await ask("Share the group chat history, notes and meetings with this member?", "Add member")) {
     await api("team/" + rid + "/add", d);
     await sync();
   }
