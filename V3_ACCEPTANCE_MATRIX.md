@@ -30,3 +30,12 @@ Order loading verified through aaec134, 100/100 for O1–O4. Server pagination r
 
 Additional regression O5 (unweighted) · TESTED · Withhold the order refresh response,
 open Create, release the response and check that the service form still opens.
+
+## Pickup coordination milestone
+
+| ID | Weight | Evidence | Status |
+|---|---:|---|---|
+| P1 | 30 | Ordered schedule, participant visibility, blocked and failed exclusions | TESTED |
+| P2 | 20 | Phone layout and navigation to the proposal | TESTED |
+| P3 | 30 | Confirmed current version only, private calendar data | NOT STARTED |
+| P4 | 20 | Download and verify event on phone viewport | NOT STARTED |

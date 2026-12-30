@@ -920,7 +920,7 @@ views.Orders = () => {
   const query = sameMember ? $("#orderQuery").value : "";
   const filter = sameMember ? $("#orderStage").value : orderFilters[0];
   const limit = sameMember ? Number(previous.dataset.limit) : orderBatch;
-  return row(title("Orders & offers"), btn("insights","My insights","chart-column","active")) +
+  return row(title("Orders & offers"), btn("pickupSchedule","Pickup schedule","calendar","active"), btn("insights","My insights","chart-column","active")) +
     "<p>Handoffs require both participants. Campusly does not move funds.</p>" +
     (campus().deals.length ?
       '<div class="row" id="orderTools" data-member="' + S.me.id + '" data-limit="' + limit + '">' +

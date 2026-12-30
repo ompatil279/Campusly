@@ -3,6 +3,17 @@ from datetime import datetime
 import secrets
 
 
+def schedule(q, u):
+    return q("""SELECT d.id, l.title, p.place, p.meeting, p.status, p.version,
+                       p.proposed != ? AND p.status='Proposed' AS needs_reply
+                FROM pickups p JOIN deals d ON d.id=p.d JOIN listings l ON l.id=d.l
+                WHERE (d.u=? OR l.owner=?) AND d.stage IN ('Reserved','Booked')
+                  AND p.status IN ('Proposed','Agreed')
+                  AND NOT EXISTS (SELECT 1 FROM blocks WHERE
+                      (u=d.u AND b=l.owner) OR (u=l.owner AND b=d.u))
+                ORDER BY p.meeting, d.id""", (u, u, u)).fetchall()
+
+
 def update(q,u,j,d,action,now,text,allow,valid,amount,other):
     if action=="meet":
         when=text(d,"meeting",16)

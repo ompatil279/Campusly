@@ -1,3 +1,7 @@
+## Pickup schedule
+
+50 Python tests passed. Chromium activity passed at 390 px after checking unread status before opening the proposal. The schedule fits the dialog and opens the correct order. Project filter checks also passed.
+
 ## O5 delayed refresh
 
 With the state request held open, Create failed to open within the two-second check on aaec134. After the fix it opened before the response was released. Chromium activity and exchange both passed concurrently. No payload changes.

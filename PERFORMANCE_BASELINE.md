@@ -28,3 +28,9 @@ measured with compact JSON separators in UTF-8 on the deals array only.
 Full 41,185 bytes. Summary 11,685 bytes, down 71.6%. No HTTP compression applied.
 The regression in test_pickup_query_count uses a separate fixture with mixed
 stages and checks the summary stays below half the full size.
+
+## Pickup coordination
+
+The previous Orders view had no schedule. The new schedule adds no fields or queries
+to routine state refreshes. Opening it makes one request with one schedule SELECT
+after authentication. It returns active meetings only. No latency claim.

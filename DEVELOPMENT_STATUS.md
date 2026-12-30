@@ -1,3 +1,7 @@
+# V3 pickup coordination
+
+P1–P2 · high priority · TESTED · Orders schedule and direct proposal review, using the existing SQLite data. Calendar export pending.
+
 # V3 order loading
 
 O1 and O2 · high priority · VERIFIED [84ad802](https://github.com/ompatil279/Campusly/commit/84ad8021f89fcdfb239b1dbac4161243a112eefa) · Optional summaries and participant-only details. Existing SQLite schema. Browser uses the summary mode. See TESTING_REPORT.md.

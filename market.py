@@ -296,6 +296,11 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                 ).fetchall(),
             )
 
+    @app.get("/pickups")
+    def pickup_schedule(req: Request):
+        with db() as q:
+            return pickups.schedule(q, user(q, req)["id"])
+
     @app.get("/thread/{i}")
     def thread(i: int, req: Request, before: int = 0, detail: bool = False):
         with db() as q:

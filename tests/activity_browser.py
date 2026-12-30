@@ -105,6 +105,14 @@ with serve(8345) as url, sync_playwright() as pw:
     results.get_by_text("21 of 21 orders").wait_for()
     stage.select_option("Unread")
     results.get_by_text("1 order",exact=True).wait_for()
+    seller.get_by_role("button", name="Pickup schedule").click()
+    dialog.get_by_text("Needs your reply", exact=True).wait_for()
+    dialog.get_by_text("Library", exact=True).wait_for()
+    assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth")
+    dialog.get_by_role("button", name="Review proposal").click()
+    dialog.get_by_role("button", name="Agree to meeting").wait_for()
+    with seller.expect_response(url + "/state?compact_orders=true"):
+        dialog.get_by_role("button", name="Close dialog").click()
     stage.select_option("Pickups")
     query.fill("library")
     with seller.expect_response(url + "/thread/1?detail=true") as detail:

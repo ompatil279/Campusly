@@ -20,3 +20,23 @@ actions.pickupAction=(op,id,version)=>updateOrder(op,id,{version});
 forms.meetingPlan=(d,f)=>updateOrder("meet",f.dataset.id,d);
 forms.handover=(d,f)=>updateOrder("confirm",f.dataset.id,d);
 forms.pickupFailure=(d,f)=>updateOrder("failed_pickup",f.dataset.id,{...d,version:Number(f.dataset.version)});
+
+actions.pickupSchedule = async () => {
+  const meetings = await api("pickups");
+  const cards = meetings.map(m => {
+    const label = m.status === "Agreed" ? "Confirmed" :
+      m.needs_reply ? "Needs your reply" : "Waiting for reply";
+    const when = new Date(m.meeting).toLocaleString("en-IN", {
+      weekday: "short", day: "numeric", month: "short", year: "numeric",
+      hour: "numeric", minute: "2-digit"
+    });
+    return '<article class="card stack">' +
+      row(tag(label), '<time datetime="' + esc(m.meeting) + '">' + esc(when) + '</time>') +
+      '<strong>' + esc(m.title) + '</strong><span>' + esc(m.place) + '</span>' +
+      btn("order:" + m.id, m.needs_reply ? "Review proposal" : "Open order", "package", "active") +
+      '</article>';
+  });
+  modal("Pickup schedule", cards.length ?
+    '<small>Active orders · All times are campus local.</small>' + cards.join("") :
+    empty("No pickups planned. Open a reserved order to suggest a meeting."));
+};

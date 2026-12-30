@@ -1,3 +1,7 @@
+## Pickup coordination
+
+- View active pickup proposals and confirmed meetings in date order from Orders.
+
 ## Order loading
 
 - Added optional compact order state and participant-only details alongside chat.

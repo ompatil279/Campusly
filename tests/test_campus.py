@@ -426,6 +426,35 @@ class Exchange(unittest.TestCase):
         self.assertEqual(self.b.get(path).json()["messages"], self.b.get("/thread/4").json())
         self.assertIsNone(self.b.get("/thread/3?detail=true").json()["order"]["pickup"]["code"])
 
+    def test_pickup_schedule(self):
+        def agenda(client):
+            return client.get("/pickups").json()
+
+        self.assertEqual(agenda(self.a), [])
+        for day in ("03", "01"):
+            listing = self.post(self.a, "Sale")
+            deal = self.change(self.b, "offer", id=listing, price=300, note="Gate")["deal"]
+            data = dict(id=listing, deal=deal)
+            self.change(self.a, "accept", **data)
+            self.change(self.a, "meet", **data, place="Library", meeting=f"2099-01-{day}T12:00")
+        self.assertEqual([x["id"] for x in agenda(self.a)], [2, 1])
+        self.assertFalse(agenda(self.a)[0]["needs_reply"])
+        self.assertTrue(agenda(self.b)[0]["needs_reply"])
+        self.assertEqual(agenda(self.c), [])
+        self.change(self.b, "agree", **data, version=1)
+        self.change(self.b, "issue_code", **data, version=1)
+        for client in (self.a, self.b):
+            first = agenda(client)[0]
+            self.assertEqual(first["status"], "Agreed")
+            self.assertFalse(first["needs_reply"])
+            self.assertNotIn("code", first)
+        self.change(self.a, "failed_pickup", **data, version=1, reason="Missed meeting")
+        self.assertEqual([x["id"] for x in agenda(self.b)], [1])
+        with self.s.db() as q:
+            q("INSERT INTO blocks VALUES(1,2)")
+        self.assertEqual(agenda(self.b), [])
+        self.assertEqual(agenda(self.a), [])
+
     def test_pickup(self):
         i=self.post(self.a,"Sale")
         j=self.change(self.b,"offer",id=i,price=300,note="Gate")["deal"]

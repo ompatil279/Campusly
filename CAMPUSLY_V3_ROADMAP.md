@@ -31,3 +31,9 @@ Server pagination remains separate because dashboard totals and inbox search nee
 
 07 Keep Create available while dismissal refreshes the order list. Test with the
 state response deliberately held until after Create opens.
+
+## Pickup coordination
+
+08 Show the participant's active pickup plans in time order and link to the matching conversation.
+09 Download an agreed pickup as a calendar event. Recheck agreement and version at download.
+Both changes use the existing pickups table. Deploy Python routes before browser assets.
