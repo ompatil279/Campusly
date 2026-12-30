@@ -800,7 +800,15 @@ const match = (p) =>
     .split(",")
     .filter((s) => s.trim() && p.t.skills?.toLowerCase().includes(s.trim()))
     .length;
+const projectShortcuts = {
+  bookmarked: "Saved only",
+  dueSoon: "Due within 7 days",
+  unclaimed: "No proposals",
+};
 views.Explore = () => {
+  const end = new Date(today() + "T00:00:00Z");
+  end.setUTCDate(end.getUTCDate() + 7);
+  const cutoff = end.toISOString().slice(0, 10);
   const f = filter,
     options = [
       "Newest",
@@ -812,7 +820,9 @@ views.Explore = () => {
     ];
   let list = openProjects().filter(
     (p) =>
-      (f.sort !== "Saved" || p.saved) &&
+      ((f.sort !== "Saved" && !f.bookmarked) || p.saved) &&
+      (!f.dueSoon || p.t.deadline <= cutoff) &&
+      (!f.unclaimed || p.proposals === 0) &&
       (!f.search || p.terms.toLowerCase().includes(f.search.toLowerCase())) &&
       [
         "category",
@@ -842,6 +852,12 @@ views.Explore = () => {
   );
   return (
     title("Explore projects") +
+    '<div class="row" role="group" aria-label="Quick project filters">' +
+    Object.entries(projectShortcuts).map(([key, label]) => {
+      const active = !!f[key] || (key === "bookmarked" && f.sort === "Saved");
+      return `<button type="button" class="${active ? "active" : "plain"}" data-act="projectQuick:${key}" aria-pressed="${active}">${label}</button>`;
+    }).join("") +
+    `<small role="status">${list.length} project${list.length === 1 ? "" : "s"}</small></div>` +
     '<form id="search"><div class="row"><input class="grow" name="search" aria-label="Search" placeholder="Search" title="Search projects or skills" value="' +
     esc(f.search) +
     '">' +
@@ -900,7 +916,21 @@ forms.search = (d) => {
   filter = { ...filter, ...d };
   render();
 };
+actions.projectQuick = (key) => {
+  if (!Object.hasOwn(projectShortcuts, key)) return;
+  const form = $("#search");
+  if (form) Object.assign(filter, Object.fromEntries(new FormData(form)));
+  if (key === "bookmarked" && filter.sort === "Saved") {
+    filter.sort = "Newest";
+    filter.bookmarked = false;
+  } else {
+    filter[key] = !filter[key];
+  }
+  render();
+  $(`[data-act="projectQuick:${key}"]`)?.focus({preventScroll: true});
+};
 actions.sort = (s) => {
+  if (s === "Saved") filter.bookmarked = false;
   filter.sort = s;
   render();
 };

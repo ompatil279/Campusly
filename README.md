@@ -39,3 +39,7 @@ For Docker Compose 2.24 or later, run `docker compose up --build`. The optional 
 See the [release checks](TESTING_REPORT.md) for all five browser suites, the previous-version rehearsal and the physical phone checks still needed.
 
 Install requirements-dev.txt in the virtual environment. Run `python -m unittest discover -s tests -v`. For the browser flow, install Chromium and set CHROME to the executable path or use `python -m playwright install chromium` without a system Chromium executable. Run `python tests/browser.py`. Run `python tests/exchange_browser.py` for the marketplace and offline flow on port 8343. The project test uses port 8342 and writes screenshots of synthetic records under build/.
+
+## Project quick filters
+
+In Projects, combine Saved only, Due within 7 days (today through seven days ahead, UTC), and No proposals with search and sorting. Reset clears the selection. The count covers matching open projects on the selected campus. Run `node tests/project_filters.cjs` to check the view and filter actions with synthetic projects.
