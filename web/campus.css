@@ -1044,3 +1044,39 @@ body:has(#connection:not(:empty)) #sheet[open]::before {
   .panel-switch button { flex: 1; padding: 10px 4px; min-height: 42px; }
   .deadline-strip .demand-bars button { min-height: 42px; font-size: 13px; }
 }
+
+.order-overview {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 12px;
+}
+.order-overview button {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  text-align: start;
+  padding: 18px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  border-radius: 18px;
+}
+.order-overview svg { color: var(--accent); }
+.order-overview strong { font-size: 25px; letter-spacing: -.045em; }
+.order-overview button[aria-pressed="true"] {
+  background: var(--solid);
+  border-color: var(--solid);
+  color: white;
+}
+.order-overview button[aria-pressed="true"] svg { color: white; }
+@media (max-width: 760px) {
+  .order-overview { gap: 6px; }
+  .order-overview button {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto;
+    padding: 12px 8px;
+    font-size: 12px;
+    gap: 6px;
+    align-items: start;
+    border-radius: 14px;
+  }
+  #orderTools > select { flex: 1 1 135px; }
+}

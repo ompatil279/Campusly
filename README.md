@@ -55,3 +55,9 @@ Bookmark two or three projects and select **Compare saved**. You can compare any
 The blue weekly chart counts open projects matching campus, search and filters before a day is selected. Each bar shows the number due that day. Choose a date to narrow the cards, choose it again to clear, or browse another week. Changing weeks clears the date selection. Dates follow UTC. Checked skill labels match your profile.
 
 **Export deadlines** previews all open bookmarks on the selected campus regardless of the current search. Uncheck unwanted projects and download the .ics file. Import it into your preferred calendar as a one-time snapshot. Events include titles and dates, so use a private calendar. No calendar account connection or background sync is required.
+
+## Order inbox
+
+Under Orders & offers, choose **Offers to review** for incoming offers on your listings, **Unread threads** for orders with unread messages, or **Pickup orders** for reserved or booked non-service orders. Pickup orders can include orders without a meeting time. Totals cover your whole inbox. Choosing a shortcut clears search and role filters. Select it again to return to all orders.
+
+Use **My listings** or **My requests** with search and stage filters. Sort by creation order or unread count. A live refresh keeps these choices for the current member only. Run `node tests/order_inbox.cjs` for the view and interaction checks.

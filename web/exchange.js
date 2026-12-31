@@ -889,23 +889,37 @@ function orderLink(o) {
     "card",
   );
 }
-const orderFilters = ["All orders", "Offers", "Pickups", "Unread", "Completed", "Cancelled"];
+const orderFilters = ["All orders", "Offers", "Review offers", "Pickups", "Unread", "Completed", "Cancelled"];
 const orderBatch = 20;
 
-function orderResults(query, filter, limit) {
+const orderSides = ["All activity", "My listings", "My requests"];
+const orderSorts = ["Newest first", "Oldest first", "Most unread"];
+function orderBucket(o, filter) {
+  switch (filter) {
+    case "Offers": return o.stage === "Offered";
+    case "Review offers": return o.stage === "Offered" && o.owner === S.me.id;
+    case "Pickups": return ["Reserved", "Booked"].includes(o.stage) && o.kind !== "Service";
+    case "Unread": return o.unread > 0;
+    case "Completed": return o.stage === "Completed";
+    case "Cancelled": return ["Cancelled", "Declined"].includes(o.stage);
+    default: return true;
+  }
+}
+
+function orderResults(query, filter, limit, side = orderSides[0], sort = orderSorts[0]) {
   const terms = query.trim().toLowerCase().split(/\s+/);
   const names = terms[0] ? new Map(S.people.map(p => [p.id, p.name])) : null;
   const matches = campus().deals.filter(o => {
-    if (filter === "Offers" && o.stage !== "Offered") return false;
-    if (filter === "Pickups" && (!["Reserved", "Booked"].includes(o.stage) || o.kind === "Service")) return false;
-    if (filter === "Unread" && !o.unread) return false;
-    if (filter === "Completed" && o.stage !== "Completed") return false;
-    if (filter === "Cancelled" && !["Cancelled", "Declined"].includes(o.stage)) return false;
+    if (!orderBucket(o, filter)) return false;
+    if (side === "My listings" && o.owner !== S.me.id) return false;
+    if (side === "My requests" && o.u !== S.me.id) return false;
     if (!terms[0]) return true;
     const peer = names.get(o.owner === S.me.id ? o.u : o.owner);
     const content = [o.title, peer, o.kind, o.stage, o.pickup?.place].join(" ").toLowerCase();
     return terms.every(word => content.includes(word));
   });
+  if (sort === "Oldest first") matches.sort((a,b) => a.id - b.id);
+  if (sort === "Most unread") matches.sort((a,b) => b.unread - a.unread || b.id - a.id);
   const shown = Math.min(limit, matches.length);
   return '<small role="status">' + (matches.length === 1 ? "1 order" : shown ? shown + " of " + matches.length + " orders" :
     "No matching orders. Try another search or clear the filters.") + "</small>" +
@@ -913,39 +927,77 @@ function orderResults(query, filter, limit) {
     (shown < matches.length ? btn("moreOrders", "Show more orders", "chevron-down") : "");
 }
 
+const orderShortcuts = [
+  ["Review offers", "Offers to review", "inbox"],
+  ["Unread", "Unread threads", "message-circle"],
+  ["Pickups", "Pickup orders", "package"],
+];
+
+function orderOverview(filter) {
+  return '<div class="order-overview" role="group" aria-label="All order shortcuts">' +
+    orderShortcuts.map(([stage, label, symbol]) => {
+      const count = campus().deals.reduce((n,o) => n + Number(orderBucket(o,stage)), 0);
+      return '<button type="button" data-act="orderShortcut:' + stage +
+        '" aria-pressed="' + (filter === stage) + '">' +
+        icon(symbol) + '<span>' + label + '</span><strong>' + count + '</strong></button>';
+    }).join("") + "</div>";
+}
+
+// These totals cover the whole inbox, so opening one clears narrower filters.
+actions.orderShortcut = stage => {
+  if (!orderShortcuts.some(([key]) => key === stage)) return;
+  const select = $("#orderStage");
+  const next = select.value === stage ? orderFilters[0] : stage;
+  $("#orderQuery").value = "";
+  $("#orderSide").value = orderSides[0];
+  $("#orderSort").value = next === "Unread" ? "Most unread" : orderSorts[0];
+  select.value = next;
+  refreshOrders();
+};
+
 views.Orders = () => {
   // Preserve the current view across live updates without persisting searches.
   const previous = $("#orderTools");
   const sameMember = previous?.dataset.member === String(S.me.id);
   const query = sameMember ? $("#orderQuery").value : "";
   const filter = sameMember ? $("#orderStage").value : orderFilters[0];
+  const side = sameMember ? $("#orderSide").value : orderSides[0];
+  const sort = sameMember ? $("#orderSort").value : orderSorts[0];
+  const options = (values, current) => values.map(label =>
+    "<option" + (label === current ? " selected" : "") + ">" + label + "</option>").join("");
   const limit = sameMember ? Number(previous.dataset.limit) : orderBatch;
   return row(title("Orders & offers"), btn("pickupSchedule","Pickup schedule","calendar","active"), btn("insights","My insights","chart-column","active")) +
     "<p>Handoffs require both participants. Campusly does not move funds.</p>" +
     (campus().deals.length ?
+      orderOverview(filter) +
       '<div class="row" id="orderTools" data-member="' + S.me.id + '" data-limit="' + limit + '">' +
       '<input type="search" id="orderQuery" aria-label="Search orders" placeholder="Item, member or pickup location" value="' +
       esc(query) + '"><select id="orderStage" aria-label="Filter orders">' +
-      orderFilters.map(label => "<option" + (label === filter ? " selected" : "") + ">" + label + "</option>").join("") +
+      options(orderFilters, filter) + '</select><select id="orderSide" aria-label="Order role">' +
+      options(orderSides, side) + '</select><select id="orderSort" aria-label="Sort orders">' +
+      options(orderSorts, sort) +
       "</select>" + btn("resetOrders", "Clear filters", "rotate-ccw") + "</div>" +
-      '<div class="stack" id="orderResults">' + orderResults(query, filter, limit) + "</div>" :
+      '<div class="stack" id="orderResults">' + orderResults(query, filter, limit, side, sort) + "</div>" :
       empty("Offers and bookings will appear here."));
 };
 
 function refreshOrders(limit = orderBatch) {
   $("#orderTools").dataset.limit = limit;
-  $("#orderResults").innerHTML = orderResults($("#orderQuery").value, $("#orderStage").value, limit);
+  for (const [stage] of orderShortcuts) {
+    $(`[data-act="orderShortcut:${stage}"]`)?.setAttribute("aria-pressed", String($("#orderStage").value === stage));
+  }
+  $("#orderResults").innerHTML = orderResults($("#orderQuery").value, $("#orderStage").value, limit, $("#orderSide").value, $("#orderSort").value);
   icons();
 }
 document.addEventListener("input", e => {
   if (e.target.id === "orderQuery") refreshOrders();
 });
 document.addEventListener("change", e => {
-  if (e.target.id === "orderStage") refreshOrders();
+  if (["orderStage", "orderSide", "orderSort"].includes(e.target.id)) refreshOrders();
 });
 actions.resetOrders = () => {
   $("#orderQuery").value = "";
-  $("#orderStage").selectedIndex = 0;
+  for (const id of ["orderStage", "orderSide", "orderSort"]) $("#" + id).selectedIndex = 0;
   refreshOrders();
   $("#orderQuery").focus();
 };
