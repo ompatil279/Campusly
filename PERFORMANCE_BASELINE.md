@@ -53,3 +53,8 @@ requires no extra network call. Opening chat uses the existing conversation rout
 Previously a skill filter, For you sort and card render could each parse the same
 project skills. A per-render map now shares each fit across all three operations.
 Coverage sorting adds no network requests or database work.
+
+## Skill demand
+The chart aggregates distinct skill labels per project only when open, using the
+same cached fits. No additional requests. In the six-project fixture, Python
+selected three cards and clearing the skill restored all six. No latency claim.

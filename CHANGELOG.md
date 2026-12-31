@@ -1,6 +1,7 @@
 ## Project discovery
 
 - Compare the share of listed skills matched by your profile. Choose Skill coverage to rank by fraction, or For you to rank by count.
+- See the five most requested skills across your filtered projects. Select a bar to narrow results. Clear the skill to keep the other filters.
 
 ## Project follow-up
 

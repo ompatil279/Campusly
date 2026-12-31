@@ -1,3 +1,9 @@
+## Skill demand
+
+Node checks and all six Chromium suites passed, including discovery at 320, 390, 768 and 1400 px. Checks cover a deadline selection, whole labels, duplicates, special characters, selecting Python and restoring results. Physical devices and hosted deployment remain untested.
+
+[Desktop](docs/v3/skill-demand-1400.webp) · [Mobile](docs/v3/skill-demand-390.webp)
+
 ## Skill coverage
 
 53 Python tests and the Node project checks passed. Chromium discovery used six synthetic projects, verified full, partial and zero matches, and checked widths from 320 to 1400 px.

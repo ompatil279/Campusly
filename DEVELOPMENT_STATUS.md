@@ -1,6 +1,8 @@
 # Skills and discovery
 
-D1–D2 · medium · TESTED · Project skill rings, compact sorting, server unchanged. Node and Chromium layout tests. Interactive skill counts pending.
+D1–D2 · medium · VERIFIED [777fdce](https://github.com/ompatil279/Campusly/commit/777fdcef9c6db2ca706737ae69fdd66e87edc798) · Project skill rings, compact sorting, server unchanged. Node and Chromium layout tests.
+
+D3–D4 · medium · TESTED · Toggle between weekly deadlines and skill demand. Both panels start collapsed on phones. Select a skill to filter the cards. Existing API, no database changes. See PR 6 for the revision.
 
 # V3 project follow-up
 

@@ -976,8 +976,7 @@ function deadlineStrip(projects, days, selected) {
 }
 
 function updateProjectCalendar(changes, action) {
-  const form = $("#search");
-  if (form) Object.assign(filter, Object.fromEntries(new FormData(form)));
+  readProjectSearch();
   Object.assign(filter, changes);
   render();
   $(`.deadline-days [data-act="${action}"], .deadline-summary [data-act="${action}"]:not([data-act^="projectDay:"])`)?.focus({preventScroll:true});
@@ -990,6 +989,60 @@ actions.projectWeek = direction => {
 actions.projectDay = day => {
   if (!projectWeek(filter.weekOffset).includes(day)) return;
   updateProjectCalendar({selectedDay: filter.selectedDay === day ? "" : day}, "projectDay:" + day);
+};
+
+function skillDemand(projects, fitForProject, profile) {
+  const counts = new Map();
+  for (const p of projects) {
+    const {shared, other} = fitForProject(p);
+    for (const label of [...shared, ...other]) {
+      const key = label.toLowerCase();
+      if (!counts.has(key)) counts.set(key, {key, label, count: 0});
+      counts.get(key).count++;
+    }
+  }
+  const top = [...counts.values()].sort((a,b) =>
+    b.count - a.count || a.key.localeCompare(b.key)).slice(0, 5);
+  const bars = top.map(({key, label, count}) => {
+    const owned = profile.has(key);
+    const alt = label + " · " + count + (count === 1 ? " project" : " projects") +
+      (owned ? " · On your profile" : "");
+    return `<button type="button" data-act="focusSkill:${esc(encodeURIComponent(label))}"
+      aria-label="${esc(alt)}" title="${esc(alt)}" aria-pressed="${filter.focusSkill === key}">
+      <span>${esc(label)}</span>${owned ? icon("check") : "<i></i>"}
+      <svg aria-hidden="true" viewBox="0 0 100 6" preserveAspectRatio="none">
+      <rect width="100" height="6" rx="3" opacity=".18"/>
+      <rect width="${100 * count / projects.length}" height="6" rx="3"/></svg>
+      <b>${count}</b></button>`;
+  }).join("");
+  return `<section class="deadline-strip" aria-label="Skill demand">
+    <div class="deadline-summary"><span>SKILLS IN YOUR RESULTS</span>
+    <h2>${counts.size} ${counts.size === 1 ? "skill" : "skills"} requested</h2>
+    <small>Across ${projects.length} ${projects.length === 1 ? "project" : "projects"}. Select a top skill to filter.</small>
+    ${profile.size ? '<small class="row">' + icon("check") + ' On your profile</small>' : ""}
+    </div><div class="demand-bars">${bars || "No skills listed in these results."}</div></section>`;
+}
+function discoveryPanel() {
+  return filter.panel ?? (window.matchMedia?.("(max-width: 600px)").matches ? "closed" : "deadlines");
+}
+function readProjectSearch() {
+  const form = $("#search");
+  if (form) Object.assign(filter, Object.fromEntries(new FormData(form)));
+}
+actions.discoveryPanel = mode => {
+  readProjectSearch();
+  filter.panel = discoveryPanel() === mode ? "closed" : mode;
+  render();
+  $(`[data-act="discoveryPanel:${mode}"]`)?.focus({preventScroll:true});
+};
+actions.focusSkill = encoded => {
+  readProjectSearch();
+  const label = decodeURIComponent(encoded || "");
+  const key = label.toLowerCase();
+  filter.focusSkill = filter.focusSkill === key ? "" : key;
+  filter.skillLabel = filter.focusSkill ? label : "";
+  render();
+  $(filter.focusSkill ? '[data-act="focusSkill"]' : '[data-act="discoveryPanel:skills"]')?.focus({preventScroll:true});
 };
 
 function coverageScore(fit) {
@@ -1087,8 +1140,15 @@ views.Explore = () => {
   );
   const days = projectWeek(f.weekOffset);
   const selected = days.includes(f.selectedDay) ? f.selectedDay : "";
-  const strip = deadlineStrip(list, days, selected);
-  if (selected) list = list.filter(p => p.t.deadline === selected);
+  const panel = discoveryPanel();
+  const inDay = p => !selected || p.t.deadline === selected;
+  const demand = panel === "skills" ? skillDemand(list.filter(inDay), fitForProject, profile) : "";
+  if (f.focusSkill) list = list.filter(p => {
+    const fit = fitForProject(p);
+    return [...fit.shared, ...fit.other].some(label => label.toLowerCase() === f.focusSkill);
+  });
+  const strip = panel === "deadlines" ? deadlineStrip(list, days, selected) : demand;
+  if (selected) list = list.filter(inDay);
   const scores = new Map();
   for (const p of list) {
     const fit = fitForProject(p);
@@ -1108,9 +1168,14 @@ views.Explore = () => {
   );
   return (
     row(title("Explore projects"), btn("pickProjects", "Compare saved", "columns-2", "active"), btn("deadlineExport", "Export deadlines", "calendar-plus")) +
-    strip +
+    '<div class="discovery-panel"><div class="panel-switch">' +
+    [["deadlines","Deadlines","calendar-days"],["skills","Skill demand","chart-column"]].map(([mode,label,glyph]) =>
+      `<button type="button" data-act="discoveryPanel:${mode}" aria-expanded="${panel === mode}">${icon(glyph)}${label}</button>`
+    ).join("") + "</div>" + strip + "</div>" +
     (["For you", "Skill coverage"].includes(f.sort) && !profile.size ? "<small>Add comma-separated skills to your profile to personalize results.</small>" : "") +
     '<div class="row project-shortcuts" role="group" aria-label="Quick project filters">' +
+    (f.focusSkill ? btn("focusSkill", "Clear " + f.skillLabel, "x", "active") : "") +
+    (selected && panel !== "deadlines" ? btn("projectDay:" + selected, "Clear " + selected, "x", "active") : "") +
     Object.entries(profile.size || f.skillMatch ? {...projectShortcuts, skillMatch: "Matches my skills"} : projectShortcuts).map(([key, label]) => {
       const active = !!f[key] || (key === "bookmarked" && f.sort === "Saved");
       return `<button type="button" class="${active ? "active" : "plain"}" data-act="projectQuick:${key}" aria-pressed="${active}">${label}</button>`;
@@ -1165,6 +1230,7 @@ views.Explore = () => {
 };
 document.addEventListener("change", e => {
   if (e.target.id !== "projectSort") return;
+  readProjectSearch();
   actions.sort(e.target.value);
   $("#projectSort")?.focus({preventScroll:true});
 });
@@ -1174,8 +1240,7 @@ forms.search = (d) => {
 };
 actions.projectQuick = (key) => {
   if (key !== "skillMatch" && !Object.hasOwn(projectShortcuts, key)) return;
-  const form = $("#search");
-  if (form) Object.assign(filter, Object.fromEntries(new FormData(form)));
+  readProjectSearch();
   if (key === "contacted") filter.uncontacted = false;
   if (key === "uncontacted") filter.contacted = false;
   if (key === "bookmarked" && filter.sort === "Saved") {
