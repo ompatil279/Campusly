@@ -927,6 +927,34 @@ function orderResults(query, filter, limit, side = orderSides[0], sort = orderSo
     (shown < matches.length ? btn("moreOrders", "Show more orders", "chevron-down") : "");
 }
 
+const orderShortcuts = [
+  ["Review offers", "Offers to review", "inbox"],
+  ["Unread", "Unread threads", "message-circle"],
+  ["Pickups", "Pickup orders", "package"],
+];
+
+function orderOverview(filter) {
+  return '<div class="order-overview" role="group" aria-label="All order shortcuts">' +
+    orderShortcuts.map(([stage, label, symbol]) => {
+      const count = campus().deals.reduce((n,o) => n + Number(orderBucket(o,stage)), 0);
+      return '<button type="button" data-act="orderShortcut:' + stage +
+        '" aria-pressed="' + (filter === stage) + '">' +
+        icon(symbol) + '<span>' + label + '</span><strong>' + count + '</strong></button>';
+    }).join("") + "</div>";
+}
+
+// These totals cover the whole inbox, so opening one clears narrower filters.
+actions.orderShortcut = stage => {
+  if (!orderShortcuts.some(([key]) => key === stage)) return;
+  const select = $("#orderStage");
+  const next = select.value === stage ? orderFilters[0] : stage;
+  $("#orderQuery").value = "";
+  $("#orderSide").value = orderSides[0];
+  $("#orderSort").value = next === "Unread" ? "Most unread" : orderSorts[0];
+  select.value = next;
+  refreshOrders();
+};
+
 views.Orders = () => {
   // Preserve the current view across live updates without persisting searches.
   const previous = $("#orderTools");
@@ -941,6 +969,7 @@ views.Orders = () => {
   return row(title("Orders & offers"), btn("pickupSchedule","Pickup schedule","calendar","active"), btn("insights","My insights","chart-column","active")) +
     "<p>Handoffs require both participants. Campusly does not move funds.</p>" +
     (campus().deals.length ?
+      orderOverview(filter) +
       '<div class="row" id="orderTools" data-member="' + S.me.id + '" data-limit="' + limit + '">' +
       '<input type="search" id="orderQuery" aria-label="Search orders" placeholder="Item, member or pickup location" value="' +
       esc(query) + '"><select id="orderStage" aria-label="Filter orders">' +
@@ -954,6 +983,9 @@ views.Orders = () => {
 
 function refreshOrders(limit = orderBatch) {
   $("#orderTools").dataset.limit = limit;
+  for (const [stage] of orderShortcuts) {
+    $(`[data-act="orderShortcut:${stage}"]`)?.setAttribute("aria-pressed", String($("#orderStage").value === stage));
+  }
   $("#orderResults").innerHTML = orderResults($("#orderQuery").value, $("#orderStage").value, limit, $("#orderSide").value, $("#orderSort").value);
   icons();
 }

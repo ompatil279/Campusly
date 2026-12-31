@@ -9,7 +9,7 @@ const ctx = vm.createContext({
     addEventListener() {},
   },
   window: {addEventListener() {}},
-  setInterval() {},
+  setInterval() {}, lucide: {createIcons() {}}, appearance: {apply() {}},
 });
 const run = code => vm.runInContext(code, ctx);
 for (const name of ["app", "exchange"]) {
@@ -38,3 +38,33 @@ assert.deepEqual(ids("All orders"), [6,5,4,3,2,1]);
 assert.deepEqual(ids("Cancelled"), [2]);
 assert.match(run("views.Orders()"), /Order role/);
 console.log("Order role, search, pickup, sort and pagination checks passed");
+
+const panel = run("views.Orders()");
+assert.match(panel, /Offers to review<\/span><strong>1</);
+assert.match(panel, /Unread threads<\/span><strong>3</);
+assert.match(panel, /Pickup orders<\/span><strong>1</);
+nodes["#orderTools"] = {dataset:{member:"1",limit:"40"}};
+nodes["#orderQuery"] = {value:"Private search"};
+nodes["#orderStage"] = {value:"Offers"};
+nodes["#orderSort"] = {value:"Oldest first"};
+nodes["#orderSide"] = {value:"My requests"};
+nodes["#orderResults"] = {};
+for (const stage of ["Review offers","Unread","Pickups"]) {
+  nodes['[data-act="orderShortcut:' + stage + '"]'] = {
+    setAttribute(key, value) { this[key] = value; }
+  };
+}
+assert.match(run("views.Orders()"), /Private search/);
+run("S.me.id = 2");
+assert.doesNotMatch(run("views.Orders()"), /Private search|data-limit="40"|<option selected>My requests/);
+run("S.me.id = 1; actions.orderShortcut('Unread')");
+assert.equal(nodes["#orderQuery"].value, "");
+assert.equal(nodes["#orderSide"].value, "All activity");
+assert.equal(nodes["#orderSort"].value, "Most unread");
+assert.equal(nodes["#orderTools"].dataset.limit, 20);
+assert.equal(nodes['[data-act="orderShortcut:Unread"]']["aria-pressed"], "true");
+assert.match(nodes["#orderResults"].innerHTML, /3 of 3 orders/);
+run("actions.orderShortcut('Unread')");
+assert.equal(nodes["#orderStage"].value, "All orders");
+assert.match(nodes["#orderResults"].innerHTML, /6 of 6 orders/);
+console.log("Order shortcut counts, toggles and member isolation passed");
