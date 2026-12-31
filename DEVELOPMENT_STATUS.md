@@ -1,6 +1,8 @@
 # V3 project follow-up
 
-F1–F2 · medium priority · TESTED · Contact filters on Explore, using existing room data. Mobile and filter checks passed. Direct conversation links pending.
+F1–F2 · medium priority · VERIFIED [62ee0d8](https://github.com/ompatil279/Campusly/commit/62ee0d85a451110877a9e0cc601f14ae42801c7b) · Contact filters on Explore, using existing room data. Mobile and filter checks passed.
+
+F3–F4 · medium priority · TESTED · Project cards link to the applicant’s existing room with status and unread count. Mobile Chromium and Node checks. No server or database changes. Revision tracked in PR 6.
 
 # V3 pickup coordination
 

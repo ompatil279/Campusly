@@ -1,3 +1,9 @@
+## Project chat shortcuts
+
+All five Chromium suites and the Node project filter checks passed. On the 390 px applicant screen a message from the owner showed as one unread. The shortcut requested the expected room and showed that message. The Node check excludes other applicants’ room IDs. Physical devices untested.
+
+[Applicant card](docs/v3/project-chat.png)
+
 ## Project contact filters
 
 53 Python tests, Node project filters and Chromium activity passed. Includes archived rooms, unrelated applicants, own listings, saved projects, proposal counts and mobile switching.

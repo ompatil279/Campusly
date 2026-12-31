@@ -1,6 +1,7 @@
 """Test activity and team roles across isolated phone contexts."""
 import os
 import shutil
+from datetime import date, timedelta
 from playwright.sync_api import sync_playwright
 from local_server import serve
 
@@ -154,19 +155,28 @@ with serve(8345) as url, sync_playwright() as pw:
     assert requester.locator("#sheet").evaluate("el => el.scrollWidth <= el.clientWidth")
     # Closing a role must update an applicant's open board without navigation.
     applicant = account("Applicant")
-    terms = dict(title="Map", description="Campus routes", category="Web",
-                 deliverables="App", scope="Navigation", deadline="2099-01-01",
+    terms = dict(title="Campus Map", description="Build an interactive map for new students.", skills="JavaScript, UI design", category="Web",
+                 deliverables="App", scope="Navigation", deadline=(date.today() + timedelta(days=6)).isoformat(),
                  budget="5000", currency="INR", milestones="Delivery", ip="Shared",
                  revisions="2", cancellation="Mutual")
     project = post(requester, "do/publish", terms=terms)["p"]
     room = post(seller, "do/discuss", p=project)["r"]
     seller.goto("about:blank")
+    post(requester, "do/allow_chat", r=room)
+    post(requester, "do/message", r=room, body="Can we include the library?")
     seller.goto(url + "/#/Explore")
     seller.get_by_role("button", name="Not contacted", exact=True).click()
     seller.get_by_text("0 projects", exact=True).wait_for()
     seller.get_by_role("button", name="Contacted", exact=True).click()
     seller.locator(".project-tile h3").filter(has_text="Map").wait_for()
     assert seller.evaluate("document.body.scrollWidth <= innerWidth")
+    chat = seller.get_by_role("button", name="Open chat · Discussion · 1 unread", exact=True)
+    chat.scroll_into_view_if_needed()
+    seller.screenshot(path="build/project-chat.png", animations="disabled")
+    with seller.expect_response(url + "/room/" + str(room)):
+        chat.click()
+    seller.locator("#message").wait_for()
+    seller.locator(".bubble").filter(has_text="Can we include the library?").wait_for()
     post(seller, "do/offer", r=room, terms=terms)
     for party in (requester, seller):
         post(party, "do/approve", r=room, v=1)

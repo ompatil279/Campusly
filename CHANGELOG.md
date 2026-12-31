@@ -1,6 +1,7 @@
 ## Project follow-up
 
 - Filter open briefs by Contacted or Not contacted. Archived conversations still count. Personal listings are excluded from Not contacted.
+- Resume your project conversation from Explore and see its status and unread count.
 
 ## Pickup coordination
 

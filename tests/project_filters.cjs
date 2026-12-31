@@ -46,7 +46,11 @@ function results(expected) {
 const toggle = key => run("actions.projectQuick(" + JSON.stringify(key) + ")");
 const all = ["Design", "Math", "Physics", "Data"];
 results(all);
-run("S.rooms = [{id:7, p:1, c:1, status:'Discussion'}, {id:8, p:4, c:1, archived:1}, {id:9, p:2, c:3}]");
+run("S.rooms = [{id:7, p:1, c:1, status:'Discussion', unread:2}, {id:8, p:4, c:1, archived:1, status:'Pending'}, {id:9, p:2, c:3}]");
+const chats = results(all);
+assert.match(chats, /go:Conversation:7" aria-label="Open chat · Discussion · 2 unread"/);
+assert.match(chats, /go:Conversation:8" aria-label="Open chat · Pending"/);
+assert.doesNotMatch(chats, /go:Conversation:9/);
 toggle("contacted");
 results(["Design", "Data"]);
 toggle("unclaimed");

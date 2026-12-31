@@ -45,3 +45,6 @@ with a 15, 30 or 60 minute display alarm. No extra request or database query.
 Before and after, switching a project filter uses zero extra API calls.
 A single pass through existing rooms indexes project IDs for the current applicant.
 No database query or additional state payload.
+
+Conversation shortcuts reuse that index to obtain status and unread counts. Card display
+requires no extra network call. Opening chat uses the existing conversation route.

@@ -992,7 +992,7 @@ actions.projectDay = day => {
   updateProjectCalendar({selectedDay: filter.selectedDay === day ? "" : day}, "projectDay:" + day);
 };
 
-function projectTiles(items, profile) {
+function projectTiles(items, profile, conversations) {
   if (!items.length) return cards([]);
   return '<div class="grid listings project-tiles">' + items.map(p => {
     const {shared, other} = projectFit(p, profile);
@@ -1002,6 +1002,10 @@ function projectTiles(items, profile) {
     const chips = skills.slice(0, 4).map((skill, i) =>
       i < shared.length ? '<span class="tag" title="Matches your profile">' + icon("check") + esc(skill) + '</span>'
         : '<span class="tag neutral-skill">' + esc(skill) + '</span>').join("");
+    const thread = conversations.get(p.id);
+    const shortcut = thread ? btn("go:Conversation:" + thread.id,
+      "Open chat · " + thread.status + (thread.unread ? " · " + thread.unread + " unread" : ""),
+      "messages-square", "active project-chat") : "";
     const saveLabel = (p.saved ? "Remove bookmark for " : "Bookmark ") + p.t.title;
     return `<article class="card project-tile">
       <div class="row between"><span class="project-kind">${esc(p.t.category || "Project")}</span>
@@ -1010,6 +1014,7 @@ function projectTiles(items, profile) {
       <p>${esc(p.t.description?.slice(0,140))}</p>
       <div class="row">${chips}${skills.length > 4 ? tag("+" + (skills.length - 4)) : ""}</div>
       <small class="row">${icon("calendar-days")}${due} · ${esc(p.t.deadline)}</small>
+      ${shortcut}
       <div class="row between line"><b class="money">${money(p.t)}</b>${btn("details:"+p.id,"View","arrow-up-right","active")}</div>
     </article>`;
   }).join("") + "</div>";
@@ -1019,7 +1024,10 @@ views.Explore = () => {
   end.setUTCDate(end.getUTCDate() + 7);
   const cutoff = end.toISOString().slice(0, 10);
   const profile = projectSkillMap(JSON.parse(S.me.profile).skills);
-  const contacted = new Set(S.rooms.filter(r => r.c === S.me.id).map(r => r.p));
+  const contacted = new Map();
+  for (const thread of S.rooms) {
+    if (thread.c === S.me.id) contacted.set(thread.p, thread);
+  }
   const f = filter,
     options = [
       "Newest",
@@ -1135,7 +1143,7 @@ views.Explore = () => {
       )
       .join("") +
     "</div>" +
-    projectTiles(list, profile)
+    projectTiles(list, profile, contacted)
   );
 };
 forms.search = (d) => {
