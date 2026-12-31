@@ -1,3 +1,7 @@
+## Skill coverage
+
+53 Python tests and the Node project checks passed. Chromium discovery used six synthetic projects, verified full, partial and zero matches, and checked widths from 320 to 1400 px.
+
 ## Project chat shortcuts
 
 All five Chromium suites and the Node project filter checks passed. On the 390 px applicant screen a message from the owner showed as one unread. The shortcut requested the expected room and showed that message. The Node check excludes other applicants’ room IDs. Physical devices untested.

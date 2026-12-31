@@ -992,10 +992,25 @@ actions.projectDay = day => {
   updateProjectCalendar({selectedDay: filter.selectedDay === day ? "" : day}, "projectDay:" + day);
 };
 
-function projectTiles(items, profile, conversations) {
+function coverageScore(fit) {
+  const total = fit.shared.length + fit.other.length;
+  return total ? fit.shared.length / total : -1;
+}
+function coverageBadge(fit) {
+  const total = fit.shared.length + fit.other.length;
+  const value = Math.round(100 * coverageScore(fit));
+  if (!total) return "";
+  const label = fit.shared.length + " of " + total + " listed skills match your profile";
+  return `<span class="skill-fraction" title="${label}" aria-label="${label}" role="img">
+    <svg aria-hidden="true" viewBox="0 0 36 36"><circle cx="18" cy="18" r="14"/>
+    <circle cx="18" cy="18" r="14" pathLength="100" stroke-dasharray="${value} 100"/></svg>
+    ${fit.shared.length}/${total} skills</span>`;
+}
+function projectTiles(items, profile, conversations, fits) {
   if (!items.length) return cards([]);
   return '<div class="grid listings project-tiles">' + items.map(p => {
-    const {shared, other} = projectFit(p, profile);
+    const fit = fits.get(p.id);
+    const {shared, other} = fit;
     const days = (Date.parse(p.t.deadline) - Date.parse(today())) / 86400000;
     const due = days === 0 ? "Due today" : days === 1 ? "Due tomorrow" : days + " days left";
     const skills = [...shared, ...other];
@@ -1009,6 +1024,7 @@ function projectTiles(items, profile, conversations) {
     const saveLabel = (p.saved ? "Remove bookmark for " : "Bookmark ") + p.t.title;
     return `<article class="card project-tile">
       <div class="row between"><span class="project-kind">${esc(p.t.category || "Project")}</span>
+      ${profile.size ? coverageBadge(fit) : ""}
       <button type="button" class="plain" aria-label="${esc(saveLabel)}" aria-pressed="${!!p.saved}" data-act="save:${p.id}">${icon("bookmark")}</button></div>
       <div><h3>${esc(p.t.title)}</h3><small>${esc(person(p.owner).name)} · ${p.proposals} ${p.proposals === 1 ? "proposal" : "proposals"}</small></div>
       <p>${esc(p.t.description?.slice(0,140))}</p>
@@ -1032,17 +1048,23 @@ views.Explore = () => {
     options = [
       "Newest",
       "For you",
+      "Skill coverage",
       "Trending",
       "Fewest proposals",
       "High budget",
       "Urgent",
       "Saved",
     ];
+  const fits = new Map();
+  const fitForProject = p => {
+    if (!fits.has(p.id)) fits.set(p.id, projectFit(p, profile));
+    return fits.get(p.id);
+  };
   let list = openProjects().filter(
     (p) =>
       ((f.sort !== "Saved" && !f.bookmarked) || p.saved) &&
       (!f.dueSoon || p.t.deadline <= cutoff) &&
-      (!f.skillMatch || match(p, profile) > 0) &&
+      (!f.skillMatch || fitForProject(p).shared.length > 0) &&
       (!f.unclaimed || p.proposals === 0) &&
       (!f.contacted || contacted.has(p.id)) &&
       (!f.uncontacted || (p.owner !== S.me.id && !contacted.has(p.id))) &&
@@ -1068,12 +1090,14 @@ views.Explore = () => {
   const strip = deadlineStrip(list, days, selected);
   if (selected) list = list.filter(p => p.t.deadline === selected);
   const scores = new Map();
-  if (f.sort === "For you") {
-    for (const p of list) scores.set(p.id, match(p, profile));
+  for (const p of list) {
+    const fit = fitForProject(p);
+    scores.set(p.id, f.sort === "Skill coverage" ? coverageScore(fit) : fit.shared.length);
   }
   list.sort(
     (a, b) =>
       ({
+        "Skill coverage": scores.get(b.id) - scores.get(a.id),
         "For you": scores.get(b.id) - scores.get(a.id),
         "Fewest proposals": a.proposals - b.proposals,
         Trending: b.proposals - a.proposals,
@@ -1085,13 +1109,13 @@ views.Explore = () => {
   return (
     row(title("Explore projects"), btn("pickProjects", "Compare saved", "columns-2", "active"), btn("deadlineExport", "Export deadlines", "calendar-plus")) +
     strip +
-    (f.sort === "For you" && !profile.size ? "<small>Add comma-separated skills to your profile to personalize results.</small>" : "") +
-    '<div class="row" role="group" aria-label="Quick project filters">' +
+    (["For you", "Skill coverage"].includes(f.sort) && !profile.size ? "<small>Add comma-separated skills to your profile to personalize results.</small>" : "") +
+    '<div class="row project-shortcuts" role="group" aria-label="Quick project filters">' +
     Object.entries(profile.size || f.skillMatch ? {...projectShortcuts, skillMatch: "Matches my skills"} : projectShortcuts).map(([key, label]) => {
       const active = !!f[key] || (key === "bookmarked" && f.sort === "Saved");
       return `<button type="button" class="${active ? "active" : "plain"}" data-act="projectQuick:${key}" aria-pressed="${active}">${label}</button>`;
     }).join("") +
-    `<small role="status">${list.length} project${list.length === 1 ? "" : "s"}</small></div>` +
+    "</div>" +
     '<form id="search"><div class="row"><input class="grow" name="search" aria-label="Search" placeholder="Search" title="Search projects or skills" value="' +
     esc(f.search) +
     '">' +
@@ -1131,21 +1155,19 @@ views.Explore = () => {
       .join("") +
     "</div>" +
     submit("Apply filters") +
-    '</details></form><div class="row tabs">' +
-    options
-      .map((x) =>
-        btn(
-          "sort:" + x,
-          x,
-          "",
-          (f.sort || "Newest") === x ? "primary" : "plain",
-        ),
-      )
-      .join("") +
-    "</div>" +
-    projectTiles(list, profile, contacted)
+    '</details></form><div class="project-controls">' +
+    `<small role="status">${list.length} project${list.length === 1 ? "" : "s"}</small>` +
+    '<select id="projectSort" aria-label="Sort projects">' +
+    options.map(x => '<option' + (x === f.sort ? ' selected' : '') + '>' + x + '</option>').join("") +
+    "</select></div>" +
+    projectTiles(list, profile, contacted, fits)
   );
 };
+document.addEventListener("change", e => {
+  if (e.target.id !== "projectSort") return;
+  actions.sort(e.target.value);
+  $("#projectSort")?.focus({preventScroll:true});
+});
 forms.search = (d) => {
   filter = { ...filter, ...d };
   render();

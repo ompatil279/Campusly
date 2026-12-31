@@ -983,3 +983,37 @@ body:has(#connection:not(:empty)) #sheet[open]::before {
 .export-projects input[type="checkbox"] {
   width: 18px; height: 18px; padding: 0; margin: 0; accent-color: var(--solid);
 }
+
+/* Project discovery */
+.project-controls {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.project-controls small { color: var(--ink); font-weight: 700; font-size: 16px; }
+.project-controls select { width: auto; min-width: 0; max-width: 58%; font-size: 14px; }
+.project-shortcuts { gap: 7px; }
+.project-shortcuts button {
+  border: 1px solid var(--edge); background: var(--paper);
+  color: var(--soft); padding: 10px 14px; font-size: 13px;
+}
+.project-shortcuts button:is(:hover, [aria-pressed="true"]) {
+  background: var(--tint); border-color: var(--accent); color: var(--accent);
+}
+.project-tiles .project-tile {
+  background: linear-gradient(150deg, var(--tint), transparent 34%), var(--paper);
+  gap: 12px;
+}
+.project-tile .project-kind { margin-right: auto; font-size: 13px; }
+.project-tile .skill-fraction {
+  display: inline-flex; align-items: center; gap: 5px; color: var(--accent);
+  font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums;
+}
+.project-tile .skill-fraction svg {
+  width: 26px; height: 26px; fill: none; stroke-width: 4; transform: rotate(-90deg);
+}
+.skill-fraction circle:first-child { stroke: var(--edge); }
+.skill-fraction circle:last-child { stroke: currentColor; }
+.project-tile .money { font-size: 20px; letter-spacing: -.035em; }
+@media (max-width: 600px) {
+  .project-shortcuts button { flex: 1 0 auto; padding: 9px 10px; }
+  .project-controls small { font-size: 14px; }
+}

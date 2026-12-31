@@ -45,3 +45,8 @@ browser assets. Alerts depend on calendar import and device notification setting
 11 Filter open projects by whether the student has already started a conversation.
 12 Show personal conversation status and resume the right room from the project card.
 Both use existing state and need no migration.
+
+## Skills and discovery
+13 Show each project's skill coverage and sort by the fraction of listed skills matched.
+14 Explore the most requested skills in the current results and drill down to exact matches.
+Use existing public project terms and the viewer's own profile. Deploy JS and CSS together.

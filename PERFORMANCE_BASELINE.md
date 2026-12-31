@@ -48,3 +48,8 @@ No database query or additional state payload.
 
 Conversation shortcuts reuse that index to obtain status and unread counts. Card display
 requires no extra network call. Opening chat uses the existing conversation route.
+
+## Project skill coverage
+Previously a skill filter, For you sort and card render could each parse the same
+project skills. A per-render map now shares each fit across all three operations.
+Coverage sorting adds no network requests or database work.

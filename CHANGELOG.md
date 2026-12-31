@@ -1,3 +1,7 @@
+## Project discovery
+
+- Compare the share of listed skills matched by your profile. Choose Skill coverage to rank by fraction, or For you to rank by count.
+
 ## Project follow-up
 
 - Filter open briefs by Contacted or Not contacted. Archived conversations still count. Personal listings are excluded from Not contacted.

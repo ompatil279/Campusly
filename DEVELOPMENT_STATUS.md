@@ -1,3 +1,7 @@
+# Skills and discovery
+
+D1–D2 · medium · TESTED · Project skill rings, compact sorting, server unchanged. Node and Chromium layout tests. Interactive skill counts pending.
+
 # V3 project follow-up
 
 F1–F2 · medium priority · VERIFIED [62ee0d8](https://github.com/ompatil279/Campusly/commit/62ee0d85a451110877a9e0cc601f14ae42801c7b) · Contact filters on Explore, using existing room data. Mobile and filter checks passed.

@@ -97,6 +97,9 @@ run(`
   S.projects[2].t.skills = "C++, Machine   learning, SQL";
   S.projects[3].t.skills = "Java, Rust";
 `);
+run('actions.sort("Skill coverage")');
+assert.match(results(["Math", "Physics", "Data", "Design"]), /1 of 1 listed skills match your profile/);
+run('actions.sort("Newest")');
 toggle("skillMatch");
 results(["Math", "Physics", "Data"]);
 run('actions.sort("For you")');

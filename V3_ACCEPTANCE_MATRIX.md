@@ -50,3 +50,12 @@ P5 · Optional calendar reminder extension · TESTED. Default off, 15, 30 and 60
 | F2 | 20 | Switch filters on a narrow screen and keep the correct count | VERIFIED |
 | F3 | 25 | Show only the current applicant's conversation and unread status | TESTED |
 | F4 | 25 | Open the correct conversation from the mobile card | TESTED |
+
+## Skills and discovery
+
+| ID | Weight | Evidence | Status |
+|---|---:|---|---|
+| D1 | 25 | Deduplicate skills, distinguish whole labels and rank by coverage | TESTED |
+| D2 | 20 | Display coverage at 320, 390, 768 and 1400 px without overflow | TESTED |
+| D3 | 30 | Count matching projects per skill within the current results | NOT STARTED |
+| D4 | 25 | Select and clear a skill without dropping unrelated filters | NOT STARTED |
