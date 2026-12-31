@@ -1,3 +1,15 @@
+# Skills and discovery
+
+D1–D2 · medium · VERIFIED [777fdce](https://github.com/ompatil279/Campusly/commit/777fdcef9c6db2ca706737ae69fdd66e87edc798) · Project skill rings, compact sorting, server unchanged. Node and Chromium layout tests.
+
+D3–D4 · medium · TESTED · Toggle between weekly deadlines and skill demand. Both panels start collapsed on phones. Select a skill to filter the cards. Existing API, no database changes. See PR 6 for the revision.
+
+# V3 project follow-up
+
+F1–F2 · medium priority · VERIFIED [62ee0d8](https://github.com/ompatil279/Campusly/commit/62ee0d85a451110877a9e0cc601f14ae42801c7b) · Contact filters on Explore, using existing room data. Mobile and filter checks passed.
+
+F3–F4 · medium priority · TESTED · Project cards link to the applicant’s existing room with status and unread count. Mobile Chromium and Node checks. No server or database changes. Revision tracked in PR 6.
+
 # V3 pickup coordination
 
 P1–P2 · high priority · VERIFIED [ebb0303](https://github.com/ompatil279/Campusly/commit/ebb03038c2421d8a40660c464927b953f70ba3e1) · Orders schedule and direct proposal review, using the existing SQLite data.

@@ -1,3 +1,23 @@
+## Skill demand
+
+Node checks and all six Chromium suites passed, including discovery at 320, 390, 768 and 1400 px. Checks cover a deadline selection, whole labels, duplicates, special characters, selecting Python and restoring results. Physical devices and hosted deployment remain untested.
+
+[Desktop](docs/v3/skill-demand-1400.webp) · [Mobile](docs/v3/skill-demand-390.webp)
+
+## Skill coverage
+
+53 Python tests and the Node project checks passed. Chromium discovery used six synthetic projects, verified full, partial and zero matches, and checked widths from 320 to 1400 px.
+
+## Project chat shortcuts
+
+All five Chromium suites and the Node project filter checks passed. On the 390 px applicant screen a message from the owner showed as one unread. The shortcut requested the expected room and showed that message. The Node check excludes other applicants’ room IDs. Physical devices untested.
+
+[Applicant card](docs/v3/project-chat.png)
+
+## Project contact filters
+
+53 Python tests, Node project filters and Chromium activity passed. Includes archived rooms, unrelated applicants, own listings, saved projects, proposal counts and mobile switching.
+
 ## Calendar reminders
 
 51 Python tests and Chromium activity and exchange flows passed. An independent check using icalendar 7.3.3 parsed four files downloaded in Chromium. The default had no alarm and each other file had one display alarm with the chosen lead time. The parser was used only for testing. Physical device alerts remain untested.

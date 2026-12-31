@@ -40,3 +40,21 @@ Routine state payload and query count are unchanged. No new dependency.
 
 P5 · Same synthetic confirmed meeting, 282 bytes without an alarm and 369 bytes
 with a 15, 30 or 60 minute display alarm. No extra request or database query.
+
+## Project follow-up
+Before and after, switching a project filter uses zero extra API calls.
+A single pass through existing rooms indexes project IDs for the current applicant.
+No database query or additional state payload.
+
+Conversation shortcuts reuse that index to obtain status and unread counts. Card display
+requires no extra network call. Opening chat uses the existing conversation route.
+
+## Project skill coverage
+Previously a skill filter, For you sort and card render could each parse the same
+project skills. A per-render map now shares each fit across all three operations.
+Coverage sorting adds no network requests or database work.
+
+## Skill demand
+The chart aggregates distinct skill labels per project only when open, using the
+same cached fits. No additional requests. In the six-project fixture, Python
+selected three cards and clearing the skill restored all six. No latency claim.

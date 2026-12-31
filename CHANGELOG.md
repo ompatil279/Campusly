@@ -1,3 +1,13 @@
+## Project discovery
+
+- Compare the share of listed skills matched by your profile. Choose Skill coverage to rank by fraction, or For you to rank by count.
+- See the five most requested skills across your filtered projects. Select a bar to narrow results. Clear the skill to keep the other filters.
+
+## Project follow-up
+
+- Filter open briefs by Contacted or Not contacted. Archived conversations still count. Personal listings are excluded from Not contacted.
+- Resume your project conversation from Explore and see its status and unread count.
+
 ## Pickup coordination
 
 - Choose an optional reminder when saving a confirmed pickup to a calendar.

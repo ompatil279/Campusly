@@ -15,7 +15,7 @@ const ctx = vm.createContext({
   window: {addEventListener() {}},
   setInterval() {},
   FormData: class { constructor() { return [["search", search]]; } },
-  onCampus: id => id === 2,
+  onCampus: id => id === 2 || id === 1,
 });
 const run = code => vm.runInContext(code, ctx);
 run(fs.readFileSync(require.resolve("../web/app.js"), "utf8"));
@@ -26,7 +26,7 @@ run(`
     id, owner, state:"Published", terms:title, saved, proposals,
     t:{title, deadline, currency:"INR", budget:100, skills:"Python"}
   });
-  S = {people:[], me:{id:1, profile:"{}"}, projects:[
+  S = {people:[], rooms:[], me:{id:1, profile:"{}"}, projects:[
     item(1,"Design","2027-01-06",true,0),
     item(2,"Math","2026-12-30",false,0),
     item(3,"Physics","2027-01-07",true,0),
@@ -45,6 +45,24 @@ function results(expected) {
 }
 const toggle = key => run("actions.projectQuick(" + JSON.stringify(key) + ")");
 const all = ["Design", "Math", "Physics", "Data"];
+results(all);
+run("S.rooms = [{id:7, p:1, c:1, status:'Discussion', unread:2}, {id:8, p:4, c:1, archived:1, status:'Pending'}, {id:9, p:2, c:3}]");
+const chats = results(all);
+assert.match(chats, /go:Conversation:7" aria-label="Open chat · Discussion · 2 unread"/);
+assert.match(chats, /go:Conversation:8" aria-label="Open chat · Pending"/);
+assert.doesNotMatch(chats, /go:Conversation:9/);
+toggle("contacted");
+results(["Design", "Data"]);
+toggle("unclaimed");
+results(["Design"]);
+toggle("unclaimed");
+toggle("uncontacted");
+assert.match(results(["Math", "Physics"]), /projectQuick:contacted" aria-pressed="false"/);
+toggle("bookmarked");
+results(["Physics"]);
+run("S.projects[2].owner = 1");
+results([]);
+run("S.projects[2].owner = 2; S.rooms = []; actions.clear()");
 results(all);
 toggle("dueSoon");
 results(["Design", "Math", "Data"]);
@@ -79,6 +97,9 @@ run(`
   S.projects[2].t.skills = "C++, Machine   learning, SQL";
   S.projects[3].t.skills = "Java, Rust";
 `);
+run('actions.sort("Skill coverage")');
+assert.match(results(["Math", "Physics", "Data", "Design"]), /1 of 1 listed skills match your profile/);
+run('actions.sort("Newest")');
 toggle("skillMatch");
 results(["Math", "Physics", "Data"]);
 run('actions.sort("For you")');
@@ -88,6 +109,22 @@ results(["Math", "Data"]);
 run("actions.clear(); S.projects[0].proposals = 4; actions.sort('Fewest proposals')");
 results(["Math", "Physics", "Data", "Design"]);
 console.log("Skill and proposal ranking checks passed");
+run('actions.clear(); actions.discoveryPanel("skills")');
+assert.match(results(all), /Java · 2 projects · On your profile/);
+run('actions.focusSkill("Java")');
+results(["Math", "Data"]);
+toggle("unclaimed");
+results(["Math"]);
+run("actions.focusSkill()");
+results(["Math", "Physics"]);
+run('actions.clear(); actions.discoveryPanel("skills"); actions.projectDay("2026-12-31")');
+assert.match(results(["Data"]), /Rust · 1 project/);
+run('actions.clear(); S.projects[0].t.skills = "AI: ML, <svg>"; actions.discoveryPanel("skills")');
+assert.match(results(all), /&#60;svg&#62;/);
+run('actions.focusSkill("AI%3A%20ML")');
+results(["Design"]);
+run('actions.clear(); S.projects[0].t.skills = "JavaScript"');
+console.log("Skill demand counts, selection, escaping and deadline scope passed");
 assert.equal(run("match(S.projects[0])"), 0);
 assert.equal(run("match(S.projects[1])"), 1);
 assert.equal(run("match(S.projects[2])"), 2);
