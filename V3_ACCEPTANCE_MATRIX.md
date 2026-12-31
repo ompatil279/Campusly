@@ -41,3 +41,12 @@ open Create, release the response and check that the service form still opens.
 | P4 | 20 | Download and verify event on phone viewport | VERIFIED |
 
 P5 · Optional calendar reminder extension · TESTED. Default off, 15, 30 and 60 minutes checked in downloaded files. No additional weight in the original P1–P4 score.
+
+## Project follow-up
+
+| ID | Weight | Evidence | Status |
+|---|---:|---|---|
+| F1 | 30 | Personal contact filters combine with saved and proposal filters | TESTED |
+| F2 | 20 | Switch filters on a narrow screen and keep the correct count | TESTED |
+| F3 | 25 | Show only the current applicant's conversation and unread status | NOT STARTED |
+| F4 | 25 | Open the correct conversation from the mobile card | NOT STARTED |

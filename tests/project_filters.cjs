@@ -15,7 +15,7 @@ const ctx = vm.createContext({
   window: {addEventListener() {}},
   setInterval() {},
   FormData: class { constructor() { return [["search", search]]; } },
-  onCampus: id => id === 2,
+  onCampus: id => id === 2 || id === 1,
 });
 const run = code => vm.runInContext(code, ctx);
 run(fs.readFileSync(require.resolve("../web/app.js"), "utf8"));
@@ -26,7 +26,7 @@ run(`
     id, owner, state:"Published", terms:title, saved, proposals,
     t:{title, deadline, currency:"INR", budget:100, skills:"Python"}
   });
-  S = {people:[], me:{id:1, profile:"{}"}, projects:[
+  S = {people:[], rooms:[], me:{id:1, profile:"{}"}, projects:[
     item(1,"Design","2027-01-06",true,0),
     item(2,"Math","2026-12-30",false,0),
     item(3,"Physics","2027-01-07",true,0),
@@ -45,6 +45,20 @@ function results(expected) {
 }
 const toggle = key => run("actions.projectQuick(" + JSON.stringify(key) + ")");
 const all = ["Design", "Math", "Physics", "Data"];
+results(all);
+run("S.rooms = [{id:7, p:1, c:1, status:'Discussion'}, {id:8, p:4, c:1, archived:1}, {id:9, p:2, c:3}]");
+toggle("contacted");
+results(["Design", "Data"]);
+toggle("unclaimed");
+results(["Design"]);
+toggle("unclaimed");
+toggle("uncontacted");
+assert.match(results(["Math", "Physics"]), /projectQuick:contacted" aria-pressed="false"/);
+toggle("bookmarked");
+results(["Physics"]);
+run("S.projects[2].owner = 1");
+results([]);
+run("S.projects[2].owner = 2; S.rooms = []; actions.clear()");
 results(all);
 toggle("dueSoon");
 results(["Design", "Math", "Data"]);

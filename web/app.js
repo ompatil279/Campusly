@@ -872,6 +872,8 @@ const projectShortcuts = {
   bookmarked: "Saved only",
   dueSoon: "Due within 7 days",
   unclaimed: "No proposals",
+  contacted: "Contacted",
+  uncontacted: "Not contacted",
 };
 // Calendar export stays on the device. Fold content lines by UTF-8 byte count.
 function projectCalendarFile(projects) {
@@ -1017,6 +1019,7 @@ views.Explore = () => {
   end.setUTCDate(end.getUTCDate() + 7);
   const cutoff = end.toISOString().slice(0, 10);
   const profile = projectSkillMap(JSON.parse(S.me.profile).skills);
+  const contacted = new Set(S.rooms.filter(r => r.c === S.me.id).map(r => r.p));
   const f = filter,
     options = [
       "Newest",
@@ -1033,6 +1036,8 @@ views.Explore = () => {
       (!f.dueSoon || p.t.deadline <= cutoff) &&
       (!f.skillMatch || match(p, profile) > 0) &&
       (!f.unclaimed || p.proposals === 0) &&
+      (!f.contacted || contacted.has(p.id)) &&
+      (!f.uncontacted || (p.owner !== S.me.id && !contacted.has(p.id))) &&
       (!f.search || p.terms.toLowerCase().includes(f.search.toLowerCase())) &&
       [
         "category",
@@ -1141,6 +1146,8 @@ actions.projectQuick = (key) => {
   if (key !== "skillMatch" && !Object.hasOwn(projectShortcuts, key)) return;
   const form = $("#search");
   if (form) Object.assign(filter, Object.fromEntries(new FormData(form)));
+  if (key === "contacted") filter.uncontacted = false;
+  if (key === "uncontacted") filter.contacted = false;
   if (key === "bookmarked" && filter.sort === "Saved") {
     filter.sort = "Newest";
     filter.bookmarked = false;

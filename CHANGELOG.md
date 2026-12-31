@@ -1,3 +1,7 @@
+## Project follow-up
+
+- Filter open briefs by Contacted or Not contacted. Archived conversations still count. Personal listings are excluded from Not contacted.
+
 ## Pickup coordination
 
 - Choose an optional reminder when saving a confirmed pickup to a calendar.

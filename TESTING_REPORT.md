@@ -1,3 +1,7 @@
+## Project contact filters
+
+53 Python tests, Node project filters and Chromium activity passed. Includes archived rooms, unrelated applicants, own listings, saved projects, proposal counts and mobile switching.
+
 ## Calendar reminders
 
 51 Python tests and Chromium activity and exchange flows passed. An independent check using icalendar 7.3.3 parsed four files downloaded in Chromium. The default had no alarm and each other file had one display alarm with the chosen lead time. The parser was used only for testing. Physical device alerts remain untested.

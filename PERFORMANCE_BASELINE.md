@@ -40,3 +40,8 @@ Routine state payload and query count are unchanged. No new dependency.
 
 P5 · Same synthetic confirmed meeting, 282 bytes without an alarm and 369 bytes
 with a 15, 30 or 60 minute display alarm. No extra request or database query.
+
+## Project follow-up
+Before and after, switching a project filter uses zero extra API calls.
+A single pass through existing rooms indexes project IDs for the current applicant.
+No database query or additional state payload.

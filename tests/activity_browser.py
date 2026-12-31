@@ -160,6 +160,13 @@ with serve(8345) as url, sync_playwright() as pw:
                  revisions="2", cancellation="Mutual")
     project = post(requester, "do/publish", terms=terms)["p"]
     room = post(seller, "do/discuss", p=project)["r"]
+    seller.goto("about:blank")
+    seller.goto(url + "/#/Explore")
+    seller.get_by_role("button", name="Not contacted", exact=True).click()
+    seller.get_by_text("0 projects", exact=True).wait_for()
+    seller.get_by_role("button", name="Contacted", exact=True).click()
+    seller.locator(".project-tile h3").filter(has_text="Map").wait_for()
+    assert seller.evaluate("document.body.scrollWidth <= innerWidth")
     post(seller, "do/offer", r=room, terms=terms)
     for party in (requester, seller):
         post(party, "do/approve", r=room, v=1)

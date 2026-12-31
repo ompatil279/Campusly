@@ -1,3 +1,7 @@
+# V3 project follow-up
+
+F1–F2 · medium priority · TESTED · Contact filters on Explore, using existing room data. Mobile and filter checks passed. Direct conversation links pending.
+
 # V3 pickup coordination
 
 P1–P2 · high priority · VERIFIED [ebb0303](https://github.com/ompatil279/Campusly/commit/ebb03038c2421d8a40660c464927b953f70ba3e1) · Orders schedule and direct proposal review, using the existing SQLite data.

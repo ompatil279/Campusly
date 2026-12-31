@@ -40,3 +40,8 @@ Both changes use the existing pickups table. Deploy Python routes before browser
 
 10 Allow optional calendar reminders for confirmed meetings. Deploy server before
 browser assets. Alerts depend on calendar import and device notification settings.
+
+## Project follow-up
+11 Filter open projects by whether the student has already started a conversation.
+12 Show personal conversation status and resume the right room from the project card.
+Both use existing state and need no migration.
