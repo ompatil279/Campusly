@@ -83,3 +83,9 @@ Search and filters stay on this page during live refreshes. Reset clears them wi
 ### Weekly planner
 
 In Saved → Next 7 days, filter projects and listings separately. Blue dots indicate project deadlines and green squares indicate listing expirations. Select a date to narrow results, or select it again for the full week. Export .ics previews the current search, type and date selection before downloading private all-day events. Reopen the preview if your selection changes. Imported events are snapshots and do not sync automatically.
+
+## Pickup timeline
+
+Open Orders & offers → Pickup schedule. Search by title or meeting place and filter by reply status. Close together shows starts less than 15, 30 or 60 minutes apart, including proposals and meetings hidden by search. The default is 30 minutes. Campus times are displayed without device timezone conversion. Warnings do not estimate travel time or change orders. Reopen the schedule to refresh it. Confirmed meetings retain their calendar reminders.
+
+Run `node tests/pickups.cjs` to check the timeline and filters.
