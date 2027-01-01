@@ -64,7 +64,7 @@ P5 · Optional calendar reminder extension · TESTED. Default off, 15, 30 and 60
 
 | ID | Weight | Evidence | Status |
 |---|---:|---|---|
-| M1 | 25 | Three-item selection, non-destructive limit, removal and clearing | TESTED |
-| M2 | 25 | Same-category fixed sale differences, mixed-category exclusion, responsive dialog | TESTED |
-| M3 | 25 | Selected saved item totals and remaining or excess budget | NOT STARTED |
-| M4 | 25 | Accurate shared costs and small-screen controls | NOT STARTED |
+| M1 | 25 | Three-item selection, non-destructive limit, removal and clearing | VERIFIED |
+| M2 | 25 | Same-category fixed sale differences, mixed-category exclusion, responsive dialog | VERIFIED |
+| M3 | 25 | Selected saved item totals and remaining or excess budget | TESTED |
+| M4 | 25 | Accurate shared costs and small-screen controls | TESTED |

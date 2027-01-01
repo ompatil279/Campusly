@@ -1,11 +1,12 @@
 """Check marketplace comparisons with isolated buyer and seller sessions."""
 import os
 import shutil
-from datetime import date, timedelta
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 from local_server import serve
 
 
+Path("build").mkdir(exist_ok=True)
 with serve(8353) as url, sync_playwright() as pw:
     engine=os.getenv("BROWSER","chromium")
     browser={"chromium":pw.chromium,"firefox":pw.firefox,"webkit":pw.webkit}[engine].launch(
@@ -60,6 +61,49 @@ with serve(8353) as url, sync_playwright() as pw:
     assert not sheet.locator("progress").count()
     click("Clear comparison")
     assert not buyer.locator(".compare-tray").count()
+    click("Plan a budget")
+    sheet.get_by_text("Browse marketplace", exact=True).wait_for()
+    click("Close dialog")
+    for listing in range(1, 5):
+        post(buyer, "campus/save", id=listing)
+    # A saved request has a budget, not a purchase price.
+    wanted = post(seller, "campus/post", kind="Wanted", title="Camera bag", price=150,
+                  category="Cameras", description="Small bag", condition="Good", expires="2099-01-01")
+    post(buyer, "campus/save", id=wanted["id"])
+    buyer.goto("about:blank")
+    buyer.goto(url + "/#/Saved")
+    click("Plan a budget")
+    assert not sheet.get_by_text("Camera bag", exact=True).count()
+    output = sheet.locator("output")
+    output.get_by_text("₹8,700", exact=True).wait_for()
+    sheet.get_by_label("Budget (₹)").fill("6000")
+    sheet.get_by_label("People", exact=True).fill("3")
+    output.get_by_text("₹2,700 over budget", exact=True).wait_for()
+    click("Fit most items")
+    assert sheet.locator("input:checked").count() == 3
+    assert not sheet.get_by_label("Pocket camera", exact=True).is_checked()
+    output.get_by_text("₹500 left", exact=True).wait_for()
+    output.get_by_text("1 × ₹1,834 + 2 × ₹1,833", exact=True).wait_for()
+    for width in (320, 390, 1280):
+        buyer.set_viewport_size({"width":width, "height":940})
+        assert sheet.evaluate("el => el.scrollWidth <= el.clientWidth"), width
+        sheet.evaluate("el => el.scrollTop = 0")
+        buyer.mouse.move(0, 0)
+        buyer.screenshot(path=f"build/budget-{width}.png", animations="disabled")
+    sheet.get_by_label("Travel camera", exact=True).uncheck()
+    output.get_by_text("₹900 each", exact=True).wait_for()
+    sheet.get_by_label("Budget (₹)").fill("0")
+    click("Fit most items")
+    assert not sheet.locator("input:checked").count()
+    sheet.get_by_label("People", exact=True).fill("0")
+    output.get_by_text("Enter a whole rupee amount", exact=False).wait_for()
+    click("Close dialog")
+    click("Plan a budget")
+    assert sheet.get_by_label("Budget (₹)").input_value() == ""
+    assert sheet.locator("input:checked").count() == 4
+    state = buyer.request.get(url + "/state?compact_orders=true").json()["campus"]
+    assert sum(bool(x["saved"]) for x in state["items"]) == 5
+    assert state["deals"] == []
     assert not errors, errors
     browser.close()
     print("Marketplace checks passed")

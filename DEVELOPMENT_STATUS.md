@@ -1,6 +1,8 @@
 # Marketplace decisions
 
-M1–M2 · high priority · TESTED · Responsive comparison and explicit selection limit. Existing listing data, no schema changes. Saved-item budget next.
+M1–M2 · high priority · VERIFIED [f4ecc5f](https://github.com/ompatil279/Campusly/commit/f4ecc5f15f20ae30941a5a41e1ddbacf37a2cb75) · Responsive comparison and explicit selection limit. Existing listing data, no schema changes.
+
+M3–M4 · medium priority · TESTED · Saved-item budget and shared cost calculator. Local browser only, no server writes. Phone widths and desktop tested. PR 8 records the final revision.
 
 # Skills and discovery
 

@@ -1,3 +1,9 @@
+## Purchase planning
+
+Chromium checked 320, 390 and 1280 px widths. From ₹8,700 in sales, fitting a ₹6,000 cap selected three totaling ₹5,500. Three shares totaled exactly ₹5,500. A saved Wanted listing was excluded. Closing reset the form. All five bookmarks remained saved with zero deals created. Zero budget, zero people and empty saved state covered.
+
+[Mobile planner](docs/v3/budget.webp)
+
 ## Marketplace comparison
 
 53 Python tests and the Node order inbox checks passed. Chromium marketplace and activity checks passed. Four synthetic listings verify the three-item limit, ₹1,100 price spread, recomputation after removal, mixed categories and clearing. Dialog widths checked from 320 to 1360 px.

@@ -1,6 +1,7 @@
 ## Marketplace decisions
 
 - Select listings from cards, compare asking prices in a category and keep your choices when the shortlist is full.
+- Plan a purchase from saved sales, fit the most items under a limit and split the total across up to 50 people.
 
 ## Project discovery
 

@@ -63,3 +63,7 @@ selected three cards and clearing the skill restored all six. No latency claim.
 Previous and new comparisons use zero additional API calls for listing data.
 The previous comparison silently displaced an item on fourth selection. Now all
 three original IDs survive. Cover images can still generate normal image requests.
+
+The planner sorts eligible saved items by price once when opened. Each subsequent
+change scans the choices once for selection and totals. All calculations use
+existing listing state, with no extra API call or database write.

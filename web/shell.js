@@ -32,7 +32,7 @@ function discoveryBar() {
   return '<div class="find">' + campusSearch() + (filterable ? campusPicker() : "") + "</div>";
 }
 views.Saved = () =>
-  savedProductFilters() + title("Saved items") + itemGrid(items().filter((x) => x.saved)) +
+  savedProductFilters() + row(title("Saved items"), btn("budgetPlan", "Plan a budget", "calculator", "active")) + itemGrid(items().filter((x) => x.saved)) +
   title("Saved projects") + cards(S.projects.filter((p) => p.saved)) +
   title("Saved searches") + ((settings().searches || []).length
     ? row(...settings().searches.map((s, i) => btn("recall:" + i, s, "search")))
