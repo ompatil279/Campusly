@@ -65,11 +65,89 @@ function savedAgenda(entries) {
   }).join("") + "</div>";
 }
 
-function savedResults(query, scope) {
+function savedWeek(entries, day, kind) {
+  const days = projectWeek();
+  const pool = entries.filter(e => e.soon &&
+    (kind === "projects" ? e.project : kind === "listings" ? !e.project : true));
+  const active = days.includes(day) ? day : "";
+  const visible = pool.filter(e => !active || e.date === active).sort((a,b) => a.days - b.days);
+  return {days, pool, active, visible};
+}
+
+function savedWeekPanel(week, kind) {
+  const {days, pool, active, visible} = week;
+  const dates = days.map(day => {
+    const items = pool.filter(e => e.date === day);
+    const projects = items.filter(e => e.project).length;
+    const listings = items.length - projects;
+    const weekday = new Date(day).toLocaleDateString("en-GB", {weekday:"short", timeZone:"UTC"});
+    return `<button type="button" data-act="shelfDay:${day}" aria-pressed="${active === day}"
+      aria-label="${day}, ${projects} projects, ${listings} listings">
+      <small>${weekday}</small><b>${day.slice(-2)}</b>
+      <span class="week-marks">${projects ? '<i class="project-mark"></i>' : ""}${listings ? '<i class="listing-mark"></i>' : ""}</span>
+      <span>${items.length}</span></button>`;
+  }).join("");
+  const types = [["both","All"],["projects","Projects"],["listings","Listings"]];
+  const chips = types.map(([key,label]) =>
+    `<button type="button" data-act="shelfKind:${key}" aria-pressed="${kind === key}">
+    ${key === "both" ? "" : '<i class="' + key.slice(0,-1) + '-mark"></i>'}${label}</button>`).join("");
+  const caption = day => new Date(day).toLocaleDateString("en-GB", {day:"numeric",month:"short",timeZone:"UTC"});
+  return `<section class="shelf-week" aria-label="Saved week planner">
+    <div class="row between"><strong>${caption(days[0])} – ${caption(days[6])}</strong>
+    ${visible.length ? btn("shelfExport","Export .ics","calendar-plus","active") : ""}</div>
+    <div class="row shelf-types" role="group" aria-label="Bookmark type">${chips}</div>
+    <div class="shelf-days">${dates}</div>
+    ${active ? btn("shelfDay:"+active,"Show full week","x","plain") : "<small>Choose a date to see what’s due or expiring.</small>"}
+    </section>`;
+}
+
+function shelfEvents() {
+  const hub = $("#savedHub");
+  if (!hub || hub.dataset.member !== String(S.me.id) || hub.dataset.scope !== "soon") return [];
+  const {day, kind} = hub.dataset;
+  if (day && !projectWeek().includes(day)) return [];
+  return savedWeek(savedEntries($("#savedQuery").value), day, kind).visible.map(e =>
+    ({id:e.value.id, title:e.title, deadline:e.date, project:e.project}));
+}
+actions.shelfExport = () => {
+  const events = shelfEvents();
+  if (!events.length) return toast("No active deadlines in this selection.");
+  modal("Export saved dates", "<p>Download a one-time calendar file with these titles and dates. Use a private calendar.</p>" +
+    events.map(e => row(tag(e.project ? "Due" : "Expires"), esc(e.deadline), esc(e.title))).join("") +
+    btn("downloadShelf", "Download .ics", "download", "primary"));
+  sheet.dataset.shelfPreview = JSON.stringify(events);
+};
+actions.downloadShelf = () => {
+  const events = shelfEvents();
+  if (!events.length || JSON.stringify(events) !== sheet.dataset.shelfPreview)
+    return toast("Your selection changed. Close this preview and export again.");
+  const content = campusCalendarFile(events);
+  if (!content) return toast("No valid dates to export.");
+  downloadCampusCalendar(content, "campusly-saved.ics");
+  sheet.close();
+};
+sheet.addEventListener("close", () => { delete sheet.dataset.shelfPreview; });
+
+function shelfChoice(action, key, value) {
+  const hub = $("#savedHub");
+  if (!hub || hub.dataset.scope !== "soon" || hub.dataset.member !== String(S.me.id)) return;
+  hub.dataset[key] = value;
+  refreshShelf("soon");
+  $(`[data-act="${action}"]`)?.focus({preventScroll:true});
+}
+actions.shelfDay = day => {
+  if (projectWeek().includes(day)) shelfChoice("shelfDay:"+day, "day", $("#savedHub").dataset.day === day ? "" : day);
+};
+actions.shelfKind = kind => {
+  if (["both","projects","listings"].includes(kind)) shelfChoice("shelfKind:"+kind, "kind", kind);
+};
+
+function savedResults(query, scope, day = "", kind = "both") {
   const entries = savedEntries(query);
   const groups = {all:entries, open:entries.filter(e => e.open),
     soon:entries.filter(e => e.soon), closed:entries.filter(e => !e.open)};
-  const selected = groups[scope];
+  const week = scope === "soon" ? savedWeek(groups.soon, day, kind) : null;
+  const selected = week ? week.visible : groups[scope];
   const listings = selected.filter(e => !e.project).map(e => e.value);
   const projects = selected.filter(e => e.project).map(e => e.value);
   const controls = Object.entries(savedScopes).map(([key,label]) =>
@@ -80,8 +158,9 @@ function savedResults(query, scope) {
       (listings.length ? title("Saved items") + itemGrid(listings) : "") +
       (projects.length ? title("Saved projects") + cards(projects) : "");
   return '<div class="saved-scopes" role="group" aria-label="Filter bookmarks">' + controls +
-    '</div><small role="status">' + selected.length + (selected.length === 1 ? " bookmark" : " bookmarks") +
-    (scope === "soon" ? " · Today and the following six days, UTC" : "") + '</small>' + content;
+    '</div>' + (week ? savedWeekPanel(week, kind) : "") +
+    '<small role="status">' + selected.length + (selected.length === 1 ? " bookmark" : " bookmarks") +
+    (scope === "soon" ? " · Dates in UTC" : "") + '</small>' + content;
 }
 
 views.Saved = () => {
@@ -90,13 +169,15 @@ views.Saved = () => {
   const same = previous?.dataset?.member === String(S.me.id);
   const query = same ? $("#savedQuery").value : "";
   const scope = same ? previous.dataset.scope : "all";
-  return `<section class="stack" id="savedHub" data-member="${S.me.id}" data-scope="${scope}">
+  const day = same && projectWeek().includes(previous.dataset.day) ? previous.dataset.day : "";
+  const kind = same && ["projects","listings"].includes(previous.dataset.kind) ? previous.dataset.kind : "both";
+  return `<section class="stack" id="savedHub" data-day="${day}" data-kind="${kind}" data-member="${S.me.id}" data-scope="${scope}">
     <div class="saved-banner"><div><small>YOUR SHORTLIST</small><h2>Saved</h2></div>
       ${btn("budgetPlan", "Plan a budget", "calculator", "active")}
       <div class="saved-search">${icon("search")}<input type="search" id="savedQuery"
         aria-label="Search saved listings and projects" placeholder="Search titles, categories or skills" value="${esc(query)}">
         ${btn("resetShelf","Reset")}</div></div>
-    <div class="stack" id="savedResults">${savedResults(query,scope)}</div></section>` +
+    <div class="stack" id="savedResults">${savedResults(query,scope,day,kind)}</div></section>` +
     savedProductFilters() + title("Saved searches") + ((settings().searches || []).length
       ? row(...settings().searches.map((s,i) => btn("recall:" + i, s, "search")))
       : empty("Save a search to revisit it here."));
@@ -104,9 +185,13 @@ views.Saved = () => {
 function refreshShelf(scope) {
   const hub = $("#savedHub");
   if (!hub || hub.dataset.member !== String(S.me.id) || !Object.hasOwn(savedScopes, scope)) return;
+  if (scope !== "soon") {
+    hub.dataset.day = "";
+    hub.dataset.kind = "both";
+  }
   hub.dataset.scope = scope;
   take = 12;
-  $("#savedResults").innerHTML = savedResults($("#savedQuery").value, scope);
+  $("#savedResults").innerHTML = savedResults($("#savedQuery").value, scope, hub.dataset.day, hub.dataset.kind);
   icons();
 }
 document.addEventListener("input", e => {

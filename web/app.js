@@ -877,6 +877,10 @@ const projectShortcuts = {
 };
 // Calendar export stays on the device. Fold content lines by UTF-8 byte count.
 function projectCalendarFile(projects) {
+  return campusCalendarFile(projects.map(p => ({id:p.id, deadline:p.t.deadline, title:p.t.title, project:true})));
+}
+
+function campusCalendarFile(events) {
   const encoder = new TextEncoder();
   const fold = line => {
     let result = "", length = 0;
@@ -893,14 +897,14 @@ function projectCalendarFile(projects) {
   };
   const stamp = new Date().toISOString().slice(0,19).replace(/[-:]/g, "") + "Z";
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Campusly//Project deadlines//EN"];
-  for (const p of projects) {
-    const {deadline, title} = p.t;
+  for (const p of events) {
+    const {deadline, title} = p;
     if (!/^\d{4}-\d\d-\d\d$/.test(deadline) || !Number.isFinite(Date.parse(deadline)) ||
         new Date(deadline).toISOString().slice(0,10) !== deadline || !Number.isSafeInteger(p.id)) continue;
     const summary = String(title).replace(/[\x00-\x1f\x7f]+/g, " ").replace(/[\\;,]/g, ch => "\\" + ch);
-    lines.push("BEGIN:VEVENT", "UID:project-" + p.id + "@campusly.local",
+    lines.push("BEGIN:VEVENT", "UID:" + (p.project ? "project-" : "listing-") + p.id + "@campusly.local",
       "DTSTAMP:" + stamp, "DTSTART;VALUE=DATE:" + deadline.replaceAll("-", ""),
-      "CLASS:PRIVATE", "TRANSP:TRANSPARENT", "SUMMARY:Due — " + summary, "END:VEVENT");
+      "CLASS:PRIVATE", "TRANSP:TRANSPARENT", "SUMMARY:" + (p.project ? "Due — " : "Expires — ") + summary, "END:VEVENT");
   }
   if (lines.length === 3) return "";
   return [...lines, "END:VCALENDAR"].map(fold).join("\r\n") + "\r\n";
@@ -928,15 +932,19 @@ forms.deadlineFile = (_, form) => {
   }
   const content = projectCalendarFile(current);
   if (!content) return toast("No valid deadlines to export.");
+  downloadCampusCalendar(content, "campusly-deadlines.ics");
+  sheet.close();
+};
+
+function downloadCampusCalendar(content, filename) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([content], {type:"text/calendar;charset=utf-8"}));
-  link.download = "campusly-deadlines.ics";
+  link.download = filename;
   document.body.append(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-  sheet.close();
-};
+}
 
 function projectWeek(offset = 0) {
   const start = Date.parse(today()) + offset * 7 * 86400000;

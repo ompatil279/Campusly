@@ -79,3 +79,7 @@ Buyers can test a whole-rupee amount or a rounded discount preset against the mo
 Open Saved to search bookmarked listings and projects together. The four counts update as you type. Available includes open listings and published projects through their end dates. Next 7 days combines listing expirations and project deadlines in chronological order, from today through six days ahead in UTC. Select a row to open its details. Unavailable includes expired, closed and hidden bookmarks still returned to your account.
 
 Search and filters stay on this page during live refreshes. Reset clears them without removing bookmarks. Saved searches, product filters and the budget planner remain separate. Run `node tests/saved.cjs` for shortlist checks.
+
+### Weekly planner
+
+In Saved → Next 7 days, filter projects and listings separately. Blue dots indicate project deadlines and green squares indicate listing expirations. Select a date to narrow results, or select it again for the full week. Export .ics previews the current search, type and date selection before downloading private all-day events. Reopen the preview if your selection changes. Imported events are snapshots and do not sync automatically.
