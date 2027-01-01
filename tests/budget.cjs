@@ -8,12 +8,13 @@ const choices = [100, 200, 300, 500].map((cost, id) => ({
 const output = {};
 const cap = {value: "600", valueAsNumber: 600, validity:{valid:true}};
 const people = {valueAsNumber: 3, validity:{valid:true}};
+const mode = {value:"group"};
 const undo = {hidden:true};
 const pin = {setAttribute(key, value) { this[key] = value; }};
 const fit = {focus() {}};
 const root = {
   querySelector: selector => ({
-    "#spendLimit":cap, "#shareCount":people, output,
+    "#budgetMode":mode, "#spendLimit":cap, "#shareCount":people, output,
     '[data-act="undoBudget"]':undo, '[data-act="fitBudget"]':fit,
     "#budgetItem3":choices[3], '[data-act="pinBudget:3"]':pin
   })[selector],
@@ -47,3 +48,25 @@ people.validity.valid = false;
 ctx.updateBudget(root);
 assert.match(output.textContent,/whole rupee/);
 console.log("Budget priorities, over-limit pins, undo, split and validation passed");
+
+people.validity.valid = true;
+mode.value = "person";
+cap.value = "200";
+cap.valueAsNumber = 200;
+choices[0].dataset.category = choices[1].dataset.category = "<Books>";
+choices[2].dataset.category = "Tools";
+fitBudget();
+assert.deepEqual(state(), [true,true,true,false]);
+assert.match(output.innerHTML, /GROUP LIMIT · ₹600/);
+assert.match(output.innerHTML, /&lt;Books&gt;/);
+assert.equal(output.innerHTML.match(/₹300 · 50%/g).length, 2);
+people.valueAsNumber = 2;
+ctx.updateBudget(root);
+assert.match(output.innerHTML, /₹200 over budget/);
+assert.equal(ctx.budgetBreakdown([],0), "");
+const many = Array.from({length:6}, (_,i) => ({dataset:{cost:10,category:"Type "+i}}));
+const mix = ctx.budgetBreakdown(many,60);
+assert.equal(mix.match(/<circle/g).length,4);
+assert.match(mix,/Other \(3 categories\)/);
+assert.match(mix,/₹30 · 50%/);
+console.log("Per-person limits, category totals, grouping and escaping passed");
