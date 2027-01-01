@@ -6,6 +6,48 @@ function budgetShares(total, people) {
   return extra + " × " + inr(base + 1) + " + " + (people - extra) + " × " + inr(base);
 }
 
+// Reserve essentials first, then maximize the number of remaining purchases.
+function budgetFit(choices, cap) {
+  const pinned = choices.filter(box => box.disabled);
+  const reserved = pinned.reduce((sum, box) => sum + Number(box.dataset.cost), 0);
+  const keep = new Set(pinned);
+  let left = cap - reserved;
+  for (const box of choices.filter(box => !box.disabled)
+    .sort((a, b) => Number(a.dataset.cost) - Number(b.dataset.cost))) {
+    const cost = Number(box.dataset.cost);
+    if (cost <= left) {
+      keep.add(box);
+      left -= cost;
+    }
+  }
+  return {keep, reserved, left};
+}
+
+actions.pinBudget = id => {
+  if (!/^\d+$/.test(id)) return;
+  const root = $("#budgetPlan");
+  const box = root?.querySelector("#budgetItem" + id);
+  if (!box) return;
+  const pin = root.querySelector('[data-act="pinBudget:' + id + '"]');
+  box.disabled = !box.disabled;
+  if (box.disabled) box.checked = true;
+  pin.setAttribute("aria-pressed", String(box.disabled));
+  root.querySelector('[data-act="undoBudget"]').hidden = true;
+  updateBudget(root);
+};
+
+actions.undoBudget = () => {
+  const root = $("#budgetPlan");
+  const undo = root.querySelector('[data-act="undoBudget"]');
+  if (undo.hidden) return;
+  for (const box of root.querySelectorAll("[data-cost]")) {
+    box.checked = box.disabled || box.dataset.previous === "true";
+  }
+  undo.hidden = true;
+  updateBudget(root);
+  root.querySelector('[data-act="fitBudget"]').focus();
+};
+
 function updateBudget(root, fit = false) {
   const limit = root.querySelector("#spendLimit");
   const people = root.querySelector("#shareCount");
@@ -19,13 +61,13 @@ function updateBudget(root, fit = false) {
     output.textContent = "Enter a whole rupee amount and 1–50 people.";
     return;
   }
-  // With positive prices, taking the lowest prices first maximizes item count.
+  const plan = budgetFit(choices, cap);
   if (fit && validLimit) {
-    let remaining = cap;
     for (const box of choices) {
-      box.checked = Number(box.dataset.cost) <= remaining;
-      if (box.checked) remaining -= Number(box.dataset.cost);
+      box.dataset.previous = String(box.checked);
+      box.checked = plan.keep.has(box);
     }
+    root.querySelector('[data-act="undoBudget"]').hidden = false;
   }
   const selected = choices.filter(box => box.checked);
   const total = selected.reduce((sum, box) => sum + Number(box.dataset.cost), 0);
@@ -36,6 +78,10 @@ function updateBudget(root, fit = false) {
     (capped ? '<progress aria-label="Budget used" max="' + Math.max(1, cap) +
       '" value="' + total + '"></progress>' : "") +
     '<b>' + balance + '</b></div>' +
+    (choices.some(box => box.disabled) ? '<div class="budget-reserved">' +
+      '<b>Pinned · ' + inr(plan.reserved) + '</b>' +
+      (capped && plan.reserved > cap ? '<span>Unpin items or add ' + inr(plan.reserved - cap) +
+        ' to cover essentials.</span>' : "") + '</div>' : "") +
     (people.valueAsNumber > 1 && total ? '<div class="budget-shares">' +
       '<span>Split between ' + people.valueAsNumber +
       '</span><strong>' + budgetShares(total, people.valueAsNumber) + '</strong></div>' : "");
@@ -50,17 +96,22 @@ actions.budgetPlan = () => {
       btn("go:Market", "Browse marketplace", "shopping-bag", "primary"));
     return;
   }
-  const rows = saved.map(x => '<label class="budget-choice">' +
-    '<input type="checkbox" checked data-cost="' + x.price + '" aria-label="' + esc(x.title) + '">' +
+  const rows = saved.map(x => '<div class="budget-item"><label class="budget-choice">' +
+    '<input type="checkbox" checked id="budgetItem' + x.id + '" data-cost="' + x.price + '" aria-label="' + esc(x.title) + '">' +
     '<span>' + esc(x.title) + '<small>' + esc(x.category) + '</small></span>' +
-    '<strong>' + inr(x.price) + '</strong></label>').join("");
+    '<strong>' + inr(x.price) + '</strong></label>' +
+    '<button type="button" class="budget-pin" aria-pressed="false" data-act="pinBudget:' + x.id +
+    '" aria-label="Pin ' + esc(x.title) + '" title="Keep in budget">' + icon("pin") + 'Pin</button></div>').join("");
   modal("Plan a budget", '<section id="budgetPlan" class="stack">' +
     '<output aria-live="polite"></output><div class="budget-fields">' +
     '<label>Budget (₹)<input id="spendLimit" type="number" inputmode="numeric" min="0" max="999999999" placeholder="Optional"></label>' +
     '<label>People<input id="shareCount" type="number" inputmode="numeric" min="1" max="50" value="1" required></label></div>' +
-    row("<strong>Saved sales</strong>", btn("fitBudget", "Fit most items", "calculator", "active")) +
-    '<div>' + rows + '</div><small>Fit most items selects the cheapest saved sales first. Prices are estimates for one of each item. Closing clears this plan.</small></section>');
+    row("<strong>Saved sales</strong>", '<button type="button" data-act="undoBudget" hidden>Undo fit</button>', btn("fitBudget", "Fit most items", "calculator", "active")) +
+    '<div>' + rows + '</div><small>Pin essentials to keep them selected. Fit most items uses the remaining money for the cheapest sales. Prices are estimates for one of each item. Closing clears this plan.</small></section>');
   const root = $("#budgetPlan");
-  root.addEventListener("input", () => updateBudget(root));
+  root.addEventListener("input", event => {
+    if (event.target.hasAttribute("data-cost")) root.querySelector('[data-act="undoBudget"]').hidden = true;
+    updateBudget(root);
+  });
   updateBudget(root);
 };

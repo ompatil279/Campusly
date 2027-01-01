@@ -1213,3 +1213,25 @@ body:has(#connection:not(:empty)) #sheet[open]::before {
   .alternative { grid-template-columns: 56px minmax(0,1fr); }
   .alternative button { grid-column: 1/-1; }
 }
+
+/* Saved-sale priorities */
+#budgetPlan [hidden] { display: none; }
+.budget-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  border-top: 1px solid var(--edge);
+}
+.budget-item .budget-choice { border: 0; }
+.budget-pin { min-height: 44px; padding: 8px 12px; border-radius: 24px; }
+.budget-pin[aria-pressed="true"] { background: var(--solid); color: white; }
+.budget-reserved {
+  display: flex; flex-wrap: wrap; gap: 6px 12px;
+  padding: 12px 14px; color: var(--accent); background: var(--tint); border-radius: 14px;
+}
+@media (max-width: 480px) {
+  .budget-item .budget-choice { grid-template-columns: 22px minmax(0, 1fr); gap: 4px 10px; }
+  .budget-item .budget-choice strong { grid-column: 2; }
+  .budget-pin { padding: 8px 10px; }
+}
