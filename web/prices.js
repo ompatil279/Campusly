@@ -112,3 +112,93 @@ actions.previewPair = (id, other) => {
   if (!y) throw Error("This comparison is no longer available");
   showComparison([x, y], x.id);
 };
+
+// Compare against other active listings. Never count the current listing or my own stock.
+function listingBenchmarks(x) {
+  if (!fixedSale(x) || !onCampus(x.owner) || !x.category) return [];
+  const peers = items().filter(y => y.id !== x.id && fixedSale(y) &&
+    !owned(y) && onCampus(y.owner) && y.category === x.category);
+  const condition = meta(x).condition;
+  const groups = [];
+  if (condition) {
+    const same = peers.filter(y => meta(y).condition === condition);
+    if (same.length >= 3 && same.length !== peers.length) {
+      groups.push({label: "Condition: " + condition, sales: same});
+    }
+  }
+  if (peers.length >= 3) {
+    groups.push({label: x.category + " · all conditions", sales: peers});
+  }
+  return groups.map(({label, sales}) => ({
+    label, count: sales.length, ...saleStats(sales),
+    cheaper: sales.filter(y => y.price < x.price).length
+  }));
+}
+
+function priceDistance(price, median) {
+  if (price === median) return "At the median";
+  return inr(Math.abs(price - median)) + (price < median ? " below" : " above") + " the median";
+}
+
+function priceGauge(price, stats) {
+  const {low, median, high, cheaper, count} = stats;
+  const start = Math.min(low, price), end = Math.max(high, price);
+  const point = n => start === end ? 160 : 10 + Math.round(300 * (n - start) / (end - start));
+  return `<div class="ask-summary"><strong>${priceDistance(price, median)}</strong>
+    <span>${cheaper} of ${count} listed for less</span></div>
+    <svg class="ask-gauge" viewBox="0 0 320 32" aria-hidden="true">
+      <path d="M10 16H310" stroke="currentColor" stroke-opacity=".18" stroke-width="6" stroke-linecap="round"/>
+      <path d="M${point(low)} 16H${point(high)}" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+      <path d="M${point(median)} 3v26" stroke="var(--ink)" stroke-width="3"/>
+      <circle cx="${point(price)}" cy="16" r="7" fill="currentColor" stroke="var(--paper)" stroke-width="3"/>
+    </svg>
+    <div class="ask-stats"><span>Low<b>${inr(low)}</b></span><span>Median<b>${inr(median)}</b></span><span>High<b>${inr(high)}</b></span></div>`;
+}
+
+function listingPricePanel(x) {
+  const groups = listingBenchmarks(x);
+  if (!groups.length) return "";
+  return `<section class="ask-panel" aria-label="Asking price comparison">
+    <div class="row between"><strong>Price snapshot</strong><span class="tag">● Listed at ${inr(x.price)}</span></div>
+    ${groups.map(g => `<div class="ask-group"><small>${esc(g.label)}</small>${priceGauge(x.price,g)}</div>`).join("")}
+    <small>Other active asking prices in your campus filter. Models and accessories can differ. These are not completed sales.</small>
+    ${offerPreview(x, groups[0])}
+    </section>`;
+}
+
+// A local what-if calculation. Never populate or submit the order form.
+function offerEstimate(asking, median, value) {
+  if (!Number.isSafeInteger(value) || value < 1 || value > asking)
+    return "Enter a whole rupee amount from ₹1 to " + inr(asking) + ".";
+  const difference = asking - value;
+  const percent = (100 * difference / asking).toFixed(1);
+  return (difference ? inr(difference) + " less (" + percent + "%)" : "At asking price") +
+    " · " + priceDistance(value, median);
+}
+
+function offerPreview(x, group) {
+  if (owned(x) || x.price <= 1) return "";
+  return `<div class="offer-preview" data-median="${group.median}">
+    <label>Try an offer (₹)
+      <input type="number" inputmode="numeric" min="1" step="1" max="${x.price}" value="${x.price}" id="previewAmount">
+    </label>
+    <div class="row">${[5,10,15].map(n => btn("previewDiscount:"+n,n+"% off","","active")).join("")}</div>
+    <output for="previewAmount" aria-live="polite">${offerEstimate(x.price, group.median, x.price)}</output>
+    <small>Compared with ${esc(group.label)}. Only you see this estimate. No offer is sent.</small>
+  </div>`;
+}
+
+function refreshOfferPreview(field) {
+  const panel = field.closest(".offer-preview");
+  panel.querySelector("output").textContent =
+    offerEstimate(Number(field.max), Number(panel.dataset.median), field.valueAsNumber);
+}
+document.addEventListener("input", e => {
+  if (e.target.id === "previewAmount") refreshOfferPreview(e.target);
+});
+actions.previewDiscount = percent => {
+  const field = $("#previewAmount");
+  if (!field || !["5","10","15"].includes(percent)) return;
+  field.value = Math.max(1, Math.round(Number(field.max) * (100 - Number(percent)) / 100));
+  refreshOfferPreview(field);
+};

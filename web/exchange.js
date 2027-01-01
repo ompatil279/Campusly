@@ -817,6 +817,7 @@ actions.item = async (id) => {
             .join("") +
           "</details>"
         : "") +
+      listingPricePanel(x) +
       alternativeCards(x, alternatives) +
       (!d.auction && !own && live && ["Sale", "Rental", "Service"].includes(k) && x.price > 1
         ? watchForm(id, d.watch) : "") +

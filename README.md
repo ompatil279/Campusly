@@ -67,3 +67,9 @@ Use **My listings** or **My requests** with search and stage filters. Sort by cr
 From Market or Saved items, open **Plan a budget**. Enter a whole-group limit or choose **Each person** to multiply an individual limit by the group size. Pin must-have sales, then use **Fit most items** to fill the remaining budget with the cheapest available choices. Pinned sales stay selected even above budget. **Undo fit** restores the previous selection until you manually change a choice or pin.
 
 The chart shows the selected prices by category with rounded percentages. Above four categories it combines all but the largest three. Plans are local estimates cleared on closing. No offers, payments or reservations are created. Run `node tests/budget.cjs` for the planner checks.
+
+## Price snapshot and offer preview
+
+Open an available fixed-price sale in the selected campus scope. With at least three other eligible listings in the same category, the snapshot shows low, median and high asking prices and how many cost less. It excludes your own stock. A separate condition comparison appears when at least three listings match the condition and that subset differs from the category. These are asking prices for potentially different items.
+
+Buyers can test a whole-rupee amount or a rounded discount preset against the most specific available median. The calculation stays in the dialog and never changes an offer, watch or listing. Run `node tests/prices.cjs` to check the comparison and preview.

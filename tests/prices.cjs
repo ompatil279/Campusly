@@ -29,3 +29,38 @@ assert.throws(() => run("actions.previewPair(1,10)"), /no longer available/);
 assert.equal(run("saleStats([{price:1}]).bands.at(-1).count"), 1);
 assert.equal(run("saleStats([{price:2},{price:3}]).median"), 2.5);
 console.log("Price eligibility, ranking, preview validation and bands passed");
+
+const groups = run("listingBenchmarks(source)");
+assert.equal(groups.length, 2);
+assert.equal(groups[0].count, 4);
+assert.equal(groups[0].median, 425);
+assert.equal(groups[1].median, 400);
+assert.equal(groups[1].cheaper, 4);
+assert.match(run("listingPricePanel(source)"), /₹75 above the median/);
+assert.equal(run("listingPricePanel({...source, owner:3})"), "");
+assert.equal(run("listingPricePanel({...source, auction:true})"), "");
+assert.equal(run("listingPricePanel({...source, category:'Other'})"), "");
+assert.doesNotMatch(run("priceGauge(500,{low:500,high:500,median:500,cheaper:0,count:4})"), /NaN|Infinity/);
+assert.equal(run("priceDistance(300,300)"), "At the median");
+console.log("Price snapshot eligibility, sample sizes, medians and flat ranges passed");
+
+assert.match(run("listingPricePanel(source)"), /Try an offer/);
+assert.equal(run("offerPreview({...source,owner:1}, {})"), "");
+assert.equal(run("offerEstimate(500,400,350)"), "₹150 less (30.0%) · ₹50 below the median");
+for (const amount of [0, 501, -1, 3.5, NaN]) {
+  ctx.amount = amount;
+  assert.match(run("offerEstimate(500,400,amount)"), /whole rupee/);
+}
+run(`
+  const result = {};
+  const field = {max:"500",value:500,get valueAsNumber(){return Number(this.value)},
+    closest:()=>({dataset:{median:"400"},querySelector:()=>result})};
+  document.querySelector = () => field;
+  actions.previewDiscount("10");
+`);
+assert.equal(run("field.valueAsNumber"), 450);
+assert.match(run("result.textContent"), /₹50 less/);
+run('actions.previewDiscount("75")');
+assert.equal(run("field.valueAsNumber"), 450);
+assert.equal(run("source.price"), 500);
+console.log("Offer preview calculations, limits and original price preservation passed");
