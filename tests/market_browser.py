@@ -138,6 +138,18 @@ with serve(8353) as url, sync_playwright() as pw:
     click("Plan a budget")
     assert sheet.get_by_label("Budget (₹)").input_value() == ""
     assert sheet.locator("input:checked").count() == 4
+    sheet.get_by_label("People", exact=True).fill("2")
+    sheet.locator("#budgetMode").select_option("person")
+    sheet.get_by_label("Budget (₹)").fill("1500")
+    output.get_by_text("GROUP LIMIT · ₹3,000", exact=True).wait_for()
+    click("Pin Pocket camera")
+    click("Fit most items")
+    assert sheet.locator("input:checked").count() == 1
+    assert sheet.get_by_label("Pocket camera", exact=True).is_disabled()
+    output.get_by_text("₹200 over budget", exact=True).wait_for()
+    assert output.locator(".budget-mix circle").count() == 1
+    click("Undo fit")
+    assert sheet.locator("input:checked").count() == 4
     state = buyer.request.get(url + "/state?compact_orders=true").json()["campus"]
     assert sum(bool(x["saved"]) for x in state["items"]) == 5
     assert state["deals"] == []

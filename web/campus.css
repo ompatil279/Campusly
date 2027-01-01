@@ -1213,3 +1213,63 @@ body:has(#connection:not(:empty)) #sheet[open]::before {
   .alternative { grid-template-columns: 56px minmax(0,1fr); }
   .alternative button { grid-column: 1/-1; }
 }
+
+/* Saved-sale priorities */
+#budgetPlan [hidden] { display: none; }
+.budget-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  border-top: 1px solid var(--edge);
+}
+.budget-item .budget-choice { border: 0; }
+.budget-pin { min-height: 44px; padding: 8px 12px; border-radius: 24px; }
+.budget-pin[aria-pressed="true"] { background: var(--solid); color: white; }
+.budget-reserved {
+  display: flex; flex-wrap: wrap; gap: 6px 12px;
+  padding: 12px 14px; color: var(--accent); background: var(--tint); border-radius: 14px;
+}
+@media (max-width: 480px) {
+  .budget-item .budget-choice { grid-template-columns: 22px minmax(0, 1fr); gap: 4px 10px; }
+  .budget-item .budget-choice strong { grid-column: 2; }
+  .budget-pin { padding: 8px 10px; }
+}
+
+.budget-mode {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  align-items: center;
+  gap: 12px;
+}
+.budget-mix {
+  display: grid;
+  grid-template-columns: minmax(84px, 26%) minmax(0,1fr);
+  align-items: center;
+  gap: 12px;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  padding: 16px;
+}
+.budget-mix > strong { grid-column: 1 / -1; }
+.budget-mix svg { width: 100%; height: auto; }
+.budget-mix text { font-size: 12px; fill: var(--soft); }
+.budget-mix text:first-of-type { font-weight: 700; font-size: 26px; fill: var(--ink); }
+.budget-mix .slice-0 { color: #2563eb; }
+.budget-mix .slice-1 { color: #07978c; }
+.budget-mix .slice-2 { color: #9567ed; }
+.budget-mix .slice-3 { color: #d88315; }
+.budget-mix circle { stroke: currentColor; }
+.budget-mix ul { margin: 0; padding: 0; display: grid; gap: 10px; }
+.budget-mix li {
+  display: grid; grid-template-columns: 9px minmax(0,1fr) auto;
+  align-items: center; gap: 8px; font-size: 13px; overflow-wrap: anywhere;
+}
+.budget-mix i { width: 9px; height: 9px; background: currentColor; border-radius: 50%; }
+.budget-mix b { font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) {
+  .budget-mix { grid-template-columns: minmax(0,1fr); padding: 12px; }
+  .budget-mix svg { width: 100px; justify-self: center; }
+  .budget-mode { grid-template-columns: minmax(0,1fr); gap: 6px; }
+}
