@@ -38,6 +38,24 @@ with serve(8353) as url, sync_playwright() as pw:
     def click(name):
         buyer.get_by_role("button", name=name, exact=True).click()
 
+    buyer.get_by_text("₹2,450", exact=True).wait_for()
+    category = buyer.get_by_label("Sale category", exact=True)
+    category.select_option(label="Cameras")
+    assert buyer.locator(".price-median").inner_text() == "₹2,800"
+    assert buyer.locator(".shop article").count() == 3
+    limit = buyer.get_by_role("slider", name="Spending limit")
+    limit.press("ArrowLeft")
+    assert buyer.locator(".shop article").count() == 2
+    assert buyer.locator(".price-distribution output").inner_text() == "₹3,199"
+    limit.press("Home")
+    assert not buyer.locator(".shop article").count()
+    click("Reset prices")
+    assert buyer.locator(".shop article").count() == 4
+    for width in (320, 390, 800, 1360):
+        buyer.set_viewport_size({"width":width, "height":980})
+        assert buyer.evaluate("document.body.scrollWidth <= innerWidth"), width
+    buyer.mouse.move(0, 0)
+    buyer.screenshot(path="build/market-price.png", animations="disabled")
     for title in ("Compact camera", "Travel camera", "Pocket camera"):
         click("Compare " + title)
     click("Compare Studio lamp")

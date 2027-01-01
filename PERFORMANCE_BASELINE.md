@@ -67,3 +67,5 @@ three original IDs survive. Cover images can still generate normal image request
 The planner sorts eligible saved items by price once when opened. Each subsequent
 change scans the choices once for selection and totals. All calculations use
 existing listing state, with no extra API call or database write.
+
+Phase 17 uses the existing listing response. Additional price requests per category change stayed at zero by code inspection. Median calculation sorts n prices and bins them into at most six bands. No latency benchmark.

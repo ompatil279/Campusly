@@ -56,3 +56,5 @@
 - Expanded the original ten backend tests to thirteen. See [test evidence](TESTING_REPORT.md) for coverage and gaps.
 
 Back up SQLite before upgrading. Existing project records remain in the original tables. New tables are documented in [the schema](DATABASE_SCHEMA.md).
+
+- Added a marketplace histogram and spending slider for current fixed-price sales.

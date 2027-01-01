@@ -387,6 +387,7 @@ actions.sortItems = (k) => {
   render();
 };
 actions.clearItems = () => {
+  priceScope = "";
   searchText = "";
   section = "All";
   take = 12;
@@ -449,6 +450,7 @@ function discover(n) {
     arr.sort((a, b) => a.expires.localeCompare(b.expires));
   else if (sortMode === "Popular")
     arr.sort((a, b) => b.likes + b.joined - a.likes - a.joined);
+  const explorer = n === "Market" ? priceExplorer(arr) : null;
   const projects = openProjects().filter((p) =>
     match("projects " + p.terms, p.t.budget),
   );
@@ -457,6 +459,7 @@ function discover(n) {
     title(n === "Market" ? "Marketplace" : global ? "Search Campusly" : n) +
     btn("compose", "Create", "plus", "primary") +
     "</div>" +
+    (explorer?.html || "") +
     row(
       n === "Community" ? btn("radar","Campus Radar","radar","active") : "",
       n === "Community" ? btn("clubs","Clubs","users") : "",
@@ -485,7 +488,7 @@ function discover(n) {
       ),
     ) +
     compareTray() +
-    (arr.length || !global ? itemGrid(arr) : "") +
+    (arr.length || !global ? itemGrid(explorer?.results || arr) : "") +
     (global && section === "All"
       ? (projects.length ? title("Projects") + cards(projects) : "") +
         title("People") +

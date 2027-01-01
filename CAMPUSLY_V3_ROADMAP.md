@@ -55,3 +55,6 @@ Use existing public project terms and the viewer's own profile. Deploy JS and CS
 15 Compare listings directly from the marketplace or product filters. Preserve the first three selections.
 16 Build a private budget from saved listings, track remaining funds and calculate a shared purchase.
 Both features use existing authenticated state and require no database migration.
+
+- 17 · Price explorer and category limits · TESTED
+- 18 · Alternatives and pair previews · NOT STARTED

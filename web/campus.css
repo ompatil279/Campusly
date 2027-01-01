@@ -1156,3 +1156,37 @@ body:has(#connection:not(:empty)) #sheet[open]::before {
   .budget-summary { grid-template-columns: 1fr; padding: 16px; }
   .budget-fields input { min-width: 0; font-size: 16px; }
 }
+
+.price-explorer {
+  display: grid; grid-template-columns: 1fr 1.25fr; align-items: center;
+  gap: 16px 7%; padding: clamp(18px, 3vw, 34px); border-radius: 24px;
+  background: radial-gradient(ellipse at 100% 120%, #2d94ff, transparent 57%),
+    linear-gradient(115deg, #09296c, #0852cd 72%, #0361e1);
+  color: white; box-shadow: 0 10px 26px #0340a51f;
+}
+.price-overview { display: grid; justify-items: start; gap: 6px; font-size: 14px; min-width: 0; }
+.price-eyebrow { display:flex; align-items:center; gap:8px; font-size:11px; font-weight:700; letter-spacing:.14em; }
+.price-median { font-size: clamp(30px, 4vw, 46px); line-height:1.12; font-weight:700; letter-spacing:-.045em; }
+.price-overview select {
+  max-width:100%; width:auto; background:white; color:#093884; border:0; font-size:14px;
+  margin-top:8px; padding:10px 14px; border-radius:12px; font-weight:600;
+}
+.price-distribution { min-width:0; }
+.price-distribution :is(label, small) { color:white; }
+.price-distribution output { font-size:18px; font-weight:700; }
+.price-bars { display:flex; align-items:end; gap:6px; padding-top:10px; }
+.price-bars span { flex:1; min-width:0; text-align:center; font-size:12px; }
+.price-bars svg { width:100%; height:54px; display:block; fill:#ffffff40; }
+.price-bars .within svg { fill:#ffffffed; }
+.price-explorer input[type=range] {
+  display:block; width:100%; min-height:32px; padding:0; margin:0; cursor:pointer;
+  accent-color:white; background:transparent; box-shadow:none;
+}
+.price-explorer :focus-visible { outline: 3px solid #bdeaff; outline-offset: 2px; }
+.price-reset { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+.price-reset button { background:#ffffff21; color:white; border:1px solid #ffffff52; }
+@media(max-width:760px) {
+  .price-explorer { grid-template-columns:minmax(0,1fr); gap:12px; border-radius:18px; }
+  .price-overview select { width:100%; }
+  .price-bars svg { height:36px; }
+}

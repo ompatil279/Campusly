@@ -188,3 +188,5 @@ With 100 synthetic reserved orders and 50 scheduled pickups, the marketplace par
 ## Order history · 30 December 2026
 
 The Chromium activity test created 21 synthetic offers, checked the 20-card boundary, loaded the last result, filtered unread orders and opened a pickup by location. Member and item search, clearing and empty results passed. The exchange flow passed after scoping the completion assertion to the active order dialog. [Phone layout](docs/v2/orders.png). Filtering is local and does not reduce network payloads.
+
+Phase 17 passed 53 Python tests, market and activity browser checks and Node order and project checks. Four synthetic sales gave ₹2,450 overall and ₹2,800 for cameras. See [preview](docs/v3/market-price.webp).
