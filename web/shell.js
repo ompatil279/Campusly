@@ -31,12 +31,97 @@ function discoveryBar() {
     "Community", "Opportunities", "People", "Search"].includes(page);
   return '<div class="find">' + campusSearch() + (filterable ? campusPicker() : "") + "</div>";
 }
-views.Saved = () =>
-  savedProductFilters() + row(title("Saved items"), btn("budgetPlan", "Plan a budget", "calculator", "active")) + itemGrid(items().filter((x) => x.saved)) +
-  title("Saved projects") + cards(S.projects.filter((p) => p.saved)) +
-  title("Saved searches") + ((settings().searches || []).length
-    ? row(...settings().searches.map((s, i) => btn("recall:" + i, s, "search")))
-    : empty("Save a search to revisit it here."));
+const savedScopes = {all:"All saved", open:"Available", soon:"Next 7 days", closed:"Unavailable"};
+
+function savedEntries(query = "") {
+  const start = Date.parse(today());
+  const words = query.trim().toLowerCase().split(/\s+/);
+  const entries = [];
+  function add(value, project, title, date, open, fields) {
+    const text = [title, ...fields].join(" ").toLowerCase();
+    if (!words.every(word => text.includes(word))) return;
+    const days = (Date.parse(date) - start) / 86400000;
+    entries.push({value, project, title, date, open, days, soon:open && days >= 0 && days < 7});
+  }
+  for (const x of items()) {
+    if (x.saved) add(x, false, x.title, x.expires, available(x), [x.category, x.kind, x.description]);
+  }
+  for (const p of S.projects) {
+    if (p.saved) add(p, true, p.t.title, p.t.deadline,
+      p.state === "Published" && p.t.deadline >= today(),
+      [p.t.skills, p.t.category, p.t.description, "project"]);
+  }
+  return entries;
+}
+
+function savedAgenda(entries) {
+  return '<div class="saved-agenda">' + entries.slice().sort((a,b) => a.days - b.days).map(e => {
+    const when = e.days === 0 ? "Today" : e.days === 1 ? "Tomorrow" : "In " + e.days + " days";
+    const type = e.project ? "Project" : e.value.kind;
+    return `<button type="button" data-act="${e.project ? "details" : "item"}:${e.value.id}">
+      <span class="saved-date">${when}<small>${esc(e.date)}</small></span>
+      <span><small>${esc(type)} · ${e.project ? "Due" : "Expires"}</small><b>${esc(e.title)}</b></span>
+      ${icon("arrow-up-right")}</button>`;
+  }).join("") + "</div>";
+}
+
+function savedResults(query, scope) {
+  const entries = savedEntries(query);
+  const groups = {all:entries, open:entries.filter(e => e.open),
+    soon:entries.filter(e => e.soon), closed:entries.filter(e => !e.open)};
+  const selected = groups[scope];
+  const listings = selected.filter(e => !e.project).map(e => e.value);
+  const projects = selected.filter(e => e.project).map(e => e.value);
+  const controls = Object.entries(savedScopes).map(([key,label]) =>
+    `<button type="button" data-act="savedScope:${key}" aria-pressed="${key === scope}">
+      <span>${label}</span><strong>${groups[key].length}</strong></button>`).join("");
+  const content = !selected.length ? empty("No bookmarks here. Try another filter or save a listing or project.") :
+    scope === "soon" ? savedAgenda(selected) :
+      (listings.length ? title("Saved items") + itemGrid(listings) : "") +
+      (projects.length ? title("Saved projects") + cards(projects) : "");
+  return '<div class="saved-scopes" role="group" aria-label="Filter bookmarks">' + controls +
+    '</div><small role="status">' + selected.length + (selected.length === 1 ? " bookmark" : " bookmarks") +
+    (scope === "soon" ? " · Today and the following six days, UTC" : "") + '</small>' + content;
+}
+
+views.Saved = () => {
+  // Restore only the current member's controls on a live refresh.
+  const previous = $("#savedHub");
+  const same = previous?.dataset?.member === String(S.me.id);
+  const query = same ? $("#savedQuery").value : "";
+  const scope = same ? previous.dataset.scope : "all";
+  return `<section class="stack" id="savedHub" data-member="${S.me.id}" data-scope="${scope}">
+    <div class="saved-banner"><div><small>YOUR SHORTLIST</small><h2>Saved</h2></div>
+      ${btn("budgetPlan", "Plan a budget", "calculator", "active")}
+      <div class="saved-search">${icon("search")}<input type="search" id="savedQuery"
+        aria-label="Search saved listings and projects" placeholder="Search titles, categories or skills" value="${esc(query)}">
+        ${btn("resetShelf","Reset")}</div></div>
+    <div class="stack" id="savedResults">${savedResults(query,scope)}</div></section>` +
+    savedProductFilters() + title("Saved searches") + ((settings().searches || []).length
+      ? row(...settings().searches.map((s,i) => btn("recall:" + i, s, "search")))
+      : empty("Save a search to revisit it here."));
+};
+function refreshShelf(scope) {
+  const hub = $("#savedHub");
+  if (!hub || hub.dataset.member !== String(S.me.id) || !Object.hasOwn(savedScopes, scope)) return;
+  hub.dataset.scope = scope;
+  take = 12;
+  $("#savedResults").innerHTML = savedResults($("#savedQuery").value, scope);
+  icons();
+}
+document.addEventListener("input", e => {
+  if (e.target.id === "savedQuery") refreshShelf($("#savedHub").dataset.scope);
+});
+actions.savedScope = key => {
+  if (!Object.hasOwn(savedScopes,key)) return;
+  refreshShelf(key);
+  $(`[data-act="savedScope:${key}"]`)?.focus({preventScroll:true});
+};
+actions.resetShelf = () => {
+  $("#savedQuery").value = "";
+  refreshShelf("all");
+  $("#savedQuery").focus();
+};
 
 const destinations = () => Object.keys(nav).filter((key) =>
   Object.hasOwn(views, key) && (key !== "Admin" || S.me.admin)
