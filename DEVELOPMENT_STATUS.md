@@ -152,5 +152,10 @@ See the [acceptance report](TESTING_REPORT.md) for measured coverage. Each row b
 - [Marketplace screens and browser test](https://github.com/ompatil279/Campusly/commit/d584fbbe4a9991b3a3f9ae498671b3d1118f8fbc)
 - [Offline recovery and profile validation](https://github.com/ompatil279/Campusly/commit/d608b88729d598eb295fa72ad5a5073cbdeb40d7)
 
-## Phase 17 · M5–M6 · P1 · TESTED
+## Phase 17 · M5–M6 · P1 · VERIFIED
 Marketplace price explorer, responsive histogram and spending limit. Client only, existing data, no migration. See tests/market_browser.py. Next, verify alternatives and pair preview.
+
+[Phase 17 commit](https://github.com/ompatil279/Campusly/commit/42794831a7c922dd2cc511154a71534395dd18d9) verified upstream.
+
+## Phase 18 · M7–M8 · P1 · TESTED
+Responsive listing alternatives and pair previews reuse client data. No backend or database changes. Browser and Node coverage in tests/market_browser.py and tests/prices.cjs. Physical devices and hosted checks remain open. See PR #8 for remote commit evidence.

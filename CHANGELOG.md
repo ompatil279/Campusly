@@ -58,3 +58,5 @@
 Back up SQLite before upgrading. Existing project records remain in the original tables. New tables are documented in [the schema](DATABASE_SCHEMA.md).
 
 - Added a marketplace histogram and spending slider for current fixed-price sales.
+
+- Listing details now rank cheaper options by matching condition and price. Pair comparisons preserve the shortlist.

@@ -80,3 +80,35 @@ document.addEventListener("change", e => {
   if (e.target.id === "priceCategory") applyPrices(e.target.value, null, "#priceCategory");
   if (e.target.id === "priceRange") applyPrices(priceCategory, e.target.valueAsNumber, "#priceRange");
 });
+
+function lowerPrices(x) {
+  if (!fixedSale(x) || owned(x)) return [];
+  const condition = meta(x).condition;
+  const matches = y => Boolean(condition && meta(y).condition === condition);
+  return items().filter(y => fixedSale(y) && !owned(y) && onCampus(y.owner) &&
+    y.category === x.category && y.price < x.price)
+    .sort((a,b) => matches(b) - matches(a) || a.price - b.price || b.id - a.id)
+    .slice(0, 3);
+}
+
+function alternativeCards(x, options) {
+  if (!options.length) return "";
+  return '<section class="alternatives"><h3>Lower prices in ' + esc(x.category) +
+    '</h3><small>Matching condition first. Models and accessories may differ.</small>' +
+    options.map(y => {
+      const cover = photos(y)[0];
+      return '<div class="alternative"><div class="alt-image">' +
+        (cover ? '<img loading="lazy" src="/picture/' + cover + '" alt="">' : listingIcon(y)) +
+        '</div><div><strong>' + esc(y.title) + '</strong><div>' + inr(y.price) +
+        ' · ' + esc(meta(y).condition || "Condition unknown") + '</div><b>' +
+        inr(x.price - y.price) + ' less</b></div>' +
+        btn("previewPair:" + x.id + ":" + y.id, "Compare pair", "columns-2", "active") + '</div>';
+    }).join("") + '</section>';
+}
+
+actions.previewPair = (id, other) => {
+  const x = listingById(id);
+  const y = x && lowerPrices(x).find(option => option.id === +other);
+  if (!y) throw Error("This comparison is no longer available");
+  showComparison([x, y], x.id);
+};

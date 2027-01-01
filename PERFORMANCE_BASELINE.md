@@ -69,3 +69,5 @@ change scans the choices once for selection and totals. All calculations use
 existing listing state, with no extra API call or database write.
 
 Phase 17 uses the existing listing response. Additional price requests per category change stayed at zero by code inspection. Median calculation sorts n prices and bins them into at most six bands. No latency benchmark.
+
+Phase 18 · tests/motion_browser.py, warm Market render and layout, median of 30 in Chromium. Isolated 0a7d354 measured 3.90 ms and the updated build measured 3.85 ms. A concurrent suite run measured 7.30 ms. These are local measurements, with no demonstrated speedup. Pair previews reuse listing data without extra fetches.

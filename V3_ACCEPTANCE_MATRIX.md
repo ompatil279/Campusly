@@ -73,7 +73,7 @@ P5 · Optional calendar reminder extension · TESTED. Default off, 15, 30 and 60
 
 | ID | Weight | Evidence | Status |
 |---|---:|---|---|
-| M5 | 25 | Active sale distribution and category medians | TESTED |
-| M6 | 25 | Keyboard limit, reset and 320–1360 px layout | TESTED |
-| M7 | 25 | Lower priced alternatives with exclusions | NOT STARTED |
-| M8 | 25 | Pair preview preserves shortlist | NOT STARTED |
+| M5 | 25 | Active sale distribution and category medians | VERIFIED |
+| M6 | 25 | Keyboard limit, reset and 320–1360 px layout | VERIFIED |
+| M7 | 25 | Lower priced alternatives with exclusions | TESTED |
+| M8 | 25 | Pair preview preserves shortlist | TESTED |

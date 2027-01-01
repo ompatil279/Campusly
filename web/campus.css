@@ -1190,3 +1190,26 @@ body:has(#connection:not(:empty)) #sheet[open]::before {
   .price-overview select { width:100%; }
   .price-bars svg { height:36px; }
 }
+
+.alternatives {
+  padding: 18px; border-radius: 20px; border: 1px solid var(--edge);
+  background: linear-gradient(135deg, #3284ff16, transparent);
+}
+.alternatives h3 { margin: 0 0 4px; letter-spacing: -.025em; }
+.alternative {
+  display: grid; grid-template-columns: 56px minmax(0,1fr) auto; align-items: center;
+  gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--edge);
+  font-size: 14px; line-height: 1.55; overflow-wrap: anywhere;
+}
+.alternative strong { font-size: 16px; }
+.alternative b, .alt-image { color: var(--solid); }
+.alt-image {
+  width: 56px; height: 56px; display: grid; place-items: center;
+  border-radius: 14px; background: #3081ff15; overflow: hidden;
+}
+.alt-image img { width: 100%; height: 56px; object-fit: cover; }
+.alt-image svg { width: 30px; height: 30px; }
+@media(max-width:600px) {
+  .alternative { grid-template-columns: 56px minmax(0,1fr); }
+  .alternative button { grid-column: 1/-1; }
+}

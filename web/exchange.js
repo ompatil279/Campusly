@@ -542,7 +542,9 @@ function fixedSale(x) {
 
 actions.compare = id => {
   if (id && !toggleComparison(+id)) return;
-  const choices = compareChoices();
+  showComparison(compareChoices());
+};
+function showComparison(choices, previewId = null) {
   if (!choices.length) {
     sheet.close();
     return;
@@ -564,11 +566,12 @@ actions.compare = id => {
       info({Availability: available(x) ? "Open" : "Unavailable", Condition: m.condition,
         Category: x.category, Expires: x.expires, Location: m.location}) +
       '<div class="row">' + btn("item:" + x.id, "Details", "arrow-up-right", "active") +
-      btn("compare:" + x.id, "Remove", "minus") + '</div></section>';
+      (previewId ? "" : btn("compare:" + x.id, "Remove", "minus")) + '</div></section>';
   }).join("");
   modal("Compare listings", summary + '<div class="compare-grid">' + cards + '</div>' +
-    row(btn("dismiss", "Keep browsing", "arrow-left"), btn("clearComparison", "Clear comparison", "x")));
-};
+    (previewId ? btn("item:" + previewId, "Back to listing", "arrow-left") :
+    row(btn("dismiss", "Keep browsing", "arrow-left"), btn("clearComparison", "Clear comparison", "x"))));
+}
 actions.clearComparison = () => {
   comparing = [];
   sheet.close();
@@ -725,6 +728,7 @@ actions.item = async (id) => {
     live = available(x),
     d = await api("campus/" + id),
     pics = photos(x),
+    alternatives = lowerPrices(x),
     k = x.kind,
     orders = campus().deals.filter((o) => o.l === id);
   const mine = (t) => x.mine?.split(",").includes(t);
@@ -813,6 +817,7 @@ actions.item = async (id) => {
             .join("") +
           "</details>"
         : "") +
+      alternativeCards(x, alternatives) +
       (!d.auction && !own && live && ["Sale", "Rental", "Service"].includes(k) && x.price > 1
         ? watchForm(id, d.watch) : "") +
       (own
@@ -882,7 +887,7 @@ actions.item = async (id) => {
       row(
         ...items()
           .filter(
-            (y) => y.category === x.category && y.id !== id && available(y),
+            (y) => y.category === x.category && y.id !== id && available(y) && !alternatives.includes(y),
           )
           .slice(0, 3)
           .map((y) => btn("item:" + y.id, y.title, "arrow-right", "link")),
