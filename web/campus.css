@@ -1273,3 +1273,30 @@ body:has(#connection:not(:empty)) #sheet[open]::before {
   .budget-mix svg { width: 100px; justify-self: center; }
   .budget-mode { grid-template-columns: minmax(0,1fr); gap: 6px; }
 }
+
+/* Listing price snapshot */
+.ask-panel {
+  display: grid;
+  gap: 14px;
+  padding: clamp(14px, 4vw, 22px);
+  background: linear-gradient(145deg, var(--tint), var(--paper) 76%);
+  border: 1px solid var(--edge);
+  border-radius: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.ask-panel > .row strong { letter-spacing: -.035em; font-size: 21px; }
+.ask-group {
+  padding: 14px;
+  border-radius: 15px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+.ask-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 6px; }
+.ask-summary strong { color: var(--accent); font-size: 17px; }
+.ask-summary span { color: var(--soft); font-size: 13px; }
+.ask-panel .ask-gauge { display: block; width: 100%; height: auto; color: var(--accent); margin: 10px 0; }
+.ask-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ask-stats span { color: var(--soft); font-size: 12px; }
+.ask-stats span:nth-child(2) { text-align: center; }
+.ask-stats span:last-child { text-align: end; }
+.ask-stats b { display: block; font-size: 14px; color: var(--ink); overflow-wrap: anywhere; }
