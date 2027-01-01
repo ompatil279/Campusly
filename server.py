@@ -3,6 +3,7 @@ from collections import defaultdict, deque
 from contextlib import asynccontextmanager, suppress
 from database import db, migrate
 import activity, auctions, rentals, logging, studio, channels, passport, teams
+import polls
 from datetime import date
 from email.message import EmailMessage
 from pathlib import Path
@@ -1213,6 +1214,7 @@ def group_detail(req: Request, r: int, before: int = 0):
         return dict(
             state=a["state"],
             note=q("SELECT * FROM studio_notes WHERE r=?", (r,)).fetchone(),
+            polls=polls.board(q, r, ids, now()),
             meetings=q("SELECT * FROM meetings WHERE r=? ORDER BY starts", (r,)).fetchall(),
             members=sorted(ids),
             creator=a["owner"],
@@ -1232,9 +1234,13 @@ async def group_action(req: Request, r: int, action: str, d: dict):
             channels.read(q,"team",r,u,d.get("last"))
             return {}
         check(a["state"] not in ("Disputed", "Closed"))
-        if action in ("send","notes","schedule","unschedule"):
+        if action in ("send","notes","schedule","unschedule","poll","vote","bookPoll","closePoll"):
             check(not any(blocked(q, u, b) for b in ids))
-        if action == "notes":
+        if action in ("poll", "vote", "bookPoll", "closePoll"):
+            message = polls.change(q, r, u, a["owner"], ids, action, d, now())
+            if message:
+                notify(q, ids - {u}, None, message)
+        elif action == "notes":
             version = d.get("version")
             current = q("SELECT version FROM studio_notes WHERE r=?", (r,)).fetchone()
             check(type(version) is int and version == (current["version"] if current else 0),
