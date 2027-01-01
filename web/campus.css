@@ -1080,3 +1080,46 @@ body:has(#connection:not(:empty)) #sheet[open]::before {
   }
   #orderTools > select { flex: 1 1 135px; }
 }
+
+/* Marketplace shortlist */
+.compare-tray, .compare-summary {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding: 20px; border-radius: var(--card-radius); color: white;
+  background: radial-gradient(ellipse at 90% 120%, #2397ff, transparent 58%),
+    linear-gradient(120deg, #072961, #064fc8);
+  box-shadow: 0 9px 24px #0058c51a;
+}
+:is(.compare-tray,.compare-summary) small { color: #d6eaff; font-weight: 600; letter-spacing: .06em; }
+:is(.compare-tray,.compare-summary) strong { display: block; font-size: 19px; letter-spacing: -.03em; }
+.compare-tray .row { flex: 1 1 240px; }
+.compare-tray .plain { background: #ffffff1f; color: white; border: 1px solid #ffffff42; }
+.compare-tray .primary { background: white; color: #0845b1; }
+.shop .compare-pick { color: var(--accent); border: 1px solid var(--edge); background: var(--paper); }
+.shop .compare-pick[aria-pressed=true] { background: var(--tint); border-color: var(--accent); }
+.shop article:has(.compare-pick[aria-pressed=true]) { box-shadow: 0 0 0 2px var(--accent); }
+#sheet:has(.compare-grid) { width: min(96vw, 960px); max-width: 100%; }
+.compare-summary { justify-content: space-between; }
+.compare-summary strong { font-size: 32px; }
+.compare-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%,225px),1fr)); gap: 14px; }
+.compare-card {
+  min-width: 0; display: flex; flex-direction: column; gap: 10px;
+  padding: 14px; border: 1px solid var(--edge); border-radius: 20px; overflow-wrap: anywhere;
+}
+.compare-card > strong { font-size: 22px; }
+.compare-card > .tag { align-self: start; }
+.compare-card > .row:last-child { margin-top: auto; }
+.compare-card progress { width: 100%; height: 8px; accent-color: var(--solid); }
+.compare-cover {
+  height: 110px; display: grid; place-items: center; overflow: hidden; border-radius: 14px;
+  color: var(--accent); background: linear-gradient(135deg,var(--tint),var(--bg));
+}
+.compare-cover svg { width: 52px; height: 52px; stroke-width: 1.35; }
+.compare-cover img { width: 100%; height: 110px; object-fit: cover; }
+.shop .photo:not(:has(img)), .compare-cover:not(:has(img)) {
+  background: radial-gradient(circle at 50% 45%, var(--paper) 0 22%, transparent 23%),
+    linear-gradient(130deg, var(--tint), var(--bg) 60%, var(--tint));
+}
+.compare-cover:not(:has(img)) svg { width: 42px; height: 42px; }
+.compare-card progress { appearance: none; border: 0; border-radius: 12px; overflow: hidden; }
+.compare-card progress::-webkit-progress-bar { background: var(--tint); }
+.compare-card progress::-webkit-progress-value { background: linear-gradient(90deg,#0084ff,#0759e9); border-radius: 12px; }

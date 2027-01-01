@@ -1,3 +1,9 @@
+## Marketplace comparison
+
+53 Python tests and the Node order inbox checks passed. Chromium marketplace and activity checks passed. Four synthetic listings verify the three-item limit, ₹1,100 price spread, recomputation after removal, mixed categories and clearing. Dialog widths checked from 320 to 1360 px.
+
+[Desktop comparison](docs/v3/compare.webp)
+
 ## Skill demand
 
 Node checks and all six Chromium suites passed, including discovery at 320, 390, 768 and 1400 px. Checks cover a deadline selection, whole labels, duplicates, special characters, selecting Python and restoring results. Physical devices and hosted deployment remain untested.

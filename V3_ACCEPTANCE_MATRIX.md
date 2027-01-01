@@ -59,3 +59,12 @@ P5 · Optional calendar reminder extension · TESTED. Default off, 15, 30 and 60
 | D2 | 20 | Display coverage at 320, 390, 768 and 1400 px without overflow | VERIFIED |
 | D3 | 30 | Count matching projects per skill within the current results | TESTED |
 | D4 | 25 | Select and clear a skill without dropping unrelated filters | TESTED |
+
+## Marketplace decisions
+
+| ID | Weight | Evidence | Status |
+|---|---:|---|---|
+| M1 | 25 | Three-item selection, non-destructive limit, removal and clearing | TESTED |
+| M2 | 25 | Same-category fixed sale differences, mixed-category exclusion, responsive dialog | TESTED |
+| M3 | 25 | Selected saved item totals and remaining or excess budget | NOT STARTED |
+| M4 | 25 | Accurate shared costs and small-screen controls | NOT STARTED |

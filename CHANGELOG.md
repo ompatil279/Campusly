@@ -1,3 +1,7 @@
+## Marketplace decisions
+
+- Select listings from cards, compare asking prices in a category and keep your choices when the shortlist is full.
+
 ## Project discovery
 
 - Compare the share of listed skills matched by your profile. Choose Skill coverage to rank by fraction, or For you to rank by count.

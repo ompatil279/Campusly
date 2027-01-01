@@ -1,3 +1,7 @@
+# Marketplace decisions
+
+M1–M2 · high priority · TESTED · Responsive comparison and explicit selection limit. Existing listing data, no schema changes. Saved-item budget next.
+
 # Skills and discovery
 
 D1–D2 · medium · VERIFIED [777fdce](https://github.com/ompatil279/Campusly/commit/777fdcef9c6db2ca706737ae69fdd66e87edc798) · Project skill rings, compact sorting, server unchanged. Node and Chromium layout tests.

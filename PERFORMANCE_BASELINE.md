@@ -58,3 +58,8 @@ Coverage sorting adds no network requests or database work.
 The chart aggregates distinct skill labels per project only when open, using the
 same cached fits. No additional requests. In the six-project fixture, Python
 selected three cards and clearing the skill restored all six. No latency claim.
+
+## Marketplace decisions
+Previous and new comparisons use zero additional API calls for listing data.
+The previous comparison silently displaced an item on fourth selection. Now all
+three original IDs survive. Cover images can still generate normal image requests.
