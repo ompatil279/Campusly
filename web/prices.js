@@ -162,5 +162,43 @@ function listingPricePanel(x) {
     <div class="row between"><strong>Price snapshot</strong><span class="tag">● Listed at ${inr(x.price)}</span></div>
     ${groups.map(g => `<div class="ask-group"><small>${esc(g.label)}</small>${priceGauge(x.price,g)}</div>`).join("")}
     <small>Other active asking prices in your campus filter. Models and accessories can differ. These are not completed sales.</small>
+    ${offerPreview(x, groups[0])}
     </section>`;
 }
+
+// A local what-if calculation. Never populate or submit the order form.
+function offerEstimate(asking, median, value) {
+  if (!Number.isSafeInteger(value) || value < 1 || value > asking)
+    return "Enter a whole rupee amount from ₹1 to " + inr(asking) + ".";
+  const difference = asking - value;
+  const percent = (100 * difference / asking).toFixed(1);
+  return (difference ? inr(difference) + " less (" + percent + "%)" : "At asking price") +
+    " · " + priceDistance(value, median);
+}
+
+function offerPreview(x, group) {
+  if (owned(x) || x.price <= 1) return "";
+  return `<div class="offer-preview" data-median="${group.median}">
+    <label>Try an offer (₹)
+      <input type="number" inputmode="numeric" min="1" step="1" max="${x.price}" value="${x.price}" id="previewAmount">
+    </label>
+    <div class="row">${[5,10,15].map(n => btn("previewDiscount:"+n,n+"% off","","active")).join("")}</div>
+    <output for="previewAmount" aria-live="polite">${offerEstimate(x.price, group.median, x.price)}</output>
+    <small>Compared with ${esc(group.label)}. Only you see this estimate. No offer is sent.</small>
+  </div>`;
+}
+
+function refreshOfferPreview(field) {
+  const panel = field.closest(".offer-preview");
+  panel.querySelector("output").textContent =
+    offerEstimate(Number(field.max), Number(panel.dataset.median), field.valueAsNumber);
+}
+document.addEventListener("input", e => {
+  if (e.target.id === "previewAmount") refreshOfferPreview(e.target);
+});
+actions.previewDiscount = percent => {
+  const field = $("#previewAmount");
+  if (!field || !["5","10","15"].includes(percent)) return;
+  field.value = Math.max(1, Math.round(Number(field.max) * (100 - Number(percent)) / 100));
+  refreshOfferPreview(field);
+};

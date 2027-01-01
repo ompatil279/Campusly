@@ -1,0 +1,24 @@
+name: Marketplace UI checks
+on:
+  pull_request:
+    paths:
+      - 'web/**'
+      - 'tests/*.cjs'
+      - '.github/workflows/marketplace-ui.yml'
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check frontend syntax and run regression tests
+        run: |
+          for file in web/*.js; do node --check "$file"; done
+          for file in tests/*.cjs; do node "$file"; done

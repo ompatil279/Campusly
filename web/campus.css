@@ -1300,3 +1300,14 @@ body:has(#connection:not(:empty)) #sheet[open]::before {
 .ask-stats span:nth-child(2) { text-align: center; }
 .ask-stats span:last-child { text-align: end; }
 .ask-stats b { display: block; font-size: 14px; color: var(--ink); overflow-wrap: anywhere; }
+
+.offer-preview {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--edge);
+}
+.offer-preview label { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.offer-preview input { flex: 1 1 120px; font-size: 16px; }
+.offer-preview button { flex: 1 1 72px; padding: 9px 6px; min-height: 44px; }
+.offer-preview output { font-weight: 650; color: var(--accent); }

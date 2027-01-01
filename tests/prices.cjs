@@ -43,3 +43,24 @@ assert.equal(run("listingPricePanel({...source, category:'Other'})"), "");
 assert.doesNotMatch(run("priceGauge(500,{low:500,high:500,median:500,cheaper:0,count:4})"), /NaN|Infinity/);
 assert.equal(run("priceDistance(300,300)"), "At the median");
 console.log("Price snapshot eligibility, sample sizes, medians and flat ranges passed");
+
+assert.match(run("listingPricePanel(source)"), /Try an offer/);
+assert.equal(run("offerPreview({...source,owner:1}, {})"), "");
+assert.equal(run("offerEstimate(500,400,350)"), "₹150 less (30.0%) · ₹50 below the median");
+for (const amount of [0, 501, -1, 3.5, NaN]) {
+  ctx.amount = amount;
+  assert.match(run("offerEstimate(500,400,amount)"), /whole rupee/);
+}
+run(`
+  const result = {};
+  const field = {max:"500",value:500,get valueAsNumber(){return Number(this.value)},
+    closest:()=>({dataset:{median:"400"},querySelector:()=>result})};
+  document.querySelector = () => field;
+  actions.previewDiscount("10");
+`);
+assert.equal(run("field.valueAsNumber"), 450);
+assert.match(run("result.textContent"), /₹50 less/);
+run('actions.previewDiscount("75")');
+assert.equal(run("field.valueAsNumber"), 450);
+assert.equal(run("source.price"), 500);
+console.log("Offer preview calculations, limits and original price preservation passed");
