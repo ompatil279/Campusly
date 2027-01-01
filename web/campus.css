@@ -1311,3 +1311,55 @@ body:has(#connection:not(:empty)) #sheet[open]::before {
 .offer-preview input { flex: 1 1 120px; font-size: 16px; }
 .offer-preview button { flex: 1 1 72px; padding: 9px 6px; min-height: 44px; }
 .offer-preview output { font-weight: 650; color: var(--accent); }
+
+/* Personal shortlist */
+.saved-banner {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 18px;
+  padding: clamp(18px, 4vw, 34px);
+  border-radius: 26px;
+  background: radial-gradient(ellipse at 85% 130%, #46bfff, transparent 58%),
+    linear-gradient(120deg, #07255c, #104fc8 70%, #1166df);
+  color: white;
+  box-shadow: 0 10px 25px #11399220;
+}
+.saved-banner h2 { font-size: clamp(30px, 5vw, 44px); margin-top: 4px; }
+.saved-banner small { color: #dcecff; font-size: 11px; font-weight: 700; letter-spacing: .14em; }
+.saved-search {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  padding: 4px 5px 4px 14px;
+  background: var(--paper);
+  color: var(--soft);
+  border-radius: 16px;
+}
+.saved-search input { flex: 1; border: none; font-size: 16px; }
+.saved-search button { background: var(--tint); color: var(--accent); border: none; }
+.saved-scopes { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; }
+.saved-scopes button {
+  flex-wrap: wrap; justify-content: space-between; border-radius: 18px;
+  box-shadow: var(--shadow); padding: 15px; text-align: left;
+}
+.saved-scopes strong { font-size: 23px; font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+.saved-scopes [aria-pressed="true"] { background: var(--tint); color: var(--accent); border-color: currentColor; }
+.saved-agenda { display: grid; gap: 10px; }
+.saved-agenda button {
+  display: grid; grid-template-columns: 100px minmax(0,1fr) auto;
+  text-align: left; padding: 14px; border-radius: 18px; box-shadow: var(--shadow);
+}
+.saved-agenda b, .saved-agenda small { display: block; overflow-wrap: anywhere; }
+.saved-agenda small { font-weight: 500; font-size: 12px; }
+.saved-date { padding: 10px; background: var(--tint); color: var(--accent); border-radius: 12px; }
+@media (max-width: 840px) {
+  .saved-scopes { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .saved-scopes button { padding: 10px; font-size: 13px; }
+}
+@media (max-width: 480px) {
+  .saved-banner { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .saved-banner > button { justify-self: start; }
+  .saved-agenda button { grid-template-columns: 90px minmax(0,1fr) 18px; padding: 9px; }
+  .saved-date { padding: 6px; }
+}

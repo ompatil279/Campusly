@@ -73,3 +73,9 @@ The chart shows the selected prices by category with rounded percentages. Above 
 Open an available fixed-price sale in the selected campus scope. With at least three other eligible listings in the same category, the snapshot shows low, median and high asking prices and how many cost less. It excludes your own stock. A separate condition comparison appears when at least three listings match the condition and that subset differs from the category. These are asking prices for potentially different items.
 
 Buyers can test a whole-rupee amount or a rounded discount preset against the most specific available median. The calculation stays in the dialog and never changes an offer, watch or listing. Run `node tests/prices.cjs` to check the comparison and preview.
+
+## Saved shortlist
+
+Open Saved to search bookmarked listings and projects together. The four counts update as you type. Available includes open listings and published projects through their end dates. Next 7 days combines listing expirations and project deadlines in chronological order, from today through six days ahead in UTC. Select a row to open its details. Unavailable includes expired, closed and hidden bookmarks still returned to your account.
+
+Search and filters stay on this page during live refreshes. Reset clears them without removing bookmarks. Saved searches, product filters and the budget planner remain separate. Run `node tests/saved.cjs` for shortlist checks.
