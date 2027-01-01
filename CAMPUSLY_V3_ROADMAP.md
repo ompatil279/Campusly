@@ -50,3 +50,11 @@ Both use existing state and need no migration.
 13 Show each project's skill coverage and sort by the fraction of listed skills matched.
 14 Explore the most requested skills in the current results and drill down to exact matches.
 Use existing public project terms and the viewer's own profile. Deploy JS and CSS together.
+
+## Marketplace decisions
+15 Compare listings directly from the marketplace or product filters. Preserve the first three selections.
+16 Build a private budget from saved listings, track remaining funds and calculate a shared purchase.
+Both features use existing authenticated state and require no database migration.
+
+- 17 · Price explorer and category limits · VERIFIED
+- 18 · Alternatives and pair previews · TESTED

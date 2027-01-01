@@ -58,3 +58,16 @@ Coverage sorting adds no network requests or database work.
 The chart aggregates distinct skill labels per project only when open, using the
 same cached fits. No additional requests. In the six-project fixture, Python
 selected three cards and clearing the skill restored all six. No latency claim.
+
+## Marketplace decisions
+Previous and new comparisons use zero additional API calls for listing data.
+The previous comparison silently displaced an item on fourth selection. Now all
+three original IDs survive. Cover images can still generate normal image requests.
+
+The planner sorts eligible saved items by price once when opened. Each subsequent
+change scans the choices once for selection and totals. All calculations use
+existing listing state, with no extra API call or database write.
+
+Phase 17 uses the existing listing response. Additional price requests per category change stayed at zero by code inspection. Median calculation sorts n prices and bins them into at most six bands. No latency benchmark.
+
+Phase 18 · tests/motion_browser.py, warm Market render and layout, median of 30 in Chromium. Isolated 0a7d354 measured 3.90 ms and the updated build measured 3.85 ms. A concurrent suite run measured 7.30 ms. These are local measurements, with no demonstrated speedup. Pair previews reuse listing data without extra fetches.

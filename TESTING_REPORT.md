@@ -1,3 +1,15 @@
+## Purchase planning
+
+Chromium checked 320, 390 and 1280 px widths. From ₹8,700 in sales, fitting a ₹6,000 cap selected three totaling ₹5,500. Three shares totaled exactly ₹5,500. A saved Wanted listing was excluded. Closing reset the form. All five bookmarks remained saved with zero deals created. Zero budget, zero people and empty saved state covered.
+
+[Mobile planner](docs/v3/budget.webp)
+
+## Marketplace comparison
+
+53 Python tests and the Node order inbox checks passed. Chromium marketplace and activity checks passed. Four synthetic listings verify the three-item limit, ₹1,100 price spread, recomputation after removal, mixed categories and clearing. Dialog widths checked from 320 to 1360 px.
+
+[Desktop comparison](docs/v3/compare.webp)
+
 ## Skill demand
 
 Node checks and all six Chromium suites passed, including discovery at 320, 390, 768 and 1400 px. Checks cover a deadline selection, whole labels, duplicates, special characters, selecting Python and restoring results. Physical devices and hosted deployment remain untested.
@@ -176,3 +188,7 @@ With 100 synthetic reserved orders and 50 scheduled pickups, the marketplace par
 ## Order history · 30 December 2026
 
 The Chromium activity test created 21 synthetic offers, checked the 20-card boundary, loaded the last result, filtered unread orders and opened a pickup by location. Member and item search, clearing and empty results passed. The exchange flow passed after scoping the completion assertion to the active order dialog. [Phone layout](docs/v2/orders.png). Filtering is local and does not reduce network payloads.
+
+Phase 17 passed 53 Python tests, market and activity browser checks and Node order and project checks. Four synthetic sales gave ₹2,450 overall and ₹2,800 for cameras. See [preview](docs/v3/market-price.webp).
+
+Phase 18 passed 53 Python tests, Node prices, order inbox and project filters, and seven Chromium suites (browser, exchange, activity, design, motion, discovery, market). Checked ₹1,100 and ₹400 differences, exclusions, return navigation and retention of a full shortlist. [Synthetic example](docs/v3/lower.webp).

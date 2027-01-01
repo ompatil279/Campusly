@@ -37,7 +37,7 @@ views.Products = () => {
     btn("go:Market", "Clear filters", "rotate-ccw"),
     btn("nameFilters", "Save filters", "bookmark")) +
     row(...Object.entries(productFilters).map(([k,v]) => tag(k + " · " + v))) +
-    itemGrid(listings) +
+    compareTray() + itemGrid(listings) +
     row(cursors.length ? btn("prevProducts", "Previous page", "arrow-left") : "",
       tag("Page " + (cursors.length + 1)),
       productPage.next ? btn("nextProducts", "Next page", "arrow-right") : "");

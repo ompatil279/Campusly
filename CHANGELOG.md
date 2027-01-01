@@ -1,3 +1,8 @@
+## Marketplace decisions
+
+- Select listings from cards, compare asking prices in a category and keep your choices when the shortlist is full.
+- Plan a purchase from saved sales, fit the most items under a limit and split the total across up to 50 people.
+
 ## Project discovery
 
 - Compare the share of listed skills matched by your profile. Choose Skill coverage to rank by fraction, or For you to rank by count.
@@ -51,3 +56,7 @@
 - Expanded the original ten backend tests to thirteen. See [test evidence](TESTING_REPORT.md) for coverage and gaps.
 
 Back up SQLite before upgrading. Existing project records remain in the original tables. New tables are documented in [the schema](DATABASE_SCHEMA.md).
+
+- Added a marketplace histogram and spending slider for current fixed-price sales.
+
+- Listing details now rank cheaper options by matching condition and price. Pair comparisons preserve the shortlist.

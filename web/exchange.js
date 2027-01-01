@@ -66,7 +66,7 @@ const info = (obj) =>
         "</b></div>",
     )
     .join("");
-let comparing = [],
+let comparing = [], compareMember = null,
   take = 12,
   sortMode = "Newest";
 const createGroups = [
@@ -219,6 +219,15 @@ forms.picture = async (d, f) => {
   await sync();
   await actions.item(f.dataset.id);
 };
+const categoryIcons = new Map([
+  ["Books", "book-open"], ["Cameras", "camera"], ["Laptops", "laptop"],
+  ["Electronics", "headphones"], ["Engineering equipment", "wrench"],
+  ["Calculators", "calculator"], ["Lab instruments", "microscope"],
+  ["Hostel essentials", "lamp"], ["Furniture", "armchair"], ["Sports", "trophy"],
+  ["Fashion", "shirt"], ["Bicycles", "bike"], ["Event accessories", "ticket"],
+]);
+const listingIcon = x => icon(categoryIcons.get(x.category) || typesOfPost[x.kind][1]);
+
 function itemGrid(arr) {
   if (!arr.length)
     return empty("No matching listings. Clear the filters or post a request.");
@@ -237,7 +246,7 @@ function itemGrid(arr) {
           '">' +
           (pic
             ? '<img loading="lazy" src="/picture/' + pic + '" alt="">'
-            : icon(typesOfPost[x.kind][1])) +
+            : listingIcon(x)) +
           (pic ? '<span class="count">' + icon("images") + photos(x).length + '</span>' : "") +
           '</button><div class="stack pad"><div class="row between">' +
           row(
@@ -276,7 +285,13 @@ function itemGrid(arr) {
           priceText(x) +
           "</b>" +
           btn("item:" + x.id, "Details", "arrow-up-right", "active") +
-          "</div></div></article>"
+          "</div>" +
+          (page === "Market" || page === "Products" ?
+            '<button type="button" class="compare-pick" data-act="chooseListing:' + x.id +
+            '" aria-pressed="' + comparing.includes(x.id) + '" aria-label="Compare ' + esc(x.title) + '">' +
+            icon(comparing.includes(x.id) ? "check" : "columns-2") +
+            (comparing.includes(x.id) ? "Selected" : "Compare") + "</button>" : "") +
+          "</div></article>"
         );
       })
       .join("") +
@@ -372,6 +387,7 @@ actions.sortItems = (k) => {
   render();
 };
 actions.clearItems = () => {
+  priceScope = "";
   searchText = "";
   section = "All";
   take = 12;
@@ -434,6 +450,7 @@ function discover(n) {
     arr.sort((a, b) => a.expires.localeCompare(b.expires));
   else if (sortMode === "Popular")
     arr.sort((a, b) => b.likes + b.joined - a.likes - a.joined);
+  const explorer = n === "Market" ? priceExplorer(arr) : null;
   const projects = openProjects().filter((p) =>
     match("projects " + p.terms, p.t.budget),
   );
@@ -442,10 +459,12 @@ function discover(n) {
     title(n === "Market" ? "Marketplace" : global ? "Search Campusly" : n) +
     btn("compose", "Create", "plus", "primary") +
     "</div>" +
+    (explorer?.html || "") +
     row(
       n === "Community" ? btn("radar","Campus Radar","radar","active") : "",
       n === "Community" ? btn("clubs","Clubs","users") : "",
       n === "Market" ? btn("advanced", "Product filters", "sliders-horizontal", "active") : "",
+      n === "Market" ? btn("budgetPlan", "Plan a budget", "calculator", "active") : "",
       btn("clearItems", "Clear", "rotate-ccw"),
       searchText
         ? btn(
@@ -467,16 +486,9 @@ function discover(n) {
       ...["Newest", "Low price", "Deadline", "Popular"].map((s) =>
         btn("sortItems:" + s, s, "", s === sortMode ? "active" : "plain"),
       ),
-      comparing.length
-        ? btn(
-            "compare",
-            "Compare (" + comparing.length + ")",
-            "columns-2",
-            "primary",
-          )
-        : "",
     ) +
-    (arr.length || !global ? itemGrid(arr) : "") +
+    compareTray() +
+    (arr.length || !global ? itemGrid(explorer?.results || arr) : "") +
     (global && section === "All"
       ? (projects.length ? title("Projects") + cards(projects) : "") +
         title("People") +
@@ -486,34 +498,84 @@ function discover(n) {
 }
 for (const name of [...Object.keys(feeds), "Search"])
   views[name] = () => discover(name);
-actions.compare = (id) => {
-  if (id)
-    comparing = comparing.includes(+id)
-      ? comparing.filter((x) => x !== +id)
-      : [+id, ...comparing].slice(0, 3);
-  modal(
-    "Compare up to three listings",
-    '<div class="comparison">' +
-      comparing
-        .map(listingById)
-        .filter(Boolean)
-        .map(
-          (x) =>
-            '<section class="stack">' +
-            title(x.title) +
-            info({
-              Price: priceText(x),
-              Condition: meta(x).condition,
-              Category: x.category,
-              Expires: x.expires,
-              Location: meta(x).location,
-            }) +
-            btn("compare:" + x.id, "Remove", "minus") +
-            "</section>",
-        )
-        .join("") +
-      "</div><p>Open another listing to add it.</p>",
-  );
+function compareChoices() {
+  if (compareMember !== S.me.id) {
+    comparing = [];
+    compareMember = S.me.id;
+  }
+  const entries = comparing.map(listingById).filter(Boolean);
+  comparing = entries.map(x => x.id);
+  return entries;
+}
+
+function compareTray() {
+  const choices = compareChoices();
+  if (!choices.length) return "";
+  return '<section class="compare-tray" aria-label="Selected listings">' +
+    '<div><small>YOUR SHORTLIST</small><strong>' + choices.length + ' of 3 selected</strong></div>' +
+    '<div class="row">' + choices.map(x =>
+      btn("chooseListing:" + x.id, x.title, "x")).join("") + '</div>' +
+    btn("compare", "Compare (" + choices.length + ")", "columns-2", "primary") + '</section>';
+}
+
+function toggleComparison(id) {
+  compareChoices();
+  if (comparing.includes(id)) comparing = comparing.filter(key => key !== id);
+  else if (comparing.length >= 3) {
+    toast("Remove a listing before adding another.");
+    return false;
+  } else if (listingById(id)) comparing.push(id);
+  else return false;
+  render();
+  return true;
+}
+
+actions.chooseListing = id => {
+  if (toggleComparison(+id)) {
+    document.querySelector('main .shop [data-act="chooseListing:' + Number(id) + '"]')?.focus({preventScroll:true});
+  }
+};
+
+function fixedSale(x) {
+  return available(x) && x.kind === "Sale" && !x.auction && x.price > 0;
+}
+
+actions.compare = id => {
+  if (id && !toggleComparison(+id)) return;
+  showComparison(compareChoices());
+};
+function showComparison(choices, previewId = null) {
+  if (!choices.length) {
+    sheet.close();
+    return;
+  }
+  const comparable = choices.length > 1 && choices.every(x => fixedSale(x) && x.category === choices[0].category);
+  const prices = choices.map(x => x.price);
+  const low = Math.min(...prices), high = Math.max(...prices);
+  const summary = comparable ? '<div class="compare-summary"><div><small>Price difference</small><strong>' +
+    inr(high - low) + '</strong></div><span>' + esc(choices[0].category) + ' · Listed prices</span></div>' :
+    '<small>Add two or three available, fixed-price sales in the same category to compare prices.</small>';
+  const cards = choices.map(x => {
+    const m = meta(x), cover = photos(x)[0];
+    const difference = x.price - low;
+    return '<section class="compare-card"><div class="compare-cover">' +
+      (cover ? '<img src="/picture/' + cover + '" alt="">' : listingIcon(x)) +
+      '</div><h3>' + esc(x.title) + '</h3><strong>' + esc(priceText(x) || "No listed price") + '</strong>' +
+      (comparable ? '<progress aria-label="Relative price" value="' + x.price + '" max="' + high + '"></progress>' +
+        tag(difference ? inr(difference) + " above lowest" : high === low ? "Same price" : "Lowest price") : tag(x.kind)) +
+      info({Availability: available(x) ? "Open" : "Unavailable", Condition: m.condition,
+        Category: x.category, Expires: x.expires, Location: m.location}) +
+      '<div class="row">' + btn("item:" + x.id, "Details", "arrow-up-right", "active") +
+      (previewId ? "" : btn("compare:" + x.id, "Remove", "minus")) + '</div></section>';
+  }).join("");
+  modal("Compare listings", summary + '<div class="compare-grid">' + cards + '</div>' +
+    (previewId ? btn("item:" + previewId, "Back to listing", "arrow-left") :
+    row(btn("dismiss", "Keep browsing", "arrow-left"), btn("clearComparison", "Clear comparison", "x"))));
+}
+actions.clearComparison = () => {
+  comparing = [];
+  sheet.close();
+  render();
 };
 actions.quickLook = (id) => {
   const x = listingById(id);
@@ -531,7 +593,7 @@ actions.quickLook = (id) => {
     row(tag(x.kind), tag(x.state), "<strong>" + priceText(x) + "</strong>") +
     "<p>" + esc(x.description.slice(0, 200)) + "</p>" +
     row(btn("item:" + id, "View details", "arrow-right", "primary"),
-      btn("compare:" + id, "Compare", "columns-2")) + "</div>");
+      btn("compare:" + id, comparing.includes(+id) ? "Remove comparison" : "Compare", "columns-2")) + "</div>");
   if (!browse) return;
   const panel = $("#product-preview");
   let start;
@@ -666,6 +728,7 @@ actions.item = async (id) => {
     live = available(x),
     d = await api("campus/" + id),
     pics = photos(x),
+    alternatives = lowerPrices(x),
     k = x.kind,
     orders = campus().deals.filter((o) => o.l === id);
   const mine = (t) => x.mine?.split(",").includes(t);
@@ -754,6 +817,7 @@ actions.item = async (id) => {
             .join("") +
           "</details>"
         : "") +
+      alternativeCards(x, alternatives) +
       (!d.auction && !own && live && ["Sale", "Rental", "Service"].includes(k) && x.price > 1
         ? watchForm(id, d.watch) : "") +
       (own
@@ -823,7 +887,7 @@ actions.item = async (id) => {
       row(
         ...items()
           .filter(
-            (y) => y.category === x.category && y.id !== id && available(y),
+            (y) => y.category === x.category && y.id !== id && available(y) && !alternatives.includes(y),
           )
           .slice(0, 3)
           .map((y) => btn("item:" + y.id, y.title, "arrow-right", "link")),
