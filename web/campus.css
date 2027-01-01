@@ -1363,3 +1363,36 @@ body:has(#connection:not(:empty)) #sheet[open]::before {
   .saved-agenda button { grid-template-columns: 90px minmax(0,1fr) 18px; padding: 9px; }
   .saved-date { padding: 6px; }
 }
+
+/* Saved weekly planner */
+.shelf-week {
+  display: grid;
+  gap: 16px;
+  background: linear-gradient(155deg, var(--paper) 45%, var(--tint));
+  padding: clamp(12px, 3vw, 24px);
+  border: 1px solid var(--edge);
+  box-shadow: var(--shadow);
+  border-radius: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.shelf-week strong { font-size: 21px; letter-spacing: -.04em; }
+.shelf-types { gap: 6px; }
+.shelf-types button { padding: 8px 12px; border-radius: 30px; font-size: 13px; }
+.shelf-types [aria-pressed=true] { border-color: var(--accent); background: var(--tint); color: var(--accent); }
+.shelf-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 9px; }
+.shelf-days button { display: grid; justify-items: center; padding: 14px 0; gap: 5px; border-radius: 17px; }
+.shelf-days b { font-size: 22px; }
+.shelf-days [aria-pressed=true] { background: linear-gradient(160deg,#185adc,#092d85); color: white; box-shadow: 0 6px 14px #0959da38; }
+.shelf-days [aria-pressed=true] small { color: white; }
+.week-marks { display: flex; height: 8px; gap: 4px; }
+.shelf-week i { width: 8px; height: 8px; border-radius: 50%; }
+.shelf-week .project-mark { background: #4684ff; }
+.shelf-week .listing-mark { background: #0bb79d; border-radius: 2px; }
+.shelf-days [aria-pressed=true] i { outline: 1px solid white; }
+@media (max-width: 520px) {
+  .shelf-days { gap: 3px; }
+  .shelf-days button { border-radius: 10px; padding: 10px 0; }
+  .shelf-days small { font-size: 10px; }
+  .shelf-days b { font-size: 16px; }
+  .shelf-types button { padding: 8px; gap: 5px; font-size: 12px; }
+}
