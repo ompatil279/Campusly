@@ -2051,6 +2051,7 @@ views.Team = () => {
     btn("go:Workspace", "Workspaces", "arrow-left") +
     title(S.groups.find((x) => x.r === rid)?.title) +
     "<p>Team members see the group discussion, shared notes and meetings. Agreements, files, private messages and payments remain between the creator and contributor.</p>" +
+    meetingBoard() +
     sharedStudio() +
     roleBoard(true) +
     row(...R.members.map((id) => tag(person(id).name))) +

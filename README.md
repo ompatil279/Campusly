@@ -89,3 +89,11 @@ In Saved → Next 7 days, filter projects and listings separately. Blue dots ind
 Open Orders & offers → Pickup schedule. Search by title or meeting place and filter by reply status. Close together shows starts less than 15, 30 or 60 minutes apart, including proposals and meetings hidden by search. The default is 30 minutes. Campus times are displayed without device timezone conversion. Warnings do not estimate travel time or change orders. Reopen the schedule to refresh it. Confirmed meetings retain their calendar reminders.
 
 Run `node tests/pickups.cjs` to check the timeline and filters.
+
+## Team meeting planner
+
+Open Workspaces → Team chat & members → Propose times. Choose two to six local starts and a duration. Current team members can see individual availability and update their replies. The board sorts free slots by available votes, then maybe votes, then earliest start. Calendar conflicts refer to the team's Campusly meetings only.
+
+The poll author or project creator can book any future free option with at least one available vote. Booking creates one shared calendar entry and removes the poll and ballots. Refresh if votes or membership changed during confirmation. Cancelling also removes ballots. Expired polls disappear at the last start and are cleared on the next successful poll write for that team. Removing a member deletes their votes.
+
+Startup applies migration 003 to existing databases. Run the API tests with `python -m unittest discover -s tests -p meeting_polls.py` with httpx installed, and ranking checks with `node tests/meeting_polls.cjs`.
