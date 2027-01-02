@@ -6,7 +6,7 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
-MIGRATIONS=("001.sql","002.sql","003.sql","004.sql")
+MIGRATIONS=("001.sql","002.sql","003.sql","004.sql","005.sql")
 
 
 @contextmanager

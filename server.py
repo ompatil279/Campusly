@@ -3,7 +3,7 @@ from collections import defaultdict, deque
 from contextlib import asynccontextmanager, suppress
 from database import db, migrate
 import activity, auctions, rentals, logging, studio, channels, passport, teams
-import polls
+import polls, whiteboard
 from datetime import date
 from email.message import EmailMessage
 from pathlib import Path
@@ -1204,6 +1204,30 @@ def group(q, u, r):
     }
     check(u in members)
     return record, members
+
+
+@app.get("/board/{r}")
+def board_detail(req: Request, r: int, since: int = 0):
+    with db() as q:
+        u = user(q, req)["id"]
+        project, ids = group(q, u, r)
+        state = whiteboard.snapshot(q, r, since)
+        state["writable"] = project["state"] not in ("Disputed", "Closed") and not any(
+            blocked(q, u, other) for other in ids)
+        return state
+
+
+@app.post("/board/{r}")
+async def board_write(req: Request, r: int, d: dict):
+    with db() as q:
+        u = user(q, req)["id"]
+        throttle("board" + str(u), 120)
+        project, ids = group(q, u, r)
+        check(project["state"] not in ("Disputed", "Closed"))
+        check(not any(blocked(q, u, other) for other in ids))
+        whiteboard.write(q, r, u, project["owner"], d)
+    await signal(ids, "board:" + str(r))
+    return {}
 
 
 @app.get("/team/{r}")
