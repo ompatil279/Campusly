@@ -1,0 +1,54 @@
+#sheet:has(#wb) { width:min(1110px,98vw); }
+#sheet:has(#wb) > .stack, #wb, #wb-tools, #boardNote { min-width:0; }
+#wb { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+.wb-meta { display:flex; justify-content:space-between; font-size:13px; color:var(--soft); }
+#wb-state:before { content:""; display:inline-block; width:8px; height:8px; margin-right:6px;
+  border-radius:50%; background:#00ac89; }
+#boardNote { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:8px; margin:0 0 10px; }
+#boardNote :is(input,select) { min-width:0; width:100%; }
+#wb-pen[aria-pressed=true] { background:var(--solid); color:white; }
+.wb-scroll { max-height:60dvh; overflow:auto; border-radius:18px; border:1px solid var(--edge); }
+#wb-stage {
+  position:relative; width:100%; min-width:870px; aspect-ratio:1024 / 600;
+  background-color:#f6f8ff;
+  background-image:radial-gradient(circle,#c4cfe1 1px,transparent 1.3px);
+  background-size:20px 20px;
+}
+#wb-stage.drawing { cursor:crosshair; touch-action:none; }
+#wb-stage > svg { width:100%; height:100%; display:block; pointer-events:none; fill:none;
+  stroke-linecap:round; stroke-linejoin:round; stroke-width:4px; }
+.wb-note {
+  position:absolute; width:21.875%; height:21.66%; overflow:auto;
+  box-shadow:0 6px 14px #24346c18; border-radius:6px 16px 16px; padding:6px 12px;
+  color:#13224a; font-size:14px; line-height:1.24; font-weight:600; overflow-wrap:anywhere;
+}
+.wb-blue { background:#cbddff; }
+.wb-mint { background:#baf3df; }
+.wb-gold { background:#ffeaac; }
+.wb-rose { background:#ffd2df; }
+#wb-stage .wb-note button {
+  min-height:30px; padding:4px 0; font-size:12px; border:0; color:#26385d; background:none;
+  text-overflow:ellipsis; white-space:nowrap; overflow:hidden; display:block;
+}
+#wb-stage .wb-note .wb-handle {
+  touch-action:none; user-select:none; cursor:grab; width:calc(100% - 28px); text-align:left;
+}
+#wb-stage .wb-note .plain { position:absolute; top:6px; right:5px; width:28px; }
+@media(max-width:560px) {
+  #sheet:has(#wb) { width:100%; }
+  #boardNote { grid-template-columns:minmax(0,1fr) auto; }
+  #boardNote input { grid-area:1/1/2/3; }
+}
+#wb .wb-meta {
+  flex-wrap:wrap; align-items:center; gap:8px 16px; border-radius:16px;
+  color:#dfeeff; padding:14px 18px;
+  background:linear-gradient(115deg,#15245e 15%,#3742a9 70%,#126e82);
+}
+.wb-meta strong { font-size:17px; margin-right:auto; color:#fff; overflow-wrap:anywhere; }
+#wb #wb-state:before { background:#7af4c5; }
+#wb-stage .wb-handle { font-weight:700; }
+#wb-stage .wb-handle:before { content:"⠿"; margin-right:6px; }
+#wb-stage .wb-note { border-top:4px solid #829fe0; }
+#wb-stage .wb-rose { border-color:#ff8dad; }
+#wb-stage .wb-gold { border-color:#f9bd47; }
+#wb-stage .wb-mint { border-color:#48c89b; }

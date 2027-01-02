@@ -427,6 +427,7 @@ function connect() {
       "/live",
   );
   socket.onmessage = (e) => {
+    if (e.data === "board:" + rid || e.data === "sync") refreshBoard();
     if (e.data === "sync") {
       const thread = $("#talk")?.dataset.id;
       if (sheet.open && thread && !busy) {
@@ -453,6 +454,7 @@ function connect() {
   };
   socket.onopen = () => {
     socket.send("ping");
+    refreshBoard();
     if (!busy) sync(true).catch((e) => toast(e.message));
   };
 }
@@ -2051,6 +2053,7 @@ views.Team = () => {
     btn("go:Workspace", "Workspaces", "arrow-left") +
     title(S.groups.find((x) => x.r === rid)?.title) +
     "<p>Team members see the group discussion, shared notes and meetings. Agreements, files, private messages and payments remain between the creator and contributor.</p>" +
+    btn("openBoard","Open whiteboard","pencil","active") +
     meetingBoard() +
     sharedStudio() +
     roleBoard(true) +

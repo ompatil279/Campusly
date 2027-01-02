@@ -788,13 +788,7 @@ actions.item = async (id) => {
           '">Open registration website ↗</a>'
         : "") +
       (k === "Group buy"
-        ? '<progress max="' +
-          Number(m.target) +
-          '" value="' +
-          x.joined +
-          '"></progress>' +
-          tag(x.joined + " of " + m.target + " units") +
-          groupPanel(x,d.group_order,own,live)
+        ? groupPanel(x,d.group_order,own,live)
         : "") +
       row(
         btn("saveItem:" + id, x.saved ? "Unsave" : "Save", "heart"),
@@ -895,6 +889,7 @@ actions.item = async (id) => {
       ) +
       "</div>",
   );
+  if (k === "Group buy" && $("#groupOrder")) groupQuote($("#groupOrder"));
   if (packages) bindService(x);
   if (k === "Rental") bindCalendar(x, d);
   if (!x.hidden) await action("view", { id });

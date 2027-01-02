@@ -1,5 +1,7 @@
 # Campusly
 
+[Campusly 4.0 review guide, screenshots and upgrade instructions](docs/v4/README.md)
+
 A student marketplace for products, services, rentals, opportunities and collaborative projects. One account can post work or contribute. This is a development build for evaluation with synthetic data. The repository has no hosted instance or live payments.
 
 ## Run on Windows

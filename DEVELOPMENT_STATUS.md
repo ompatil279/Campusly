@@ -1,3 +1,19 @@
+# Campusly 4.0 · [Draft PR 15](https://github.com/ompatil279/Campusly/pull/15)
+
+V4 uses `feat/campusly-v4-platform` from main `4086a39`. Keep the pull request in draft until authorized. [Screenshots, upgrade steps and performance evidence](docs/v4/README.md).
+
+| Feature and GitHub commit | Frontend | Backend | Database | Integration | Evidence and remaining work |
+|---|---|---|---|---|---|
+| Mixed group orders and handoff · [89a07e1](https://github.com/ompatil279/Campusly/commit/89a07e17753264ce7158c1aec974771f3c3cc2c3) | NOT STARTED at this commit | VERIFIED | VERIFIED · 004 | TESTED | Concurrent submissions, stale approval, capacity, visibility, role checks and migration of old orders passed. UI in next commit. |
+| Variant editor, live estimates and packing view · [5a6d027](https://github.com/ompatil279/Campusly/commit/5a6d027eea8d4dd70f5229b441e976f5f185d24e) | VERIFIED | VERIFIED | VERIFIED · 004 | TESTED | Separate buyer and organizer sessions, 320–1280 px layout, tier calculation, CSV, edits, packing and receipt passed. Open sheets require reopening for remote changes. |
+| Team whiteboard · [c602aa9](https://github.com/ompatil279/Campusly/commit/c602aa93262f21b06c33e0ad8333ca3df88c1656) | VERIFIED | VERIFIED | VERIFIED · 005 | TESTED | Two clients, keyboard and pointer movement, drawing, undo, deletion, access and stale edits passed. Single worker only. Offline edits and physical devices untested. |
+
+At c602aa9 the local suite passed 58 discovered unit tests, 3 separately discovered meeting tests, 8 Node suites and 9 Chromium workflows. The release rehearsal passed against 4086a39. All three commits were fetched and verified against the staged Git trees. No deployment or merge.
+
+## Next substantial work · NOT STARTED
+
+Collaborative shopping sessions across listings are distinct from the single-listing group buys above. Evaluate invitation and removal rules, live shortlist changes, private budget visibility, blocked users, changed prices and unavailable stock before implementation. Keep independent personal saved lists private.
+
 # Marketplace decisions
 
 M1–M2 · high priority · VERIFIED [f4ecc5f](https://github.com/ompatil279/Campusly/commit/f4ecc5f15f20ae30941a5a41e1ddbacf37a2cb75) · Responsive comparison and explicit selection limit. Existing listing data, no schema changes.

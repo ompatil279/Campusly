@@ -519,6 +519,51 @@ class Exchange(unittest.TestCase):
         self.assertFalse(self.b.get("/insights").json()["orders"][0]["selling"])
         self.assertFalse(self.c.get("/insights").json()["orders"])
 
+    def test_variant_batch_lifecycle(self):
+        i = self.post(self.a, "Group buy", target="5", minimum=2, tiers="3:400")
+        def read(who):
+            return who.get(f"/campus/{i}").json()["group_order"]
+        choices = [dict(qty=2, size="M", colour="Blue"), dict(qty=1, custom="A")]
+        self.change(self.b, "join", id=i, lines=choices, revision=0, intent="confirm")
+        self.assertEqual(read(self.c)["orders"], [])
+        self.assertEqual(read(self.a)["price"], 400)
+        self.change(self.b, "join", 422, id=i, lines=[dict(qty=6)], revision=1, intent="edit")
+        self.change(self.b, "join", 422, id=i, lines=[None], revision=1, intent="edit")
+        self.assertEqual(read(self.b)["units"], 3)
+        self.change(self.b, "join", 409, id=i, intent="withdraw", revision=0)
+        choices[0]["size"] = "L"
+        self.change(self.b, "join", id=i, lines=choices, revision=1, intent="edit")
+        self.change(self.a, "finalize_group", 409, id=i, units=3, revision=1)
+        self.change(self.a, "finalize_group", 409, id=i, units=3)
+        line = read(self.a)["orders"][0]
+        self.assertEqual(line["size"], "L")
+        def step(who, stage, status=200):
+            self.change(who, "fulfill_group", status, id=i, line=line["id"], stage=stage)
+        step(self.a, "Packed", 409)
+        self.change(self.a, "finalize_group", id=i, units=3, revision=2)
+        step(self.b, "Collected", 409)
+        step(self.b, "Packed", 403)
+        step(self.a, "Packed")
+        step(self.a, "Packed", 409)
+        step(self.c, "Collected", 403)
+        step(self.b, "Collected")
+        self.assertEqual([o["stage"] for o in read(self.a)["orders"]], ["Collected","Queued"])
+        self.assertEqual(read(self.c)["orders"], [])
+
+    def test_group_capacity_race(self):
+        from concurrent.futures import ThreadPoolExecutor
+        i = self.post(self.a, "Group buy", target="3")
+        def join(client):
+            return client.post("/campus/join", json=dict(id=i, intent="confirm",
+                revision=0, lines=[dict(qty=2)])).status_code
+        with ThreadPoolExecutor(2) as pool:
+            self.assertEqual(sorted(pool.map(join,[self.b,self.c])), [200,409])
+        group = self.a.get(f"/campus/{i}").json()["group_order"]
+        self.assertEqual(group["units"], 2)
+        self.change(self.people[group["orders"][0]["u"]-1], "join", id=i,
+                    intent="withdraw", revision=1)
+        self.assertEqual(self.a.get(f"/campus/{i}").json()["group_order"]["orders"], [])
+
     def test_group_orders(self):
         i=self.post(self.a,"Group buy",target="8",minimum=3,tiers="3:400\n6:300")
         self.change(self.b,"join",id=i,qty=2,custom="=test",size="L",colour="Blue",intent="confirm")
