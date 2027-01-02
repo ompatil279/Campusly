@@ -45,10 +45,28 @@ class Recovery(unittest.TestCase):
                 with database.db() as q:
                     self.assertEqual(q("SELECT frequency FROM alert_settings").fetchone()["frequency"],"Instant")
                     self.assertEqual(q("SELECT name FROM users").fetchone()["name"],"Sample")
-                    self.assertEqual(q("PRAGMA user_version").fetchone()["user_version"],2)
+                    self.assertEqual(q("PRAGMA user_version").fetchone()["user_version"],len(database.MIGRATIONS))
             self.assertEqual(manage(backup,"restore",restored),0)
             self.assertEqual(manage(restored,"check"),0)
             with sqlite3.connect(restored) as c:
                 self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0],0)
                 self.assertEqual(c.execute("SELECT name FROM users").fetchone()[0],"Sample")
             c.close()
+
+    def test_variant_upgrade(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,DATABASE=tmp+"/pre.db"):
+            with patch.object(database,"MIGRATIONS",database.MIGRATIONS[:3]):
+                database.migrate()
+                with database.db() as q:
+                    q("INSERT INTO users(id) VALUES(1),(2)")
+                    q("""INSERT INTO listings VALUES(1,1,'Group buy','Club','Tees','Apparel',
+                         90,'{"target":5}','2099-04-01',0,'Closed',0,0)""")
+                    q("INSERT INTO interests VALUES(1,2,'join',3)")
+                    q("INSERT INTO group_choices VALUES(1,2,'L','Indigo','Sample')")
+                    q("INSERT INTO group_batches VALUES(1,3,80)")
+            database.migrate()
+            database.migrate()
+            with database.db() as q:
+                self.assertEqual(q("SELECT u,qty,size,colour,custom FROM group_lines").fetchall(),
+                                 [dict(u=2,qty=3,size="L",colour="Indigo",custom="Sample")])
+                self.assertEqual(q("SELECT unit_price FROM group_batches").fetchone()["unit_price"],80)

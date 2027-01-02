@@ -647,13 +647,6 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                     allow(action not in ("offer","comment"))
                 if kind=="Group buy":
                     allow(action not in ("price","relist"))
-                    if action=="join":
-                        allow(not mine)
-                        existing=q("SELECT 1 FROM interests WHERE l=? AND u=? AND kind='join'",(i,u)).fetchone()
-                        if d.get("intent"):
-                            valid(d["intent"]==("withdraw" if existing else "confirm"),"Refresh your order",409)
-                        if existing:
-                            q("DELETE FROM group_choices WHERE l=? AND u=?",(i,u))
                 auction = auctions.info(q, i, u)
                 if auction:
                     allow(action not in ("offer", "price", "flash", "relist", "watch"))
@@ -708,32 +701,23 @@ def install(app, db, user, now, signal, notify, blocked, throttle, origin):
                         "DELETE FROM favorites WHERE l=? AND u=?", (i, u)
                     ).rowcount:
                         q("INSERT INTO favorites VALUES(?,?)", (i, u))
-                elif action=="finalize_group":
-                    allow(mine and kind=="Group buy" and a["state"]=="Open")
-                    group_orders.finalize(q,a,u,d,valid,amount,alert)
+                elif action == "fulfill_group":
+                    allow(kind == "Group buy")
+                    group_orders.advance(q, a, u, d, valid, amount, alert)
+                elif action == "finalize_group":
+                    allow(mine and kind == "Group buy" and a["state"] == "Open")
+                    group_orders.finalize(q, a, u, d, valid, amount, alert)
+                elif action == "join" and kind == "Group buy":
+                    allow(not mine)
+                    valid(active, "Listing unavailable")
+                    group_orders.update(q, a, u, d, amount, text, valid, alert)
                 elif action in ("join", "like", "applied"):
                     valid(active, "Listing unavailable")
                     if not q(
                         "DELETE FROM interests WHERE l=? AND u=? AND kind=?",
                         (i, u, action),
                     ).rowcount:
-                        qty = (
-                            amount(d.get("qty", 1))
-                            if action == "join" and kind == "Group buy"
-                            else 1
-                        )
-                        if kind == "Group buy" and action == "join":
-                            q("INSERT INTO group_choices VALUES(?,?,?,?,?)",
-                              (i,u,text(d,"size",30,True),text(d,"colour",30,True),text(d,"custom",60,True)))
-                            taken = q(
-                                "SELECT coalesce(sum(qty),0) n FROM interests WHERE l=? AND kind='join'",
-                                (i,),
-                            ).fetchone()["n"]
-                            valid(
-                                qty + taken <= int(meta["target"]),
-                                "Quantity exceeds remaining target",
-                            )
-                        q("INSERT INTO interests VALUES(?,?,?,?)", (i, u, action, qty))
+                        q("INSERT INTO interests VALUES(?,?,?,1)", (i, u, action))
                         if action == "join":
                             alert(owner, "New participant · " + subject)
                 elif action == "comment":
