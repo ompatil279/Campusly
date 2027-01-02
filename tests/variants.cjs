@@ -1,0 +1,13 @@
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const ctx = vm.createContext({actions:{},forms:{},document:{addEventListener(){}}});
+vm.runInContext(require("node:fs").readFileSync("web/groups.js","utf8"),ctx);
+const tiers = [[3,400],[8,320]];
+const quote = n => ctx.batchQuote(500,tiers,n,2,10);
+assert.equal(quote(1).price,400);
+assert.equal(quote(5).subtotal,2000);
+assert.equal(quote(5).next[0],8);
+assert.equal(quote(6).subtotal,1920);
+assert.equal(quote(8).remaining,0);
+assert.equal(quote(9).remaining,-1);
+assert.equal(ctx.batchQuote(500,tiers,1,0,10).price,500);
